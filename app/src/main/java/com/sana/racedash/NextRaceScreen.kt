@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.data.DriverStanding
+import com.sana.racedash.ui.components.DriverAvatar
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.data.FALLBACK_DRIVER_STANDINGS
 import com.sana.racedash.ui.components.DashboardSkeleton
@@ -175,6 +176,7 @@ fun DashboardScreen(
 
     // Top 3 only
     val top3 = standings.take(3)
+    val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -239,6 +241,7 @@ fun DashboardScreen(
                 DriverStandingCard(
                     standing = standing,
                     spoilerFreeMode = spoilerFreeMode,
+                    headshotUrl = profiles[standing.driverCode]?.headshotUrl,
                     onClick = { viewModel.updateThemeColorIfUnlocked(standing.constructorId) }
                 )
             }
@@ -716,7 +719,7 @@ fun ChampionshipBattleCard(standings: List<DashboardStanding>, spoilerFreeMode: 
 }
 
 @Composable
-fun DriverStandingCard(standing: DashboardStanding, spoilerFreeMode: Boolean = false, onClick: () -> Unit) {
+fun DriverStandingCard(standing: DashboardStanding, spoilerFreeMode: Boolean = false, headshotUrl: String? = null, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -755,10 +758,15 @@ fun DriverStandingCard(standing: DashboardStanding, spoilerFreeMode: Boolean = f
                     .background(getTeamColorById(standing.constructorId))
             )
 
+            DriverAvatar(
+                headshotUrl, standing.driverCode, getTeamColorById(standing.constructorId), 44.dp,
+                modifier = Modifier.padding(start = 12.dp), showPhoto = !spoilerFreeMode
+            )
+
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.Center
             ) {
                 Row(verticalAlignment = Alignment.Bottom) {

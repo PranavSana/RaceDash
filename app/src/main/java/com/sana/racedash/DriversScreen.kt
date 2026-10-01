@@ -28,11 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.sana.racedash.data.DriverStanding
 import com.sana.racedash.data.ErgastRepository
 import com.sana.racedash.data.FALLBACK_DRIVER_STANDINGS
 import com.sana.racedash.data.RaceResult
+import com.sana.racedash.ui.components.DriverAvatar
 import java.time.LocalDateTime
 
 /* ─────────────────────────────────────────────
@@ -92,6 +92,7 @@ fun DriversScreen(
     spoilerFreeMode: Boolean
 ) {
     val allDrivers = remember { get2026Drivers() }
+    val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
     val standingsResult by viewModel.standingsResult.collectAsStateWithLifecycle()
     val firebaseStandings by viewModel.driverStandings.collectAsStateWithLifecycle()
     val standings = if (firebaseStandings.isNotEmpty()) {
@@ -166,6 +167,7 @@ fun DriversScreen(
                 DriverListRow(
                     driver = driver,
                     standing = standing,
+                    headshotUrl = profiles[driver.code]?.headshotUrl,
                     onClick = { onDriverClick(driver) },
                     spoilerFreeMode = spoilerFreeMode,
                     onShareClick = { shareDriver = driver }
@@ -194,6 +196,7 @@ fun DriversScreen(
 fun DriverListRow(
     driver: Driver,
     standing: DriverStanding?,
+    headshotUrl: String? = null,
     onClick: () -> Unit,
     spoilerFreeMode: Boolean,
     onShareClick: (() -> Unit)? = null
@@ -223,10 +226,7 @@ fun DriverListRow(
                     color = posColor, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.width(10.dp))
-                Surface(shape = RoundedCornerShape(8.dp), color = driver.teamColor.copy(alpha = 0.15f)) {
-                    Text(driver.code, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = driver.teamColor,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
-                }
+                DriverAvatar(headshotUrl, driver.code, driver.teamColor, 44.dp, showPhoto = !spoilerFreeMode)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -235,7 +235,7 @@ fun DriverListRow(
                         Text(if (spoilerFreeMode) "${driver.firstName} ??????" else "${driver.firstName} ${driver.lastName}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Text(driver.team, fontSize = 12.sp, color = driver.teamColor, fontWeight = FontWeight.Medium,
+                    Text("${driver.team} · ${driver.code}", fontSize = 12.sp, color = driver.teamColor, fontWeight = FontWeight.Medium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Column(horizontalAlignment = Alignment.End) {

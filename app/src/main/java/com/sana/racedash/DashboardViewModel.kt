@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sana.racedash.data.CircuitRepository
 import com.sana.racedash.data.ConstructorStanding
+import com.sana.racedash.data.DriverProfile
 import com.sana.racedash.data.DriverStanding
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.data.RoundResults
@@ -13,7 +14,9 @@ import com.sana.racedash.data.Result
 import com.sana.racedash.data.computeWinsByDriver
 import com.sana.racedash.data.computeWinsByTeam
 import com.sana.racedash.ui.theme.getTeamColorById
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,7 +79,7 @@ class DashboardViewModel(
         _activeThemeColor.update { getTeamColorById(constructorId) }
     }
 
-    val calendarResult: StateFlow<Result<List<Race>>> = repository.getCalendarFlow()
+    val calendarResult: StateFlow<Result<List<Race>>> = repository.getCalendarFlow().stickySuccess()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     val raceEvents: StateFlow<List<RaceEvent>> = calendarResult
@@ -109,7 +112,7 @@ class DashboardViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val resultsByRoundResult: StateFlow<Result<Map<Int, RoundResults>>> = repository.getResultsByRoundFlow()
+    val resultsByRoundResult: StateFlow<Result<Map<Int, RoundResults>>> = repository.getResultsByRoundFlow().stickySuccess()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     val resultsByRound: StateFlow<Map<Int, RoundResults>> = resultsByRoundResult
@@ -118,7 +121,7 @@ class DashboardViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val standingsResult: StateFlow<Result<List<DriverStanding>>> = repository.getStandingsFlow()
+    val standingsResult: StateFlow<Result<List<DriverStanding>>> = repository.getStandingsFlow().stickySuccess()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     // Wins are taken from the backend but never shown lower than what the race
@@ -144,7 +147,7 @@ class DashboardViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val constructorStandingsResult: StateFlow<Result<List<ConstructorStanding>>> = repository.getConstructorStandingsFlow()
+    val constructorStandingsResult: StateFlow<Result<List<ConstructorStanding>>> = repository.getConstructorStandingsFlow().stickySuccess()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     val constructorStandings: StateFlow<List<ConstructorStanding>> = combine(constructorStandingsResult, resultsByRound) { result, rounds ->
@@ -207,7 +210,11 @@ class DashboardViewModel(
         }
     }
 
-    val lastUpdatedResult: StateFlow<Result<String>> = repository.getLastUpdatedFlow()
+    val driverProfiles: StateFlow<Map<String, DriverProfile>> = repository.getDriverProfilesFlow().stickySuccess()
+        .map { (it as? Result.Success)?.data ?: emptyMap() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val lastUpdatedResult: StateFlow<Result<String>> = repository.getLastUpdatedFlow().stickySuccess()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     val lastUpdated: StateFlow<String> = lastUpdatedResult
@@ -215,6 +222,15 @@ class DashboardViewModel(
             if (result is Result.Success) result.data else ""
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+}
+
+/** Once data has loaded, a later Loading/Error (reconnect, offline blip) keeps showing it instead of blanking the UI. */
+private fun <T> Flow<Result<T>>.stickySuccess(): Flow<Result<T>> = flow {
+    var last: Result.Success<T>? = null
+    collect { r ->
+        if (r is Result.Success) last = r
+        emit(last ?: r)
+    }
 }
 
 internal fun mapConstructorId(team: String): String {

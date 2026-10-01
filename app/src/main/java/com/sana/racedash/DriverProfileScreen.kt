@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import com.sana.racedash.ui.components.DriverAvatar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -71,6 +72,7 @@ fun DriverProfileScreen(
     val standings by viewModel.driverStandings.collectAsStateWithLifecycle()
     val resultsByRound by viewModel.resultsByRound.collectAsStateWithLifecycle()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
+    val profile = viewModel.driverProfiles.collectAsStateWithLifecycle().value[driverCode.uppercase()]
 
     val normalizedCode = driverCode.uppercase()
     val standing = standings.find { it.driverCode.equals(normalizedCode, ignoreCase = true) }
@@ -153,7 +155,9 @@ fun DriverProfileScreen(
                     teamName = teamName,
                     position = standing?.position,
                     points = points,
-                    teamColor = teamColor
+                    teamColor = teamColor,
+                    headshotUrl = profile?.headshotUrl,
+                    number = profile?.number
                 )
             }
 
@@ -261,7 +265,9 @@ private fun DriverHeaderCard(
     teamName: String,
     position: Int?,
     points: String,
-    teamColor: Color
+    teamColor: Color,
+    headshotUrl: String? = null,
+    number: Int? = null
 ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -279,13 +285,14 @@ private fun DriverHeaderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
+                DriverAvatar(headshotUrl, driverCode, teamColor, 72.dp, modifier = Modifier.padding(end = 14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = driverCode,
-                        fontSize = 48.sp,
+                        fontSize = 40.sp,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
-                        lineHeight = 48.sp
+                        lineHeight = 40.sp
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -298,7 +305,7 @@ private fun DriverHeaderCard(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = teamName,
+                        text = if (number != null) "$teamName · #$number" else teamName,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = teamColor

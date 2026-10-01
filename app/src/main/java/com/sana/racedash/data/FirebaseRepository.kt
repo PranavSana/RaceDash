@@ -12,7 +12,10 @@ import com.sana.racedash.data.DriverStanding
 import com.sana.racedash.data.RaceResult
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import java.time.LocalDateTime
@@ -132,8 +135,27 @@ internal fun parseGmtOffsetSeconds(raw: String?): Int? {
     return if (negative) -total else total
 }
 
+/** A Firebase listener flow that re-attaches with backoff after a cancelled read, instead of dying until restart. */
+private fun <T> firebaseFlow(block: suspend ProducerScope<Result<T>>.() -> Unit): Flow<Result<T>> =
+    callbackFlow(block).retryWhen { _, attempt ->
+        delay(minOf(30_000L, 1_000L shl attempt.toInt().coerceAtMost(5)))
+        true
+    }
+
+/** Identity + headshot for one driver, from the BFF's `driverProfiles` node (mirrors OpenF1 /drivers). */
+data class DriverProfile(
+    val code: String,
+    val number: Int?,
+    val teamName: String,
+    val headshotUrl: String
+)
+
 class FirebaseRepository {
-    private val database = FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app").getReference("season_2026/live_data")
+    private val database = FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app")
+        // Disk cache so the last known data still shows offline. Throws if the DB was already used; the first call wins.
+        .also { runCatching { it.setPersistenceEnabled(true) } }
+        .getReference("season_2026/live_data")
+        .also { it.keepSynced(true) }
 
     private fun parseUtcToLocalDateTime(dateTimeStr: String): LocalDateTime {
         // Firebase stores these as naive UTC strings with no 'Z'/offset.
@@ -180,7 +202,7 @@ class FirebaseRepository {
         cont.invokeOnCancellation { database.removeEventListener(listener) }
     }
 
-    fun getCalendarFlow(): Flow<Result<List<Race>>> = callbackFlow {
+    fun getCalendarFlow(): Flow<Result<List<Race>>> = firebaseFlow {
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -200,14 +222,14 @@ class FirebaseRepository {
                     "Firebase read cancelled: ${error.message}"
                 )
                 trySend(Result.Error(error.message))
-                close()
+                close(error.toException())
             }
         }
         database.addValueEventListener(listener)
         awaitClose { database.removeEventListener(listener) }
     }
 
-    fun getStandingsFlow(): Flow<Result<List<DriverStanding>>> = callbackFlow {
+    fun getStandingsFlow(): Flow<Result<List<DriverStanding>>> = firebaseFlow {
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -226,14 +248,39 @@ class FirebaseRepository {
                     "Firebase read cancelled: ${error.message}"
                 )
                 trySend(Result.Error(error.message))
-                close()
+                close(error.toException())
             }
         }
         database.addValueEventListener(listener)
         awaitClose { database.removeEventListener(listener) }
     }
 
-    fun getResultsByRoundFlow(): Flow<Result<Map<Int, RoundResults>>> = callbackFlow {
+    fun getDriverProfilesFlow(): Flow<Result<Map<String, DriverProfile>>> = firebaseFlow {
+        trySend(Result.Loading)
+        val ref = database.child("driverProfiles")
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val profiles = snapshot.children.mapNotNull { c ->
+                    val code = c.key ?: return@mapNotNull null
+                    code to DriverProfile(
+                        code = code,
+                        number = c.child("driverNumber").value?.toString()?.toIntOrNull(),
+                        teamName = c.child("teamName").getValue(String::class.java) ?: "",
+                        headshotUrl = c.child("headshotUrl").getValue(String::class.java) ?: ""
+                    )
+                }.toMap()
+                trySend(Result.Success(profiles))
+            }
+            override fun onCancelled(error: DatabaseError) {
+                trySend(Result.Error(error.message))
+                close(error.toException())
+            }
+        }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
+    }
+
+    fun getResultsByRoundFlow(): Flow<Result<Map<Int, RoundResults>>> = firebaseFlow {
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -412,14 +459,14 @@ class FirebaseRepository {
                     "Firebase read cancelled: ${error.message}"
                 )
                 trySend(Result.Error(error.message))
-                close()
+                close(error.toException())
             }
         }
         database.addValueEventListener(listener)
         awaitClose { database.removeEventListener(listener) }
     }
 
-    fun getLastUpdatedFlow(): Flow<Result<String>> = callbackFlow {
+    fun getLastUpdatedFlow(): Flow<Result<String>> = firebaseFlow {
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -435,14 +482,14 @@ class FirebaseRepository {
                     "Firebase read cancelled: ${error.message}"
                 )
                 trySend(Result.Error(error.message))
-                close()
+                close(error.toException())
             }
         }
         database.addValueEventListener(listener)
         awaitClose { database.removeEventListener(listener) }
     }
 
-    fun getConstructorStandingsFlow(): Flow<Result<List<ConstructorStanding>>> = callbackFlow {
+    fun getConstructorStandingsFlow(): Flow<Result<List<ConstructorStanding>>> = firebaseFlow {
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -459,7 +506,7 @@ class FirebaseRepository {
                     "Firebase read cancelled: ${error.message}"
                 )
                 trySend(Result.Error(error.message))
-                close()
+                close(error.toException())
             }
         }
         database.addValueEventListener(listener)
