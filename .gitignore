@@ -15,5 +15,6 @@
 local.properties
 .kotlin/
 F1.txt
+F1*.txt
 .claude/
 .idea/

@@ -457,8 +457,28 @@ fun RaceDetailScreen(
                         item { Spacer(Modifier.height(8.dp)) }
                     }
 
+                    if (telemetry.lapTimes.isNotEmpty() || telemetry.positions.isNotEmpty()) {
+                        item { Spacer(Modifier.height(8.dp)) }
+                        item {
+                            RaceAnalysisSection(
+                                lapTimes = telemetry.lapTimes,
+                                positions = telemetry.positions,
+                                results = roundResults?.raceResults.orEmpty()
+                            )
+                        }
+                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+
+                    telemetry.weather?.let { w ->
+                        item { TelemetrySectionHeader(title = "🌤 WEATHER") }
+                        item { WeatherTimelineCard(w) }
+                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+
                     if (telemetry.fastestLaps.isEmpty() &&
                         telemetry.stints.isEmpty() &&
+                        telemetry.lapTimes.isEmpty() &&
+                        telemetry.weather == null &&
                         telemetry.pitStops.isEmpty()) {
                         item {
                             Box(

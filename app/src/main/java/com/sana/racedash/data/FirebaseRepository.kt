@@ -94,12 +94,25 @@ data class OvertakesSummary(
     val topOvertakers:  List<TopOvertaker> = emptyList()
 )
 
+/** One sample of the session weather; [t] is minutes since the first sample. */
+data class WeatherPoint(
+    val t: Int, val air: Double, val track: Double, val rain: Boolean, val wind: Double, val humidity: Double
+)
+
 data class WeatherSummary(
     val maxTrackTemp: Double  = 0.0,
     val avgAirTemp:   Double  = 0.0,
     val avgWindSpeed: Double  = 0.0,
-    val wasWetRace:   Boolean = false
+    val wasWetRace:   Boolean = false,
+    val avgHumidity:  Double  = 0.0,
+    val timeline:     List<WeatherPoint> = emptyList()
 )
+
+/** Lap durations in seconds, index 0 = lap 1; 0.0 where OpenF1 has no time. */
+data class DriverLapTimes(val driverCode: String, val team: String, val laps: List<Double>)
+
+/** Race position at the end of each lap, index 0 = lap 1; 0 where unknown. */
+data class DriverPositions(val driverCode: String, val team: String, val positions: List<Int>)
 
 data class ChampionshipSwingEntry(
     val driverCode:    String = "",
@@ -120,7 +133,9 @@ data class TelemetryData(
     val fastestLaps:  List<FastestLapData> = emptyList(),
     val raceControl:  List<RaceControlIncident> = emptyList(),
     val overtakes:    OvertakesSummary?    = null,
-    val weather:      WeatherSummary?      = null
+    val weather:      WeatherSummary?      = null,
+    val lapTimes:     List<DriverLapTimes> = emptyList(),
+    val positions:    List<DriverPositions> = emptyList()
 )
 
 /** OpenF1 `gmt_offset` ("08:00:00", "-05:00:00") to seconds; null when missing or malformed. */
@@ -409,7 +424,18 @@ class FirebaseRepository {
                                     maxTrackTemp = weatherSnap.child("maxTrackTemp").getValue(Double::class.java) ?: 0.0,
                                     avgAirTemp   = weatherSnap.child("avgAirTemp").getValue(Double::class.java) ?: 0.0,
                                     avgWindSpeed = weatherSnap.child("avgWindSpeed").getValue(Double::class.java) ?: 0.0,
-                                    wasWetRace   = weatherSnap.child("wasWetRace").getValue(Boolean::class.java) ?: false
+                                    wasWetRace   = weatherSnap.child("wasWetRace").getValue(Boolean::class.java) ?: false,
+                                    avgHumidity  = weatherSnap.child("avgHumidity").getValue(Double::class.java) ?: 0.0,
+                                    timeline     = weatherSnap.child("timeline").children.map { w ->
+                                        WeatherPoint(
+                                            t        = w.child("t").getValue(Long::class.java)?.toInt() ?: 0,
+                                            air      = w.child("air").getValue(Double::class.java) ?: 0.0,
+                                            track    = w.child("track").getValue(Double::class.java) ?: 0.0,
+                                            rain     = (w.child("rain").getValue(Long::class.java) ?: 0L) > 0L,
+                                            wind     = w.child("wind").getValue(Double::class.java) ?: 0.0,
+                                            humidity = w.child("humidity").getValue(Double::class.java) ?: 0.0
+                                        )
+                                    }
                                 )
                             } catch (e: Exception) { null }
                         } else null
@@ -444,7 +470,21 @@ class FirebaseRepository {
                                 fastestLaps = fastestLaps,
                                 raceControl = raceControl,
                                 overtakes   = overtakes,
-                                weather     = weather
+                                weather     = weather,
+                                lapTimes    = telSnap.child("lapTimes").children.map { d ->
+                                    DriverLapTimes(
+                                        driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
+                                        team       = d.child("team").getValue(String::class.java) ?: "",
+                                        laps       = d.child("laps").children.map { (it.value as? Number)?.toDouble() ?: 0.0 }
+                                    )
+                                },
+                                positions   = telSnap.child("positions").children.map { d ->
+                                    DriverPositions(
+                                        driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
+                                        team       = d.child("team").getValue(String::class.java) ?: "",
+                                        positions  = d.child("positions").children.map { (it.value as? Number)?.toInt() ?: 0 }
+                                    )
+                                }
                             ),
                             championshipSwing = championshipSwing
                         )
