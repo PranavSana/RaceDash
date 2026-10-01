@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">RaceDash</string>
+
+    <string name="shortcut_next_race_short">Next Race</string>
+    <string name="shortcut_next_race_long">View next race countdown</string>
+    <string name="shortcut_standings_short">Standings</string>
+    <string name="shortcut_standings_long">View driver standings</string>
+    <string name="shortcut_awards_short">Season Awards</string>
+    <string name="shortcut_awards_long">View season awards</string>
+</resources>

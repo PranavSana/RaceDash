@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="next_race"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_next_race"
+        android:shortcutShortLabel="@string/shortcut_next_race_short"
+        android:shortcutLongLabel="@string/shortcut_next_race_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.sana.racedash"
+            android:targetClass="com.sana.racedash.MainActivity">
+            <extra android:name="widget_destination" android:value="home" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="standings"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_standings"
+        android:shortcutShortLabel="@string/shortcut_standings_short"
+        android:shortcutLongLabel="@string/shortcut_standings_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.sana.racedash"
+            android:targetClass="com.sana.racedash.MainActivity">
+            <extra android:name="widget_destination" android:value="drivers" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="season_awards"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_awards"
+        android:shortcutShortLabel="@string/shortcut_awards_short"
+        android:shortcutLongLabel="@string/shortcut_awards_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.sana.racedash"
+            android:targetClass="com.sana.racedash.MainActivity">
+            <extra android:name="widget_destination" android:value="season_awards" />
+        </intent>
+    </shortcut>
+</shortcuts>

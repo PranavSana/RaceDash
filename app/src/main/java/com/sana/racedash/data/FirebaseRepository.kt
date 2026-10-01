@@ -1,0 +1,645 @@
+package com.sana.racedash.data
+
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
+import com.sana.racedash.Race
+import com.sana.racedash.Session
+import com.sana.racedash.SessionStatus
+import com.sana.racedash.data.ConstructorStanding
+import com.sana.racedash.data.DriverStanding
+import com.sana.racedash.data.RaceResult
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+data class RoundResults(
+    val raceResults:        List<RaceResult>  = emptyList(),
+    val qualiResults:       List<QualiResult> = emptyList(),
+    val sprintResults:      List<RaceResult>  = emptyList(),
+    val sprintQualiResults: List<QualiResult> = emptyList(),
+    val telemetry:          TelemetryData     = TelemetryData(),
+    val championshipSwing:  ChampionshipSwingData? = null
+)
+
+data class QualiResult(
+    val position: Int = 0,
+    val driverCode: String = "",
+    val driverName: String = "",
+    val team: String = "",
+    val q1: String = "—",
+    val q2: String = "—",
+    val q3: String = "—"
+)
+
+data class StintData(
+    val driverCode: String = "",
+    val driverName: String = "",
+    val team: String = "",
+    val compound: String = "UNKNOWN",
+    val lapStart: Int = 0,
+    val lapEnd: Int = 0,
+    val tyreAge: Int = 0,
+    val stintNumber: Int = 1,
+    val driverNumber: String = ""
+)
+
+data class PitStopData(
+    val driverCode: String = "",
+    val driverName: String = "",
+    val team: String = "",
+    val lap: Int = 0,
+    val stopDuration: Double = 0.0,
+    val laneDuration: Double = 0.0,
+    val driverNumber: String = ""
+)
+
+data class FastestLapData(
+    val rank: Int = 0,
+    val driverCode: String = "",
+    val driverName: String = "",
+    val team: String = "",
+    val lapTime: String = "",
+    val lapNumber: Int = 0,
+    val sector1: String = "",
+    val sector2: String = "",
+    val sector3: String = "",
+    val speedTrap: Int = 0
+)
+
+data class RaceControlIncident(
+    val lap:      Int    = 0,
+    val category: String = "",
+    val flag:     String = "",
+    val message:  String = ""
+)
+
+data class TopOvertaker(
+    val driverCode: String = "",
+    val driverName: String = "",
+    val team:       String = "",
+    val count:      Int    = 0
+)
+
+data class OvertakesSummary(
+    val totalOvertakes: Int = 0,
+    val topOvertakers:  List<TopOvertaker> = emptyList()
+)
+
+data class WeatherSummary(
+    val maxTrackTemp: Double  = 0.0,
+    val avgAirTemp:   Double  = 0.0,
+    val avgWindSpeed: Double  = 0.0,
+    val wasWetRace:   Boolean = false
+)
+
+data class ChampionshipSwingEntry(
+    val driverCode:    String = "",
+    val driverName:    String = "",
+    val team:          String = "",
+    val pointsStart:   Double = 0.0,
+    val pointsCurrent: Double = 0.0,
+    val pointsGained:  Double = 0.0
+)
+
+data class ChampionshipSwingData(
+    val drivers: List<ChampionshipSwingEntry> = emptyList()
+)
+
+data class TelemetryData(
+    val stints:      List<StintData>      = emptyList(),
+    val pitStops:     List<PitStopData>    = emptyList(),
+    val fastestLaps:  List<FastestLapData> = emptyList(),
+    val raceControl:  List<RaceControlIncident> = emptyList(),
+    val overtakes:    OvertakesSummary?    = null,
+    val weather:      WeatherSummary?      = null
+)
+
+/** OpenF1 `gmt_offset` ("08:00:00", "-05:00:00") to seconds; null when missing or malformed. */
+internal fun parseGmtOffsetSeconds(raw: String?): Int? {
+    if (raw.isNullOrBlank()) return null
+    val negative = raw.trim().startsWith("-")
+    val parts = raw.trim().removePrefix("-").removePrefix("+").split(":")
+    val h = parts.getOrNull(0)?.toIntOrNull() ?: return null
+    val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    val s = parts.getOrNull(2)?.toIntOrNull() ?: 0
+    val total = h * 3600 + m * 60 + s
+    return if (negative) -total else total
+}
+
+class FirebaseRepository {
+    private val database = FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app").getReference("season_2026/live_data")
+
+    private fun parseUtcToLocalDateTime(dateTimeStr: String): LocalDateTime {
+        // Firebase stores these as naive UTC strings with no 'Z'/offset.
+        // Parse as UTC explicitly, then convert to the DEVICE's local zone
+        // so all downstream Duration.between(LocalDateTime.now(), ...)
+        // comparisons are apples-to-apples.
+        val naiveUtc = LocalDateTime.parse(dateTimeStr, DateTimeFormatter.ISO_DATE_TIME)
+        return naiveUtc
+            .atZone(java.time.ZoneOffset.UTC)
+            .withZoneSameInstant(java.time.ZoneId.systemDefault())
+            .toLocalDateTime()
+    }
+
+    suspend fun getNextRaceOnce(): Race? = suspendCancellableCoroutine { cont ->
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val calendarSnapshot = snapshot.child("calendar")
+                val races = calendarSnapshot.children.mapNotNull { parseRace(it) }
+                val next = races.filter { it.status != SessionStatus.COMPLETED }
+                    .minByOrNull { it.raceDateTime }
+                    ?: races.maxByOrNull { it.raceDateTime }
+                if (cont.isActive) cont.resume(next)
+            }
+            override fun onCancelled(error: DatabaseError) {
+                if (cont.isActive) cont.resume(null)
+            }
+        }
+        database.addListenerForSingleValueEvent(listener)
+        cont.invokeOnCancellation { database.removeEventListener(listener) }
+    }
+
+    suspend fun getStandingsOnce(): List<DriverStanding> = suspendCancellableCoroutine { cont ->
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val standingsSnapshot = snapshot.child("driverStandings")
+                val standings = standingsSnapshot.children.mapNotNull { parseDriverStanding(it) }
+                if (cont.isActive) cont.resume(standings)
+            }
+            override fun onCancelled(error: DatabaseError) {
+                if (cont.isActive) cont.resume(emptyList())
+            }
+        }
+        database.addListenerForSingleValueEvent(listener)
+        cont.invokeOnCancellation { database.removeEventListener(listener) }
+    }
+
+    fun getCalendarFlow(): Flow<Result<List<Race>>> = callbackFlow {
+        trySend(Result.Loading)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                try {
+                    val calendarSnapshot = snapshot.child("calendar")
+                    val races = calendarSnapshot.children.mapNotNull { child ->
+                        parseRace(child)
+                    }
+                    trySend(Result.Success(races))
+                } catch (e: Exception) {
+                    trySend(Result.Error(e.message ?: "Failed to load calendar data"))
+                }
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                CrashReporting.logBreadcrumb(
+                    "Firebase read cancelled: ${error.message}"
+                )
+                trySend(Result.Error(error.message))
+                close()
+            }
+        }
+        database.addValueEventListener(listener)
+        awaitClose { database.removeEventListener(listener) }
+    }
+
+    fun getStandingsFlow(): Flow<Result<List<DriverStanding>>> = callbackFlow {
+        trySend(Result.Loading)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                try {
+                    val standingsSnapshot = snapshot.child("driverStandings")
+                    val standings = standingsSnapshot.children.mapNotNull { child ->
+                        parseDriverStanding(child)
+                    }
+                    trySend(Result.Success(standings))
+                } catch (e: Exception) {
+                    trySend(Result.Error(e.message ?: "Failed to load standings"))
+                }
+            }
+            override fun onCancelled(error: DatabaseError) {
+                CrashReporting.logBreadcrumb(
+                    "Firebase read cancelled: ${error.message}"
+                )
+                trySend(Result.Error(error.message))
+                close()
+            }
+        }
+        database.addValueEventListener(listener)
+        awaitClose { database.removeEventListener(listener) }
+    }
+
+    fun getResultsByRoundFlow(): Flow<Result<Map<Int, RoundResults>>> = callbackFlow {
+        trySend(Result.Loading)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                try {
+                    val roundsSnapshot = snapshot.child("resultsByRound")
+                    val map = mutableMapOf<Int, RoundResults>()
+                    roundsSnapshot.children.forEach { roundSnap ->
+                        val roundNum = roundSnap.key?.toIntOrNull() ?: return@forEach
+
+                        val raceResults = roundSnap.child("raceResults").children.mapNotNull { parseRaceResult(it) }
+
+                        val qualiResults = roundSnap.child("qualiResults").children.mapNotNull { r ->
+                            try {
+                                QualiResult(
+                                    position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
+                                    driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
+                                    driverName = r.child("driverName").getValue(String::class.java) ?: "",
+                                    team       = r.child("team").getValue(String::class.java) ?: "",
+                                    q1         = r.child("q1").getValue(String::class.java) ?: "—",
+                                    q2         = r.child("q2").getValue(String::class.java) ?: "—",
+                                    q3         = r.child("q3").getValue(String::class.java) ?: "—"
+                                )
+                            } catch (e: Exception) { null }
+                        }
+
+                        val sprintResults = roundSnap.child("sprintResults").children.mapNotNull { parseRaceResult(it) }
+
+                        val sprintQualiResults = roundSnap.child("sprintQualiResults").children.mapNotNull { r ->
+                            try {
+                                QualiResult(
+                                    position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
+                                    driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
+                                    driverName = r.child("driverName").getValue(String::class.java) ?: "",
+                                    team       = r.child("team").getValue(String::class.java) ?: "",
+                                    q1         = r.child("q1").getValue(String::class.java) ?: "—",
+                                    q2         = r.child("q2").getValue(String::class.java) ?: "—",
+                                    q3         = r.child("q3").getValue(String::class.java) ?: "—"
+                                )
+                            } catch (e: Exception) { null }
+                        }
+
+                        val telSnap = roundSnap.child("telemetry")
+
+                        val stints = telSnap.child("stints").children.mapNotNull { s ->
+                            try {
+                                StintData(
+                                    driverCode  = s.child("driverCode").getValue(String::class.java) ?: "",
+                                    driverName  = s.child("driverName").getValue(String::class.java) ?: "",
+                                    team        = s.child("team").getValue(String::class.java) ?: "",
+                                    compound    = s.child("compound").getValue(String::class.java) ?: "UNKNOWN",
+                                    lapStart    = s.child("lapStart").getValue(Long::class.java)?.toInt() ?: 0,
+                                    lapEnd      = s.child("lapEnd").getValue(Long::class.java)?.toInt() ?: 0,
+                                    tyreAge     = s.child("tyreAge").getValue(Long::class.java)?.toInt() ?: 0,
+                                    stintNumber = s.child("stintNumber").getValue(Long::class.java)?.toInt() ?: 1,
+                                    driverNumber = s.child("driverNumber").getValue(String::class.java) ?: ""
+                                )
+                            } catch (e: Exception) { null }
+                        }
+
+                        val pitStops = telSnap.child("pitStops").children.mapNotNull { p ->
+                            try {
+                                PitStopData(
+                                    driverCode   = p.child("driverCode").getValue(String::class.java) ?: "",
+                                    driverName   = p.child("driverName").getValue(String::class.java) ?: "",
+                                    team         = p.child("team").getValue(String::class.java) ?: "",
+                                    lap          = p.child("lap").getValue(Long::class.java)?.toInt() ?: 0,
+                                    stopDuration = p.child("stopDuration").getValue(Double::class.java) ?: 0.0,
+                                    laneDuration = p.child("laneDuration").getValue(Double::class.java) ?: 0.0,
+                                    driverNumber = p.child("driverNumber").getValue(String::class.java) ?: ""
+                                )
+                            } catch (e: Exception) { null }
+                        }
+
+                        val fastestLaps = telSnap.child("fastestLaps").children.mapNotNull { f ->
+                            try {
+                                FastestLapData(
+                                    rank       = f.child("rank").getValue(Long::class.java)?.toInt() ?: 0,
+                                    driverCode = f.child("driverCode").getValue(String::class.java) ?: "",
+                                    driverName = f.child("driverName").getValue(String::class.java) ?: "",
+                                    team       = f.child("team").getValue(String::class.java) ?: "",
+                                    lapTime    = f.child("lapTime").getValue(String::class.java) ?: "",
+                                    lapNumber  = f.child("lapNumber").getValue(Long::class.java)?.toInt() ?: 0,
+                                    sector1    = f.child("sector1").getValue(String::class.java) ?: "",
+                                    sector2    = f.child("sector2").getValue(String::class.java) ?: "",
+                                    sector3    = f.child("sector3").getValue(String::class.java) ?: "",
+                                    speedTrap  = f.child("speedTrap").getValue(Long::class.java)?.toInt() ?: 0
+                                )
+                            } catch (e: Exception) { null }
+                        }
+
+                        val raceControl = telSnap.child("raceControl").children.mapNotNull { rc ->
+                            try {
+                                RaceControlIncident(
+                                    lap      = rc.child("lap").getValue(Long::class.java)?.toInt() ?: 0,
+                                    category = rc.child("category").getValue(String::class.java) ?: "",
+                                    flag     = rc.child("flag").getValue(String::class.java) ?: "",
+                                    message  = rc.child("message").getValue(String::class.java) ?: ""
+                                )
+                            } catch (e: Exception) { null }
+                        }
+
+                        val overtakesSnap = telSnap.child("overtakes")
+                        val overtakes = if (overtakesSnap.exists()) {
+                            try {
+                                val topOvertakers = overtakesSnap.child("topOvertakers").children.mapNotNull { t ->
+                                    try {
+                                        TopOvertaker(
+                                            driverCode = t.child("driverCode").getValue(String::class.java) ?: "",
+                                            driverName = t.child("driverName").getValue(String::class.java) ?: "",
+                                            team       = t.child("team").getValue(String::class.java) ?: "",
+                                            count      = t.child("count").getValue(Long::class.java)?.toInt() ?: 0
+                                        )
+                                    } catch (e: Exception) { null }
+                                }
+                                OvertakesSummary(
+                                    totalOvertakes = overtakesSnap.child("totalOvertakes").getValue(Long::class.java)?.toInt() ?: 0,
+                                    topOvertakers  = topOvertakers
+                                )
+                            } catch (e: Exception) { null }
+                        } else null
+
+                        val weatherSnap = telSnap.child("weather")
+                        val weather = if (weatherSnap.exists()) {
+                            try {
+                                WeatherSummary(
+                                    maxTrackTemp = weatherSnap.child("maxTrackTemp").getValue(Double::class.java) ?: 0.0,
+                                    avgAirTemp   = weatherSnap.child("avgAirTemp").getValue(Double::class.java) ?: 0.0,
+                                    avgWindSpeed = weatherSnap.child("avgWindSpeed").getValue(Double::class.java) ?: 0.0,
+                                    wasWetRace   = weatherSnap.child("wasWetRace").getValue(Boolean::class.java) ?: false
+                                )
+                            } catch (e: Exception) { null }
+                        } else null
+
+                        val championshipSwingSnap = roundSnap.child("championshipSwing")
+                        val championshipSwing = if (championshipSwingSnap.exists()) {
+                            try {
+                                val drivers = championshipSwingSnap.child("drivers").children.mapNotNull { d ->
+                                    try {
+                                        ChampionshipSwingEntry(
+                                            driverCode    = d.child("driverCode").getValue(String::class.java) ?: "",
+                                            driverName    = d.child("driverName").getValue(String::class.java) ?: "",
+                                            team          = d.child("team").getValue(String::class.java) ?: "",
+                                            pointsStart   = d.child("pointsStart").getValue(Double::class.java) ?: 0.0,
+                                            pointsCurrent = d.child("pointsCurrent").getValue(Double::class.java) ?: 0.0,
+                                            pointsGained  = d.child("pointsGained").getValue(Double::class.java) ?: 0.0
+                                        )
+                                    } catch (e: Exception) { null }
+                                }
+                                ChampionshipSwingData(drivers = drivers)
+                            } catch (e: Exception) { null }
+                        } else null
+
+                        map[roundNum] = RoundResults(
+                            raceResults        = raceResults,
+                            qualiResults       = qualiResults,
+                            sprintResults      = sprintResults,
+                            sprintQualiResults = sprintQualiResults,
+                            telemetry          = TelemetryData(
+                                stints      = stints,
+                                pitStops    = pitStops,
+                                fastestLaps = fastestLaps,
+                                raceControl = raceControl,
+                                overtakes   = overtakes,
+                                weather     = weather
+                            ),
+                            championshipSwing = championshipSwing
+                        )
+                    }
+                    trySend(Result.Success(map))
+                } catch (e: Exception) {
+                    trySend(Result.Error(e.message ?: "Failed to load results by round"))
+                }
+            }
+            override fun onCancelled(error: DatabaseError) {
+                CrashReporting.logBreadcrumb(
+                    "Firebase read cancelled: ${error.message}"
+                )
+                trySend(Result.Error(error.message))
+                close()
+            }
+        }
+        database.addValueEventListener(listener)
+        awaitClose { database.removeEventListener(listener) }
+    }
+
+    fun getLastUpdatedFlow(): Flow<Result<String>> = callbackFlow {
+        trySend(Result.Loading)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                try {
+                    val ts = snapshot.child("lastUpdated").getValue(String::class.java) ?: ""
+                    trySend(Result.Success(ts))
+                } catch (e: Exception) {
+                    trySend(Result.Error(e.message ?: "Failed to load last updated timestamp"))
+                }
+            }
+            override fun onCancelled(error: DatabaseError) {
+                CrashReporting.logBreadcrumb(
+                    "Firebase read cancelled: ${error.message}"
+                )
+                trySend(Result.Error(error.message))
+                close()
+            }
+        }
+        database.addValueEventListener(listener)
+        awaitClose { database.removeEventListener(listener) }
+    }
+
+    fun getConstructorStandingsFlow(): Flow<Result<List<ConstructorStanding>>> = callbackFlow {
+        trySend(Result.Loading)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                try {
+                    val standingsSnapshot = snapshot.child("constructorStandings")
+                    val standings = standingsSnapshot.children.mapNotNull { parseConstructorStanding(it) }
+                    trySend(Result.Success(standings))
+                } catch (e: Exception) {
+                    trySend(Result.Error(e.message ?: "Failed to load constructor standings"))
+                }
+            }
+            override fun onCancelled(error: DatabaseError) {
+                CrashReporting.logBreadcrumb(
+                    "Firebase read cancelled: ${error.message}"
+                )
+                trySend(Result.Error(error.message))
+                close()
+            }
+        }
+        database.addValueEventListener(listener)
+        awaitClose { database.removeEventListener(listener) }
+    }
+
+    suspend fun getConstructorStandingsOnce(): List<ConstructorStanding> = suspendCancellableCoroutine { cont ->
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val standingsSnapshot = snapshot.child("constructorStandings")
+                val standings = standingsSnapshot.children.mapNotNull { parseConstructorStanding(it) }
+                if (cont.isActive) cont.resume(standings)
+            }
+            override fun onCancelled(error: DatabaseError) {
+                if (cont.isActive) cont.resume(emptyList())
+            }
+        }
+        database.addListenerForSingleValueEvent(listener)
+        cont.invokeOnCancellation { database.removeEventListener(listener) }
+    }
+
+    suspend fun getCalendarOnce(): List<Race> = suspendCancellableCoroutine { cont ->
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val calendarSnapshot = snapshot.child("calendar")
+                val races = calendarSnapshot.children.mapNotNull { parseRace(it) }
+                if (cont.isActive) cont.resume(races)
+            }
+            override fun onCancelled(error: DatabaseError) {
+                if (cont.isActive) cont.resume(emptyList())
+            }
+        }
+        database.addListenerForSingleValueEvent(listener)
+        cont.invokeOnCancellation { database.removeEventListener(listener) }
+    }
+
+    /**
+     * One race/sprint classification row. Rows written before the backend started
+     * including DNF/DNS/DSQ drivers simply lack the extra flags and fall back to
+     * "Finished" with no official points.
+     */
+    private fun parseRaceResult(r: DataSnapshot): RaceResult? = try {
+        fun flag(name: String) = r.child(name).getValue(Boolean::class.java) == true
+        val status = when {
+            flag("dnf") -> "DNF"
+            flag("dns") -> "DNS"
+            flag("dsq") -> "DSQ"
+            r.child("classified").getValue(Boolean::class.java) == false -> "NC"
+            else -> "Finished"
+        }
+        RaceResult(
+            position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
+            driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
+            driverName = r.child("driverName").getValue(String::class.java) ?: "",
+            team       = r.child("team").getValue(String::class.java) ?: "",
+            time       = r.child("time").getValue(String::class.java) ?: "",
+            points     = "0",
+            grid       = r.child("grid").getValue(Long::class.java)?.toInt() ?: 0,
+            status     = status,
+            officialPoints = r.child("points").getValue(Double::class.java)?.toInt()
+        )
+    } catch (e: Exception) { null }
+
+    private fun parseConstructorStanding(child: DataSnapshot): ConstructorStanding? {
+        return try {
+            val rawPoints = child.child("points").getValue(Any::class.java)?.toString() ?: "0"
+            val cleanPoints = rawPoints.toDoubleOrNull()?.let {
+                if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString()
+            } ?: "0"
+            ConstructorStanding(
+                position = child.child("position").getValue(Int::class.java)
+                    ?: child.child("position").getValue(Long::class.java)?.toInt() ?: 0,
+                teamName = child.child("name").getValue(String::class.java) ?: "",
+                nationality = child.child("nationality").getValue(String::class.java) ?: "",
+                points = cleanPoints,
+                wins = child.child("wins").getValue(Int::class.java)?.toString() ?: "0"
+            )
+        } catch (e: Exception) { null }
+    }
+
+    private fun parseRace(snapshot: DataSnapshot): Race? {
+        return try {
+            val raceName = snapshot.child("raceName").getValue(String::class.java) ?: ""
+            val statusStr = snapshot.child("status").getValue(String::class.java) ?: "SCHEDULED"
+            val status = try { SessionStatus.valueOf(statusStr) } catch (e: Exception) { SessionStatus.SCHEDULED }
+            val flagEmoji = snapshot.child("flagEmoji").getValue(String::class.java) ?: "🏁"
+            val isSprintWeekend = snapshot.child("isSprintWeekend").getValue(Boolean::class.java) ?: false
+            val round = snapshot.child("round").getValue(Int::class.java)
+                ?: snapshot.child("round").getValue(Long::class.java)?.toInt() ?: 0
+            val meetingKey = snapshot.child("meetingKey").getValue(Int::class.java)
+                ?: snapshot.child("meetingKey").getValue(Long::class.java)?.toInt() ?: 0
+
+            val sessionsSnapshot = snapshot.child("sessions")
+            val sessions = sessionsSnapshot.children.mapNotNull { child ->
+                try {
+                    val name = child.child("name").getValue(String::class.java) ?: ""
+                    val dateTimeStr = child.child("dateTime").getValue(String::class.java) ?: ""
+                    val sessionStatusStr = child.child("status").getValue(String::class.java) ?: "SCHEDULED"
+                    val sessionStatus = try { SessionStatus.valueOf(sessionStatusStr) } catch (e: Exception) { SessionStatus.SCHEDULED }
+                    if (dateTimeStr.isNotEmpty()) {
+                        val start = parseUtcToLocalDateTime(dateTimeStr)
+                        val dateEndStr = child.child("dateEnd").getValue(String::class.java) ?: ""
+                        val minutes = if (dateEndStr.isNotEmpty()) {
+                            runCatching {
+                                java.time.Duration.between(start, parseUtcToLocalDateTime(dateEndStr)).toMinutes()
+                            }.getOrNull()?.takeIf { it in 1..600 }
+                        } else null
+                        Session(
+                            name = name,
+                            dateTime = start,
+                            durationMinutes = minutes ?: 60,
+                            status = sessionStatus
+                        )
+                    } else null
+                } catch (e: Exception) { null }
+            }.sortedBy { it.dateTime }
+
+            // Find race session datetime - look for session named "Race"
+            val raceSession = sessions.firstOrNull { it.name.equals("Race", ignoreCase = true) }
+            val raceDateTime = raceSession?.dateTime ?: run {
+                val rawDate = snapshot.child("date").getValue(String::class.java) ?: ""
+                if (rawDate.isNotEmpty()) {
+                    try { parseUtcToLocalDateTime(rawDate) }
+                    catch (e: Exception) { LocalDateTime.now() }
+                } else LocalDateTime.now()
+            }
+
+            Race(
+                id = round,
+                name = raceName,
+                shortName = raceName.replace(" Grand Prix", "").replace(" GP", ""),
+                country = snapshot.child("countryName").getValue(String::class.java) ?: "",
+                city = snapshot.child("location").getValue(String::class.java) ?: "",
+                circuitName = snapshot.child("circuitName").getValue(String::class.java) ?: "",
+                // Circuit details not available from OpenF1 — kept as defaults,
+                // will be overridden by hardcoded data in ViewModel merge
+                laps = 0,
+                circuitLengthKm = 0.0,
+                firstRaceYear = 0,
+                raceDateTime = raceDateTime,
+                imageRes = 0,
+                displayDate = snapshot.child("date").getValue(String::class.java)?.substringBefore("T") ?: "",
+                isSprintWeekend = isSprintWeekend,
+                previousWinner = snapshot.child("previousWinner").getValue(String::class.java) ?: "",
+                previousWinnerYear = snapshot.child("previousWinnerYear").getValue(Long::class.java)?.toInt()
+                    ?: snapshot.child("previousWinnerYear").getValue(Int::class.java) ?: 0,
+                flagEmoji = flagEmoji,
+                round = round,
+                status = status,
+                sessions = sessions,
+                meetingKey = meetingKey,
+                circuitType = snapshot.child("circuitType").getValue(String::class.java) ?: "",
+                circuitImageUrl = snapshot.child("circuitImage").getValue(String::class.java) ?: "",
+                officialName = snapshot.child("officialName").getValue(String::class.java) ?: "",
+                gmtOffsetSeconds = parseGmtOffsetSeconds(snapshot.child("gmtOffset").getValue(String::class.java))
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun parseDriverStanding(snapshot: DataSnapshot): DriverStanding? {
+        return try {
+            val firstName = snapshot.child("firstName").getValue(String::class.java) ?: ""
+            val lastName = snapshot.child("lastName").getValue(String::class.java) ?: ""
+            val rawPoints = snapshot.child("points").getValue(Any::class.java)?.toString() ?: "0"
+            val cleanPoints = rawPoints.toDoubleOrNull()?.let {
+                if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString()
+            } ?: "0"
+            DriverStanding(
+                position = snapshot.child("position").getValue(Int::class.java)
+                    ?: snapshot.child("position").getValue(Long::class.java)?.toInt() ?: 0,
+                driverCode = snapshot.child("code").getValue(String::class.java) ?: "",
+                driverName = "$firstName $lastName".trim(),
+                team = snapshot.child("constructorName").getValue(String::class.java) ?: "",
+                points = cleanPoints,
+                wins = snapshot.child("wins").getValue(Int::class.java)?.toString() ?: "0"
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+}

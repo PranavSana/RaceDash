@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "631510136000",
+    "project_id": "racedash99",
+    "storage_bucket": "racedash99.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:631510136000:android:7491f66e527a98711b6925",
+        "android_client_info": {
+          "package_name": "com.sana.racedash"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDYR56lWxGtELW8XsTJKgFBnT5YQ8Xl-bw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
