@@ -142,7 +142,7 @@ fun DashboardScreen(
     if (races.isEmpty()) {
         when (calendarResult) {
             is com.sana.racedash.data.Result.Loading -> {
-                DashboardSkeleton()
+                Column { LargeTitle("Home"); DashboardSkeleton() }
                 return
             }
             is com.sana.racedash.data.Result.Error -> {
@@ -176,7 +176,7 @@ fun DashboardScreen(
             }
             else -> {
                 // If it's Success but empty, or any other state with no data
-                DashboardSkeleton()
+                Column { LargeTitle("Home"); DashboardSkeleton() }
                 return
             }
         }
@@ -195,7 +195,7 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp)
         ) {
-            item { LargeTitle("Home") { Image(painter = painterResource(R.drawable.logo_racedash), contentDescription = "RaceDash", modifier = Modifier.height(28.dp)) } }
+            item { LargeTitle("Home") }
 
             // Up next: a tall, snapping carousel of rounds
             item {

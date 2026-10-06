@@ -1,6 +1,10 @@
 package com.sana.racedash.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.sana.racedash.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +33,7 @@ val ScreenPadding = 16.dp
 
 /** Big bold screen title with a hairline underneath, optional trailing content (logo, button…). */
 @Composable
-fun LargeTitle(title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+fun LargeTitle(title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = { RaceDashLogo() }) {
     Column(modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
@@ -37,6 +41,15 @@ fun LargeTitle(title: String, modifier: Modifier = Modifier, trailing: @Composab
         }
         HorizontalDivider(color = Hairline)
     }
+}
+
+/** The RaceDash wordmark (stacked), top-right of every tab title. */
+@Composable
+fun RaceDashLogo(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.logo_racedash), contentDescription = "RaceDash",
+        contentScale = ContentScale.Fit, modifier = modifier.height(44.dp)
+    )
 }
 
 /** Section title; shows a chevron and becomes tappable when [onClick] is given ("See all ›"). */

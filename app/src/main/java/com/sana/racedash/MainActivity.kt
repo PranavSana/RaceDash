@@ -479,7 +479,10 @@ fun ProfileScreen(viewModel: DashboardViewModel) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
-        Text("Settings", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Settings", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+            com.sana.racedash.ui.components.RaceDashLogo()
+        }
         HorizontalDivider(color = com.sana.racedash.ui.theme.Hairline)
         Spacer(Modifier.height(16.dp))
 
