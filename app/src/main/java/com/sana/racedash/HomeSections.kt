@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.sana.racedash.ui.components.*
 import com.sana.racedash.ui.theme.AccentRed
 import com.sana.racedash.ui.theme.DarkSurface
@@ -71,9 +71,10 @@ private fun RaceHeroCard(race: Race, now: LocalDateTime, isNext: Boolean, winner
     ) {
         if (race.circuitImageUrl.isNotBlank()) {
             // The track icon is a dark outline; tint it white so it reads as artwork on the colour wash.
-            AsyncImage(
+            SubcomposeAsyncImage(
                 model = race.circuitImageUrl, contentDescription = "${race.circuitName} layout",
                 contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(Color.White.copy(alpha = if (completed) 0.35f else 0.55f), BlendMode.SrcIn),
+                loading = {}, error = { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(race.flagEmoji, fontSize = 72.sp) } },
                 modifier = Modifier.align(Alignment.Center).fillMaxWidth().height(200.dp).padding(horizontal = 24.dp)
             )
         }
@@ -127,5 +128,42 @@ fun ActionTile(icon: ImageVector, title: String, subtitle: String, modifier: Mod
         Spacer(Modifier.weight(1f))
         Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Caption(subtitle, maxLines = 2)
+    }
+}
+
+/** Round 48dp icon button over artwork (back, share). */
+@Composable
+fun RoundIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+/** Race detail header: wash + tinted circuit art, name, context line, countdown when upcoming. */
+@Composable
+fun RaceDetailHero(race: Race, now: LocalDateTime, live: Boolean, completed: Boolean) {
+    val wash = if (live || !completed) listOf(Color(0xFFC40500), Color(0xFF5A0200), Color(0xFF140000))
+               else listOf(Color(0xFF3A3A3C), Color(0xFF1C1C1E), Color(0xFF0A0A0A))
+    Box(Modifier.fillMaxWidth().height(300.dp).clip(CardShape).border(1.dp, Hairline, CardShape).background(Brush.verticalGradient(wash))) {
+        SubcomposeAsyncImage(
+            model = race.circuitImageUrl.ifBlank { null }, contentDescription = "${race.circuitName} layout",
+            contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.5f), BlendMode.SrcIn),
+            loading = {}, error = { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(race.flagEmoji, fontSize = 72.sp) } },
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(170.dp).padding(top = 24.dp, start = 24.dp, end = 24.dp)
+        )
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("ROUND ${race.round}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+            when { live -> StatusPill("● LIVE", highlighted = true); completed -> StatusPill("FINISHED") }
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+            Text(race.name, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 38.sp)
+            Caption("${race.circuitName} · ${race.raceDateTime.format(HeroDate)}", color = Color.White.copy(alpha = 0.7f))
+            if (!completed && race.raceDateTime.isAfter(now)) {
+                val cd = getCountdown(race.raceDateTime)
+                Spacer(Modifier.height(4.dp))
+                Text("${cd.days}d ${cd.hours}h ${cd.minutes}m", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        }
     }
 }

@@ -294,12 +294,11 @@ private fun HeadToHeadVsDivider(
 @Composable
 private fun HeadToHeadSectionHeader(title: String) {
     Text(
-        text = title.uppercase(),
-        fontSize = 11.sp,
+        text = title.lowercase().replaceFirstChar { it.uppercase() },
+        fontSize = 22.sp,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
-        letterSpacing = 1.sp,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+        color = Color.White,
+        modifier = Modifier.padding(top = 16.dp)
     )
 }
 
@@ -378,7 +377,7 @@ private fun RoundComparisonRow(
                 text = "R${comparison.round}",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(34.dp)
             )
             Column(Modifier.weight(1f)) {

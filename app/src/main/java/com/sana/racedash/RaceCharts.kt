@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import com.sana.racedash.ui.components.Caption
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -54,7 +57,7 @@ fun RaceAnalysisSection(
     var selected by remember(finishOrder) { mutableStateOf(finishOrder.take(5).toSet()) }
 
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = 0.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(finishOrder) { code ->
@@ -92,7 +95,7 @@ fun LapPaceChart(drivers: List<DriverLapTimes>) {
     val series = drivers.map { it to cleanLaps(it.laps, cutoff) }.filter { it.second.isNotEmpty() }
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(12.dp)) {
             if (series.isEmpty()) {
@@ -127,12 +130,13 @@ fun LapPaceChart(drivers: List<DriverLapTimes>) {
                 Text("Lap $maxLap", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
             }
             Spacer(Modifier.height(8.dp))
-            series.forEach { (d, pts) ->
+            series.forEachIndexed { si, (d, pts) ->
+                val dashed = series.take(si).any { it.first.team == d.team }
                 val times = pts.map { it.second }
                 val mean = times.average()
                 val sd = sqrt(times.sumOf { (it - mean) * (it - mean) } / times.size)
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(d.driverCode, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = getTeamColor(d.team), modifier = Modifier.width(40.dp))
+                    Text(d.driverCode + if (dashed) " ┄" else "", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = getTeamColor(d.team), modifier = Modifier.width(52.dp))
                     Text("best ${lapLabel(times.min())}", fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Text("avg ${lapLabel(mean)}", fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Text("±%.2fs".format(sd), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
@@ -146,7 +150,7 @@ fun LapPaceChart(drivers: List<DriverLapTimes>) {
 fun PositionTraceChart(drivers: List<DriverPositions>, field: Int) {
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(12.dp)) {
             val maxLap = drivers.maxOfOrNull { it.positions.size } ?: 0
@@ -156,10 +160,12 @@ fun PositionTraceChart(drivers: List<DriverPositions>, field: Int) {
             }
             val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
             val rows = (field - 1).coerceAtLeast(1)
+            val labelPaint = remember { android.graphics.Paint().apply { isAntiAlias = true; textSize = 30f; isFakeBoldText = true } }
             Canvas(Modifier.fillMaxWidth().height(220.dp)) {
+                val plotW = size.width - 64f   // right gutter holds the driver labels
                 listOf(1, 5, 10, 15, 20).filter { it <= field }.forEach { p ->
                     val y = size.height * (p - 1f) / rows
-                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y))
+                    drawLine(gridColor, Offset(0f, y), Offset(plotW, y))
                 }
                 drivers.forEachIndexed { di, d ->
                     val dashed = drivers.take(di).any { it.team == d.team }
@@ -167,9 +173,13 @@ fun PositionTraceChart(drivers: List<DriverPositions>, field: Int) {
                     var started = false
                     d.positions.forEachIndexed { i, p ->
                         if (p <= 0) { started = false; return@forEachIndexed }
-                        val x = size.width * i / (maxLap - 1)
+                        val x = plotW * i / (maxLap - 1)
                         val y = size.height * (p - 1f) / rows
                         if (!started) { path.moveTo(x, y); started = true } else path.lineTo(x, y)
+                    }
+                    d.positions.lastOrNull { it > 0 }?.let { last ->
+                        labelPaint.color = getTeamColor(d.team).toArgb()
+                        drawContext.canvas.nativeCanvas.drawText(d.driverCode, plotW + 8f, size.height * (last - 1f) / rows + 10f, labelPaint)
                     }
                     drawPath(path, getTeamColor(d.team), style = Stroke(width = 3f, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(14f, 10f)) else null))
                 }
@@ -191,12 +201,13 @@ fun BiggestMovers(results: List<RaceResult>) {
     val loss = moves.minByOrNull { it.second }?.takeIf { it.second < 0 }
     if (gain == null && loss == null) return
     Spacer(Modifier.height(8.dp))
-    TelemetrySectionHeader("↕ BIGGEST MOVERS (GRID → FINISH)")
+    TelemetrySectionHeader("↕ BIGGEST MOVERS")
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Caption("Grid → finish (includes pit-strategy and penalty effects)", maxLines = 2)
             gain?.let { (r, d) -> Text("▲ ${r.driverCode}  P${r.grid} → P${r.position}  (+$d places)", fontWeight = FontWeight.SemiBold, color = Color(0xFF4CAF50)) }
             loss?.let { (r, d) -> Text("▼ ${r.driverCode}  P${r.grid} → P${r.position}  (${d} places)", fontWeight = FontWeight.SemiBold, color = Color(0xFFE57373)) }
         }
@@ -208,7 +219,7 @@ fun WeatherTimelineCard(weather: WeatherSummary) {
     val pts = weather.timeline
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
             if (pts.size >= 2) {
@@ -265,7 +276,7 @@ fun SectorBestsCard(bests: List<com.sana.racedash.data.SectorBest>) {
     val b1 = bests.minOf { it.s1 }; val b2 = bests.minOf { it.s2 }; val b3 = bests.minOf { it.s3 }
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(Modifier.fillMaxWidth()) {
@@ -293,7 +304,7 @@ fun TopSpeedsCard(speeds: List<com.sana.racedash.data.TopSpeed>) {
     val lo = speeds.minOf { it.speedTrap } - 5; val hi = speeds.maxOf { it.speedTrap }
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             speeds.forEach { s ->
@@ -336,7 +347,7 @@ fun TyreDegradationCard(stints: List<com.sana.racedash.data.StintData>, lapTimes
     val trends = remember(stints, lapTimes) { compoundTrends(stints, lapTimes) }
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (trends.isEmpty()) {

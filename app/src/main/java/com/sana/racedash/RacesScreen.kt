@@ -20,7 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.sana.racedash.ui.components.*
 import com.sana.racedash.ui.theme.Hairline
 import kotlinx.coroutines.delay
@@ -80,9 +80,12 @@ private fun RaceRow(race: Race, now: LocalDateTime, winnerCode: String?, headsho
         ) {
             // Circuit icons are dark outlines on transparent, so they sit on a light tile.
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
-                if (race.circuitImageUrl.isNotBlank()) {
-                    AsyncImage(race.circuitImageUrl, contentDescription = "${race.circuitName} layout", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                } else Text(race.flagEmoji, fontSize = 24.sp)
+                // Some circuit icons 404 upstream: fall back to the flag so the tile is never blank.
+                SubcomposeAsyncImage(
+                    model = race.circuitImageUrl.ifBlank { null }, contentDescription = "${race.circuitName} layout", contentScale = ContentScale.Fit,
+                    loading = {}, error = { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(race.flagEmoji, fontSize = 24.sp) } },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {

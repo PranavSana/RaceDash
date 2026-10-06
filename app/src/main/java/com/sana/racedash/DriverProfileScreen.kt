@@ -1,5 +1,18 @@
 package com.sana.racedash
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import coil.compose.AsyncImage
+import com.sana.racedash.ui.components.*
+import com.sana.racedash.ui.theme.AccentRed
+import com.sana.racedash.ui.theme.Hairline
+import com.sana.racedash.ui.theme.TextSecondary
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,7 +80,8 @@ private data class DriverQualifyingEntry(
 fun DriverProfileScreen(
     driverCode: String,
     viewModel: DashboardViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onCompareClick: () -> Unit = {}
 ) {
     val standings by viewModel.driverStandings.collectAsStateWithLifecycle()
     val resultsByRound by viewModel.resultsByRound.collectAsStateWithLifecycle()
@@ -124,450 +138,129 @@ fun DriverProfileScreen(
     val poles = qualifyingEntries.count { it.result.position == 1 }
     val retirements = raceEntries.count { it.result.status == "DNF" }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                title = { Text(normalizedCode, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                DriverHeaderCard(
-                    driverCode = normalizedCode,
-                    fullName = displayName,
-                    teamName = teamName,
-                    position = standing?.position,
-                    points = points,
-                    teamColor = teamColor,
-                    headshotUrl = profile?.headshotUrl,
-                    number = profile?.number
-                )
-            }
+    var showQualifying by remember { mutableStateOf(false) }
+    val career = com.sana.racedash.data.DRIVER_CAREER_STATS[normalizedCode]
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DriverStatCard(
-                        label = "Races",
-                        value = raceStarts.toString(),
-                        icon = Icons.Filled.Flag,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DriverStatCard(
-                        label = "Wins",
-                        value = wins.toString(),
-                        icon = Icons.Filled.EmojiEvents,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DriverStatCard(
-                        label = "Podiums",
-                        value = podiums.toString(),
-                        icon = Icons.Filled.EmojiEvents,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DriverStatCard(
-                        label = "Poles",
-                        value = poles.toString(),
-                        icon = Icons.Filled.Flag,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DriverStatCard(
-                        label = "Best Finish",
-                        value = bestFinish?.let { "P$it" } ?: "-",
-                        icon = Icons.Filled.EmojiEvents,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DriverStatCard(
-                        label = "DNFs",
-                        value = retirements.toString(),
-                        icon = Icons.Filled.Flag,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            val careerInfo = com.sana.racedash.data.DRIVER_CAREER_STATS[normalizedCode]
-            if (careerInfo != null) {
-                item { DriverSectionHeader("Career") }
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        DriverStatCard(
-                            label = "F1 Debut",
-                            value = careerInfo.debutYear.toString(),
-                            icon = Icons.Filled.CalendarToday,
-                            modifier = Modifier.weight(1f)
-                        )
-                        DriverStatCard(
-                            label = "World Championships",
-                            value = careerInfo.championships.toString(),
-                            icon = Icons.Filled.EmojiEvents,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            item { DriverSectionHeader("Race By Race") }
-            if (raceEntries.isEmpty()) {
-                item { DriverEmptyState("No race results yet") }
-            } else {
-                items(raceEntries, key = { "race-${it.round}" }) { entry ->
-                    DriverRaceResultRow(entry)
-                }
-            }
-
-            item { DriverSectionHeader("Qualifying") }
-            if (qualifyingEntries.isEmpty()) {
-                item { DriverEmptyState("No qualifying results yet") }
-            } else {
-                items(qualifyingEntries, key = { "quali-${it.round}" }) { entry ->
-                    DriverQualifyingRow(entry)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DriverHeaderCard(
-    driverCode: String,
-    fullName: String,
-    teamName: String,
-    position: Int?,
-    points: String,
-    teamColor: Color,
-    headshotUrl: String? = null,
-    number: Int? = null
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = DarkSurface,
-        modifier = Modifier.fillMaxWidth()
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .background(Brush.verticalGradient(listOf(teamColor.copy(alpha = 0.55f), Color.Black), endY = 1500f))
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(teamColor.copy(alpha = 0.15f))
-                .padding(20.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                DriverAvatar(headshotUrl, driverCode, teamColor, 72.dp, modifier = Modifier.padding(end = 14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = driverCode,
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White,
-                        lineHeight = 40.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = fullName,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+        LazyColumn(contentPadding = PaddingValues(bottom = 40.dp), modifier = Modifier.fillMaxSize()) {
+            // Hero: portrait on a team-colour wash, name, one line of context, the key action
+            item {
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(240.dp).clip(RoundedCornerShape(28.dp))
+                            .background(Brush.verticalGradient(listOf(teamColor.copy(alpha = 0.9f), teamColor.copy(alpha = 0.3f), Color(0xFF111111)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!profile?.headshotUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = sharpHeadshotUrl(profile!!.headshotUrl), contentDescription = displayName,
+                                contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()
+                            )
+                        } else Text(normalizedCode, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.3f))
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Text(displayName, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = if (number != null) "$teamName · #$number" else teamName,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = teamColor
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = teamColor.copy(alpha = 0.2f)
-                    ) {
-                        Text(
-                            text = position?.let { "P$it" } ?: "-",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black,
-                            color = teamColor,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = points,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "POINTS",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
+                    Caption(listOfNotNull(teamName, profile?.number?.let { "#$it" }).joinToString(" · "))
+                    Caption(listOfNotNull(standing?.position?.let { "P$it" }, "$points pts").joinToString(" · "))
+                    Spacer(Modifier.height(16.dp))
+                    PillButton("Compare", onCompareClick)
                 }
             }
+
+            // The few numbers that matter, large; everything else is one quiet line
+            item {
+                Spacer(Modifier.height(32.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    BigStat(wins.toString(), "Wins", highlight = wins > 0)
+                    BigStat(podiums.toString(), "Podiums")
+                    BigStat(poles.toString(), "Poles")
+                }
+                Spacer(Modifier.height(16.dp))
+                Caption(
+                    listOfNotNull(
+                        "$raceStarts starts", bestFinish?.let { "Best P$it" }, "$retirements DNF",
+                        career?.let { "F1 debut ${it.debutYear}" }, career?.let { "${it.championships} titles" }
+                    ).joinToString(" · "),
+                    modifier = Modifier.padding(horizontal = ScreenPadding), maxLines = 2
+                )
+                Spacer(Modifier.height(24.dp))
+            }
+
+            // Race / Qualifying toggle: one list at a time instead of two long ones
+            item {
+                Row(Modifier.padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Races", { showQualifying = false }, primary = !showQualifying)
+                    PillButton("Qualifying", { showQualifying = true }, primary = showQualifying)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (!showQualifying) {
+                if (raceEntries.isEmpty()) item { Caption("No race results yet", modifier = Modifier.padding(ScreenPadding)) }
+                items(raceEntries, key = { "race-${it.round}" }) { entry -> DriverRaceRow(entry) }
+            } else {
+                if (qualifyingEntries.isEmpty()) item { Caption("No qualifying results yet", modifier = Modifier.padding(ScreenPadding)) }
+                items(qualifyingEntries, key = { "quali-${it.round}" }) { entry -> DriverQualiRow(entry) }
+            }
         }
+
+        // Back: a 48dp round button over the artwork
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.statusBarsPadding().padding(8.dp).size(48.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape)
+        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
     }
 }
 
 @Composable
-private fun DriverStatCard(
-    label: String,
-    value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = value,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = label.uppercase(),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+private fun BigStat(value: String, label: String, highlight: Boolean = false) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = if (highlight) AccentRed else Color.White)
+        Caption(label)
     }
 }
 
 @Composable
-private fun DriverSectionHeader(title: String) {
+private fun ResultPosition(position: Int, label: String?) {
     Text(
-        text = title.uppercase(),
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
-        letterSpacing = 1.sp,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+        text = label ?: if (position > 0) "P$position" else "–",
+        fontSize = 16.sp, fontWeight = FontWeight.Bold,
+        color = when { label != null -> TextSecondary; position == 1 -> AccentRed; else -> Color.White }
     )
 }
 
 @Composable
-private fun DriverRaceResultRow(entry: DriverRaceEntry) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            DriverRoundBadge(entry.round)
-            Spacer(Modifier.width(12.dp))
+private fun DriverRaceRow(entry: DriverRaceEntry) {
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = "${entry.flag} ${entry.raceShortName}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = listOf(
-                        entry.result.time.ifBlank { entry.result.status.ifBlank { "-" } },
-                        gridSummary(entry.result)
-                    ).filter { it.isNotEmpty() }.joinToString("  ·  "),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Text("${entry.flag} ${entry.raceShortName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Caption(listOf("R${entry.round}", entry.result.time.ifBlank { entry.result.status.ifBlank { "-" } }, gridSummary(entry.result)).filter { it.isNotEmpty() }.joinToString(" · "))
             }
-            DriverPositionChip(
-                position = entry.result.position,
-                label = if (entry.result.isClassifiedFinish) null else entry.result.status
-            )
+            ResultPosition(entry.result.position, if (entry.result.isClassifiedFinish) null else entry.result.status)
         }
+        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding))
     }
 }
 
 @Composable
-private fun DriverQualifyingRow(entry: DriverQualifyingEntry) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DriverRoundBadge(entry.round)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "${entry.flag} ${entry.raceShortName}",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Qualifying",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                    )
-                }
-                DriverPositionChip(entry.result.position)
+private fun DriverQualiRow(entry: DriverQualifyingEntry) {
+    val r = entry.result
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${entry.flag} ${entry.raceShortName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Caption(listOf("Q1" to r.q1, "Q2" to r.q2, "Q3" to r.q3).filter { it.second != "—" && it.second.isNotBlank() }.joinToString("  ") { "${it.first} ${it.second}" }, maxLines = 2)
             }
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                QualifyingTimeBox("Q1", entry.result.q1, Modifier.weight(1f))
-                QualifyingTimeBox("Q2", entry.result.q2, Modifier.weight(1f))
-                QualifyingTimeBox("Q3", entry.result.q3, Modifier.weight(1f))
+            Column(horizontalAlignment = Alignment.End) {
+                ResultPosition(r.position, null)
+                r.gapToPole?.takeIf { r.position > 1 }?.let { Caption("+%.3f".format(it)) }
             }
         }
-    }
-}
-
-@Composable
-private fun DriverRoundBadge(round: Int) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-    ) {
-        Text(
-            text = "R$round",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Black,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-        )
-    }
-}
-
-@Composable
-private fun DriverPositionChip(position: Int, label: String? = null) {
-    val color = if (label != null) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) else positionColor(position)
-    Surface(
-        shape = RoundedCornerShape(9.dp),
-        color = color.copy(alpha = 0.16f)
-    ) {
-        Text(
-            text = label ?: if (position > 0) "P$position" else "-",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Black,
-            color = color,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-        )
-    }
-}
-
-@Composable
-private fun QualifyingTimeBox(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.background.copy(alpha = 0.45f),
-        modifier = modifier
-    ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Text(
-                text = label,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = value.ifBlank { "-" },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun DriverEmptyState(message: String) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = message,
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-            modifier = Modifier.padding(16.dp)
-        )
-    }
-}
-
-@Composable
-private fun positionColor(position: Int): Color {
-    return when (position) {
-        1 -> Color(0xFFFFD700)
-        2 -> Color(0xFFC0C0C0)
-        3 -> Color(0xFFCD7F32)
-        in 4..10 -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding))
     }
 }
 

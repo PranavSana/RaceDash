@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import com.sana.racedash.ui.components.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -127,6 +128,7 @@ fun RaceDetailScreen(
 ) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     var selectedTab by remember { mutableStateOf(RaceDetailTab.Schedule) }
+    var showAllPits by remember { mutableStateOf(false) }
     var showRaceRecap by remember { mutableStateOf(false) }
 
     // Session status is derived from the clock so LIVE / COMPLETED stay correct
@@ -157,44 +159,6 @@ fun RaceDetailScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                title = {
-                    Column {
-                        Text(
-                            "${race.flagEmoji}  ${race.name}",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            race.circuitName,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                        )
-                    }
-                },
-                actions = {
-                    if (raceIsCompleted && roundResults?.raceResults?.isNotEmpty() == true) {
-                        IconButton(onClick = { showRaceRecap = true }) {
-                            Icon(
-                                imageVector = Icons.Filled.Share,
-                                contentDescription = "Share race recap"
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
 
@@ -206,6 +170,19 @@ fun RaceDetailScreen(
             contentPadding = PaddingValues(bottom = 56.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
+
+            // ── Hero: back / share, then the event as an editorial card ──
+            item {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RoundIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                    Spacer(Modifier.weight(1f))
+                    if (raceIsCompleted && roundResults?.raceResults?.isNotEmpty() == true) {
+                        RoundIconButton(onClick = { showRaceRecap = true }) { Icon(Icons.Filled.Share, contentDescription = "Share race recap", tint = Color.White) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                RaceDetailHero(race = race, now = now, live = liveSession != null, completed = raceIsCompleted)
+            }
 
             // ── Sprint Weekend Banner ──────────────────────────────────
             if (race.isSprintWeekend) {
@@ -219,38 +196,12 @@ fun RaceDetailScreen(
                 item { LiveSessionCard(session = liveSession) }
             }
 
-            // ── Schedule / Telemetry / Timeline Toggle ─────────────────
+            // ── Schedule / Telemetry / Timeline ─────────────────────────
             item {
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surface),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
+                Spacer(Modifier.height(24.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RaceDetailTab.values().forEach { tab ->
-                        val selected = selectedTab == tab
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary
-                                    else Color.Transparent
-                                )
-                                .clickable { selectedTab = tab }
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = tab.label,
-                                fontSize = 14.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) Color.White
-                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                            )
-                        }
+                        PillButton(tab.label, { selectedTab = tab }, primary = selectedTab == tab)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -428,37 +379,13 @@ fun RaceDetailScreen(
                 }
 
                 RaceDetailTab.Telemetry -> {
-                    // ════════════════════════════════════════
-                    // TELEMETRY VIEW
-                    // ════════════════════════════════════════
-
+                    // Reads as a story: who was fastest → how the race unfolded → strategy → speed → conditions → pit stops.
                     if (telemetry.fastestLaps.isNotEmpty()) {
                         item { TelemetrySectionHeader(title = "⚡ FASTEST LAPS") }
                         items(telemetry.fastestLaps) { lap -> FastestLapCard(lap = lap) }
-                        item { Spacer(Modifier.height(8.dp)) }
-                    }
-
-                    if (telemetry.stints.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "🏎 TYRE STRATEGY") }
-                        item {
-                            TyreStrategyChart(
-                                stints = telemetry.stints,
-                                totalLaps = race.laps
-                            )
-                        }
-                        item { Spacer(Modifier.height(8.dp)) }
-                    }
-
-                    if (telemetry.pitStops.isNotEmpty()) {
-                        item { PitStopLeaderboard(pitStops = telemetry.pitStops) }
-                        item { Spacer(Modifier.height(8.dp)) }
-                        item { TelemetrySectionHeader(title = "🔧 PIT STOPS") }
-                        items(telemetry.pitStops) { pit -> PitStopCard(pit = pit) }
-                        item { Spacer(Modifier.height(8.dp)) }
                     }
 
                     if (telemetry.lapTimes.isNotEmpty() || telemetry.positions.isNotEmpty()) {
-                        item { Spacer(Modifier.height(8.dp)) }
                         item {
                             RaceAnalysisSection(
                                 lapTimes = telemetry.lapTimes,
@@ -466,31 +393,47 @@ fun RaceDetailScreen(
                                 results = roundResults?.raceResults.orEmpty()
                             )
                         }
-                        item { Spacer(Modifier.height(8.dp)) }
                     }
 
-                    if (telemetry.sectorBests.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "⏱ SECTOR BESTS & IDEAL LAP") }
-                        item { SectorBestsCard(telemetry.sectorBests) }
-                        item { Spacer(Modifier.height(8.dp)) }
-                    }
-
-                    if (telemetry.topSpeeds.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "💨 TOP SPEEDS (SPEED TRAP)") }
-                        item { TopSpeedsCard(telemetry.topSpeeds) }
-                        item { Spacer(Modifier.height(8.dp)) }
+                    if (telemetry.stints.isNotEmpty()) {
+                        item { TelemetrySectionHeader(title = "🏎 TYRE STRATEGY") }
+                        item { TyreStrategyChart(stints = telemetry.stints, totalLaps = race.laps) }
                     }
 
                     if (telemetry.lapTimes.isNotEmpty() && telemetry.stints.isNotEmpty()) {
                         item { TelemetrySectionHeader(title = "🛞 TYRE PACE TREND") }
                         item { TyreDegradationCard(telemetry.stints, telemetry.lapTimes) }
-                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+
+                    if (telemetry.sectorBests.isNotEmpty()) {
+                        item { TelemetrySectionHeader(title = "⏱ SECTOR BESTS & IDEAL LAP") }
+                        item { SectorBestsCard(telemetry.sectorBests) }
+                    }
+
+                    if (telemetry.topSpeeds.isNotEmpty()) {
+                        item { TelemetrySectionHeader(title = "💨 TOP SPEEDS") }
+                        item { TopSpeedsCard(telemetry.topSpeeds) }
                     }
 
                     telemetry.weather?.let { w ->
                         item { TelemetrySectionHeader(title = "🌤 WEATHER") }
                         item { WeatherTimelineCard(w) }
-                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+
+                    if (telemetry.pitStops.isNotEmpty()) {
+                        item { TelemetrySectionHeader(title = "🔧 PIT STOPS") }
+                        item { PitStopLeaderboard(pitStops = telemetry.pitStops) }
+                        val shown = if (showAllPits) telemetry.pitStops else telemetry.pitStops.take(6)
+                        items(shown) { pit -> PitStopCard(pit = pit) }
+                        if (telemetry.pitStops.size > 6) {
+                            item {
+                                Spacer(Modifier.height(8.dp))
+                                PillButton(
+                                    if (showAllPits) "Show fewer" else "Show all ${telemetry.pitStops.size} stops",
+                                    { showAllPits = !showAllPits }, primary = false
+                                )
+                            }
+                        }
                     }
 
                     if (telemetry.fastestLaps.isEmpty() &&
@@ -501,19 +444,10 @@ fun RaceDetailScreen(
                         telemetry.weather == null &&
                         telemetry.pitStops.isEmpty()) {
                         item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 48.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = if (!raceIsCompleted)
-                                        "Telemetry available after the race"
-                                    else
-                                        "Telemetry data not available for this race",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                    text = if (!raceIsCompleted) "Telemetry available after the race" else "Telemetry data not available for this race",
+                                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                                 )
                             }
                         }
@@ -921,14 +855,9 @@ fun QualiResultRow(result: QualiResult, index: Int) {
 
 @Composable
 fun TelemetrySectionHeader(title: String) {
-    Text(
-        text = title,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
-        letterSpacing = 1.sp,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-    )
+    // "🏎 TYRE STRATEGY" -> "Tyre strategy": drop the emoji prefix and shout, keep the editorial headline.
+    val text = title.dropWhile { !it.isLetter() }.lowercase().replaceFirstChar { it.uppercase() }
+    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
 }
 
 fun compoundColor(compound: String): Color = when (compound.uppercase()) {
@@ -956,7 +885,7 @@ fun FastestLapCard(lap: FastestLapData) {
         1 -> Color(0xFFFFD700); 2 -> Color(0xFFC0C0C0); 3 -> Color(0xFFCD7F32)
         else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
     }
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Box(modifier = Modifier.size(32.dp).clip(CircleShape).background(rankColor.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
@@ -1002,7 +931,7 @@ fun FastestLapCard(lap: FastestLapData) {
 fun TyreStrategyChart(stints: List<StintData>, totalLaps: Int) {
     val effectiveTotalLaps = if (totalLaps > 0) totalLaps else (stints.maxOfOrNull { it.lapEnd } ?: 60)
     val driverOrder = stints.map { it.driverCode }.distinct()
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Column(Modifier.padding(14.dp)) {
             Row(modifier = Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Lap 1", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
@@ -1072,7 +1001,7 @@ fun RaceReplayStintChart(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(vertical = 4.dp)
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(
@@ -1240,7 +1169,7 @@ fun TimelinePitStopRow(pit: PitStopData) {
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(vertical = 4.dp)
     ) {
         Row(
             modifier = Modifier
@@ -1318,7 +1247,7 @@ fun PitStopLeaderboard(pitStops: List<PitStopData>) {
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(vertical = 4.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -1402,7 +1331,7 @@ fun PitStopCard(pit: PitStopData) {
     val isQuick = pit.stopDuration in 2.0..2.5
     val isUltraQuick = pit.stopDuration > 0 && pit.stopDuration < 2.0
     val stopColor = when { isUltraQuick -> Color(0xFFFFD700); isQuick -> Color(0xFF4CAF50); else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f) }
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
                 Text(text = "LAP", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), fontWeight = FontWeight.Bold)
@@ -1667,7 +1596,7 @@ fun StatusChip(status: SessionStatus, isLive: Boolean) {
 
 @Composable
 fun DetailSectionHeader(text: String) {
-    Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f), letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
 }
 
 @Composable

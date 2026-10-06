@@ -1,10 +1,15 @@
 package com.sana.racedash
 
+import androidx.compose.foundation.shape.CircleShape
+import com.sana.racedash.ui.theme.AccentRed
+import com.sana.racedash.ui.theme.Hairline
+import com.sana.racedash.ui.theme.TextSecondary
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -284,6 +289,8 @@ fun TeamDetailScreen(
     constructorStandings: List<ConstructorStanding> = emptyList(),
     driverStandings: List<DashboardStanding> = emptyList(),
     resultsByRound: Map<Int, RoundResults> = emptyMap(),
+    profiles: Map<String, com.sana.racedash.data.DriverProfile> = emptyMap(),
+    onDriverClick: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     // Get standing from Firebase constructor standings
@@ -313,232 +320,115 @@ fun TeamDetailScreen(
                     (r.officialPoints
                         ?: calculateF1PointsForPosition(r.position, !r.isClassifiedFinish)).toDouble()
                 }
+                // Sprint points count towards the constructors' championship too.
+                val sprintPts = roundData.sprintResults
+                    .filter { r -> r.team.contains(team.shortName, ignoreCase = true) || team.name.contains(r.team, ignoreCase = true) }
+                    .sumOf { r -> (r.officialPoints ?: calculateSprintPoints(r.position, !r.isClassifiedFinish)).toDouble() }
                 val best = teamResults.filter { it.isClassifiedFinish }.minOfOrNull { it.position }
-                TeamRacePoints(race.round, race.shortName, race.flagEmoji, pts, best)
+                TeamRacePoints(race.round, race.shortName, race.flagEmoji, pts + sprintPts, best)
             }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                title = { Text(team.shortName, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            /* Hero */
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .background(Brush.verticalGradient(listOf(team.color.copy(alpha = 0.55f), Color.Black), endY = 1500f))
+    ) {
+        LazyColumn(contentPadding = PaddingValues(bottom = 40.dp), modifier = Modifier.fillMaxSize()) {
+            // Hero: the 2026 car, name, one line of context
             item {
-                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        Modifier.fillMaxWidth().height(170.dp)
-                            .background(Brush.verticalGradient(listOf(team.color.copy(alpha = 0.4f), Color.Transparent)))
-                    ) {
-                        TeamCarImage(team.id, Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.62f).height(72.dp).padding(bottom = 6.dp, end = 8.dp))
-                        Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                            Column {
-                                Text(team.shortName, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                                Text(team.name, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                                Spacer(Modifier.height(6.dp))
-                                Text(team.base, fontSize = 13.sp, color = team.color, fontWeight = FontWeight.Medium)
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(team.nationalityFlag, fontSize = 28.sp)
-                                if (team.championships > 0) {
-                                    Spacer(Modifier.height(6.dp))
-                                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFD700).copy(alpha = 0.18f)) {
-                                        Text("${team.championships}✕ WCC", fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFFFD700), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    TeamCarImage(team.id, Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 24.dp))
+                    Spacer(Modifier.height(16.dp))
+                    Text(team.shortName, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Caption("${team.name} · ${team.base}")
+                    if (team.championships > 0) Caption("${team.championships}× constructors' champion")
                 }
             }
 
-            /* 2026 Standing */
-            if (standing != null) {
-                item {
-                    TeamDetailSectionHeader("2026 Constructor Standing")
-                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                            TeamStatBox("Position", "P${standing.position}")
-                            TeamStatBox("Points", standing.points)
-                            TeamStatBox("Wins", standing.wins)
-                        }
-                    }
+            // The numbers that matter
+            if (standing != null) item {
+                Spacer(Modifier.height(32.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    TeamBigStat("P${standing.position}", "Position", highlight = standing.position == 1)
+                    TeamBigStat(standing.points, "Points")
+                    TeamBigStat(standing.wins, "Wins")
                 }
             }
 
-            /* Drivers */
+            // Drivers (live standings, so never stale)
             if (teamDrivers.isNotEmpty()) {
-                item { TeamDetailSectionHeader("2026 Drivers") }
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            teamDrivers.forEachIndexed { index, driver ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Position badge
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = when (driver.position) {
-                                            1 -> Color(0xFFFFD700).copy(alpha = 0.15f)
-                                            2 -> Color(0xFFC0C0C0).copy(alpha = 0.15f)
-                                            3 -> Color(0xFFCD7F32).copy(alpha = 0.15f)
-                                            else -> team.color.copy(alpha = 0.1f)
-                                        }
-                                    ) {
-                                        Text(
-                                            text = "P${driver.position}",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = when (driver.position) {
-                                                1 -> Color(0xFFFFD700)
-                                                2 -> Color(0xFFC0C0C0)
-                                                3 -> Color(0xFFCD7F32)
-                                                else -> team.color
-                                            },
-                                            modifier = Modifier.padding(
-                                                horizontal = 8.dp, vertical = 4.dp
-                                            )
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    // Driver name
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${driver.firstName} ${driver.lastName.uppercase()}",
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                        Text(
-                                            text = driver.driverCode,
-                                            fontSize = 11.sp,
-                                            color = team.color,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                    // Points
-                                    Text(
-                                        text = "${formatTeamPoints(driver.points)} pts",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
-                                if (index < teamDrivers.lastIndex) {
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
-                                        modifier = Modifier.padding(vertical = 10.dp)
-                                    )
-                                }
+                item { Spacer(Modifier.height(24.dp)); SectionHeader("Drivers") }
+                items(teamDrivers, key = { it.driverCode }) { d ->
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onDriverClick(d.driverCode) }.heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            DriverAvatar(profiles[d.driverCode]?.headshotUrl, d.driverCode, team.color, 48.dp)
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("${d.firstName} ${d.lastName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Caption("P${d.position}")
                             }
+                            Text("${formatTeamPoints(d.points)} pts", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
+                        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding + 64.dp))
                     }
                 }
             }
 
-            /* Race-by-race points */
-            item { TeamDetailSectionHeader("Points Per Race — 2026") }
-            item {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    if (raceHistory.isEmpty()) {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            Text("No completed races yet", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                        }
-                    } else {
-                        Column(Modifier.padding(16.dp)) {
-                            val total = raceHistory.sumOf { it.points }
-                            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${raceHistory.size} races", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                                Text("${"%.0f".format(total)} pts total", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = team.color)
-                            }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
-                            Spacer(Modifier.height(10.dp))
-                            raceHistory.forEachIndexed { i, rp ->
-                                TeamRacePointsRow(rp = rp, teamColor = team.color)
-                                if (i < raceHistory.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 6.dp))
-                            }
-                        }
+            // Points per race
+            item { Spacer(Modifier.height(24.dp)); SectionHeader("Points per race") }
+            if (raceHistory.isEmpty()) {
+                item { Caption("No completed races yet", modifier = Modifier.padding(horizontal = ScreenPadding)) }
+            } else {
+                item { Caption("${raceHistory.size} races · ${"%.0f".format(raceHistory.sumOf { it.points })} pts incl. sprints", modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)) }
+                items(raceHistory, key = { it.round }) { rp ->
+                    Column {
+                        TeamRacePointsRow(rp = rp, teamColor = team.color)
+                        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding))
                     }
                 }
             }
 
-            /* Team Info */
-            item { TeamDetailSectionHeader("Team Info") }
+            // Team facts: a quiet two-column list
             item {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        listOf(
-                            "Team Principal" to team.teamPrincipal,
-                            "Power Unit"     to team.powerUnit,
-                            "Founded"        to team.founded.toString(),
-                            "Base"           to team.base,
-                            "Championships"  to team.championships.toString(),
-                            "Race Wins"      to team.wins.toString(),
-                            "Pole Positions" to team.poles.toString()
-                        ).forEachIndexed { i, (label, value) ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
-                                Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            if (i < 6) HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-                        }
+                Spacer(Modifier.height(24.dp)); SectionHeader("Team")
+                listOf(
+                    "Team principal" to team.teamPrincipal, "Power unit" to team.powerUnit, "Founded" to team.founded.toString(),
+                    "Championships" to team.championships.toString(), "Race wins" to team.wins.toString(), "Pole positions" to team.poles.toString()
+                ).forEach { (label, value) ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
+                        Caption(label, modifier = Modifier.weight(1f))
+                        Text(value, fontSize = 16.sp, color = Color.White)
                     }
+                    HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding))
                 }
             }
 
-            /* Drivers */
-            item { TeamDetailSectionHeader("2026 Drivers") }
+            // Story
             item {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        team.drivers.forEach { name ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(8.dp).background(team.color, shape = RoundedCornerShape(4.dp)))
-                                Spacer(Modifier.width(10.dp))
-                                Text(name, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            }
-                        }
-                    }
-                }
-            }
-
-            /* About */
-            item { TeamDetailSectionHeader("About") }
-            item {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Text(team.bio, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f), lineHeight = 22.sp, modifier = Modifier.padding(16.dp))
-                }
-            }
-
-            /* Full History */
-            item { TeamDetailSectionHeader("Team History") }
-            item {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        team.history.trim().split("\n\n").forEach { paragraph ->
-                            Text(paragraph.trim(), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f), lineHeight = 23.sp)
-                        }
-                    }
+                Spacer(Modifier.height(24.dp)); SectionHeader("About")
+                Text(team.bio, fontSize = 16.sp, color = Color.White.copy(alpha = 0.8f), lineHeight = 24.sp, modifier = Modifier.padding(horizontal = ScreenPadding))
+                Spacer(Modifier.height(16.dp))
+                team.history.trim().split("\n\n").forEach { paragraph ->
+                    Text(paragraph.trim(), fontSize = 13.sp, color = TextSecondary, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp))
                 }
             }
         }
+
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.statusBarsPadding().padding(8.dp).size(48.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape)
+        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+    }
+}
+
+@Composable
+private fun TeamBigStat(value: String, label: String, highlight: Boolean = false) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = if (highlight) AccentRed else Color.White)
+        Caption(label)
     }
 }
 
@@ -548,20 +438,14 @@ fun TeamDetailScreen(
 
 @Composable
 fun TeamRacePointsRow(rp: TeamRacePoints, teamColor: Color) {
-    val posLabel = when (rp.bestPosition) { 1 -> "🥇 P1"; 2 -> "🥈 P2"; 3 -> "🥉 P3"; null -> "—"; else -> "P${rp.bestPosition}" }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(rp.flag, fontSize = 16.sp, modifier = Modifier.width(24.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(rp.raceShort, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(posLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), modifier = Modifier.width(52.dp), textAlign = TextAlign.Center)
-        Surface(shape = RoundedCornerShape(6.dp), color = if (rp.points > 0) teamColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)) {
-            Text(
-                if (rp.points > 0) "+${"%.0f".format(rp.points)}" else "0",
-                fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                color = if (rp.points > 0) teamColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-            )
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(rp.flag, fontSize = 20.sp, modifier = Modifier.width(36.dp))
+        Column(Modifier.weight(1f)) {
+            Text(rp.raceShort, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Caption("R${rp.round} · best ${rp.bestPosition?.let { "P$it" } ?: "—"}")
         }
+        Text(if (rp.points > 0) "+${"%.0f".format(rp.points)}" else "0", fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            color = if (rp.points > 0) Color.White else TextSecondary)
     }
 }
 

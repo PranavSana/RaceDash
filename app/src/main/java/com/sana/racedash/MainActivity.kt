@@ -356,7 +356,8 @@ fun App(
                 DriverProfileScreen(
                     driverCode = code,
                     viewModel = dashboardViewModel,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onCompareClick = { navController.navigate("head_to_head") }
                 )
             } else {
                 RouteFallbackState(
@@ -382,6 +383,8 @@ fun App(
                     constructorStandings = constructorStandings,
                     driverStandings = driverStandings,
                     resultsByRound = resultsByRound,
+                    profiles = dashboardViewModel.driverProfiles.collectAsStateWithLifecycle().value,
+                    onDriverClick = { navController.navigate("driver_detail/$it") },
                     onBack = { navController.popBackStack() }
                 )
             } else {
@@ -476,14 +479,9 @@ fun ProfileScreen(viewModel: DashboardViewModel) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "SETTINGS", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            letterSpacing = 2.sp, modifier = Modifier.padding(bottom = 4.dp)
-        )
-        Text("Preferences", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(20.dp))
+        Text("Settings", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+        HorizontalDivider(color = com.sana.racedash.ui.theme.Hairline)
+        Spacer(Modifier.height(16.dp))
 
         // ── DATA STATUS ───────────────────────────────────────────────
         SettingsSection("Data") {
@@ -731,12 +729,11 @@ fun ProfileScreen(viewModel: DashboardViewModel) {
 fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(vertical = 8.dp)) {
         Text(
-            text = title.uppercase(),
-            fontSize = 11.sp,
+            text = title,
+            fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            letterSpacing = 1.sp,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
         )
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -759,7 +756,7 @@ fun SettingsClickItem(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -780,7 +777,7 @@ fun SettingsSwitchItem(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -791,7 +788,7 @@ fun SettingsSwitchItem(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentRed, uncheckedTrackColor = com.sana.racedash.ui.theme.DarkSurfaceHigh, uncheckedThumbColor = TextSecondary, uncheckedBorderColor = Color.Transparent)
         )
     }
 }
