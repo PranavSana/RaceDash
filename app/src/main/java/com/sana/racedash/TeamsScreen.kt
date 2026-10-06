@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.*
+import com.sana.racedash.ui.components.TeamCarImage
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -322,8 +323,8 @@ fun TeamListRow(
                     color = posColor, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.width(10.dp))
-                Text(team.nationalityFlag, fontSize = 20.sp)
-                Spacer(Modifier.width(12.dp))
+                TeamCarImage(team.id, Modifier.width(76.dp).height(32.dp)) { Text(team.nationalityFlag, fontSize = 20.sp) }
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(team.shortName, fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -434,9 +435,10 @@ fun TeamDetailScreen(
             item {
                 Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Box(
-                        Modifier.fillMaxWidth().height(130.dp)
+                        Modifier.fillMaxWidth().height(170.dp)
                             .background(Brush.verticalGradient(listOf(team.color.copy(alpha = 0.4f), Color.Transparent)))
                     ) {
+                        TeamCarImage(team.id, Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.62f).height(72.dp).padding(bottom = 6.dp, end = 8.dp))
                         Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                             Column {
                                 Text(team.shortName, fontSize = 28.sp, fontWeight = FontWeight.Bold)
