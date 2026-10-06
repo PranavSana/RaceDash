@@ -56,7 +56,7 @@ fun SessionResultScreen(
                         )
                         Text(
                             text = "${race.flagEmoji} ${race.name}",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -160,7 +160,7 @@ fun SessionEmptyState(raceIsCompleted: Boolean) {
         Text(
             text = if (raceIsCompleted) "Results not yet available"
                    else "Session hasn't happened yet",
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
         )
     }

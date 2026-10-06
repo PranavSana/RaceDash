@@ -412,7 +412,7 @@ fun TeamDetailScreen(
                 Text(team.bio, fontSize = 16.sp, color = Color.White.copy(alpha = 0.8f), lineHeight = 24.sp, modifier = Modifier.padding(horizontal = ScreenPadding))
                 Spacer(Modifier.height(16.dp))
                 team.history.trim().split("\n\n").forEach { paragraph ->
-                    Text(paragraph.trim(), fontSize = 13.sp, color = TextSecondary, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp))
+                    Text(paragraph.trim(), fontSize = 13.sp, color = TextSecondary, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp))
                 }
             }
         }
@@ -455,9 +455,9 @@ fun TeamRacePointsRow(rp: TeamRacePoints, teamColor: Color) {
 
 @Composable fun TeamStatBox(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
     }
 }
 
@@ -466,7 +466,7 @@ fun formatTeamPoints(points: Float): String {
 }
 
 @Composable fun TeamDetailSectionHeader(text: String) {
-    Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+    Text(text.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-        letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+        letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
 }

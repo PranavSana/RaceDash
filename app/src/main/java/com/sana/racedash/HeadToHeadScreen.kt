@@ -146,7 +146,7 @@ fun HeadToHeadScreen(
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     DriverSelectorDropdown(
                         label = "Driver A",
@@ -179,7 +179,7 @@ fun HeadToHeadScreen(
                         color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(Modifier.padding(vertical = 6.dp)) {
+                        Column(Modifier.padding(vertical = 8.dp)) {
                             ComparisonStatRow("Championship Position", "P${left.position}", "P${right.position}", left.position < right.position, right.position < left.position)
                             ComparisonStatRow("Total Points", formatPoints(left.points), formatPoints(right.points), left.points > right.points, right.points > left.points)
                             ComparisonStatRow("Races Completed", (leftStats?.racesCompleted ?: 0).toString(), (rightStats?.racesCompleted ?: 0).toString(), (leftStats?.racesCompleted ?: 0) > (rightStats?.racesCompleted ?: 0), (rightStats?.racesCompleted ?: 0) > (leftStats?.racesCompleted ?: 0))
@@ -275,19 +275,19 @@ private fun HeadToHeadVsDivider(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Text(left.driverCode, fontSize = 28.sp, fontWeight = FontWeight.Black, color = leftColor)
-        Spacer(Modifier.width(18.dp))
+        Text(left.driverCode, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = leftColor)
+        Spacer(Modifier.width(16.dp))
         Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.surface) {
             Text(
                 "VS",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Black,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
-        Spacer(Modifier.width(18.dp))
-        Text(right.driverCode, fontSize = 28.sp, fontWeight = FontWeight.Black, color = rightColor)
+        Spacer(Modifier.width(16.dp))
+        Text(right.driverCode, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = rightColor)
     }
 }
 
@@ -313,20 +313,20 @@ private fun ComparisonStatRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = leftValue,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
             color = if (leftWins) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
             modifier = Modifier.weight(1.5f),
             maxLines = 1,
@@ -334,8 +334,8 @@ private fun ComparisonStatRow(
         )
         Text(
             text = rightValue,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
             color = if (rightWins) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
             textAlign = androidx.compose.ui.text.style.TextAlign.End
@@ -370,27 +370,27 @@ private fun RoundComparisonRow(
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "R${comparison.round}",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Black,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(34.dp)
             )
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "${comparison.flag} ${comparison.raceShortName}",
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "$leftCode vs $rightCode",
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                 )
             }
@@ -420,9 +420,9 @@ private fun FinishPositionChip(position: Int?, label: String?, isWinner: Boolean
         Text(
             text = label ?: "-",
             fontSize = 13.sp,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Bold,
             color = if (isWinner) teamColor else color,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }
@@ -436,7 +436,7 @@ private fun HeadToHeadEmptyState(message: String) {
     ) {
         Text(
             text = message,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
             modifier = Modifier.padding(16.dp)
         )

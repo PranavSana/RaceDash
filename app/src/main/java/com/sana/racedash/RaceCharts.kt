@@ -66,7 +66,7 @@ fun RaceAnalysisSection(
             FilterChip(
                 selected = code in selected,
                 onClick = { selected = if (code in selected) selected - code else selected + code },
-                label = { Text(code, fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                label = { Text(code, fontWeight = FontWeight.Bold, fontSize = 13.sp) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = color.copy(alpha = 0.25f),
                     selectedLabelColor = color
@@ -99,7 +99,7 @@ fun LapPaceChart(drivers: List<DriverLapTimes>) {
     ) {
         Column(Modifier.padding(12.dp)) {
             if (series.isEmpty()) {
-                Text("Pick a driver to see their pace", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                Text("Pick a driver to see their pace", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 return@Column
             }
             val all = series.flatMap { it.second }
@@ -125,9 +125,9 @@ fun LapPaceChart(drivers: List<DriverLapTimes>) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Lap 1", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                Text("${lapLabel(minT)} – ${lapLabel(minT + (maxT - minT))} · slow laps hidden", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                Text("Lap $maxLap", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                Text("Lap 1", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                Text("${lapLabel(minT)} – ${lapLabel(minT + (maxT - minT))} · slow laps hidden", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                Text("Lap $maxLap", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
             }
             Spacer(Modifier.height(8.dp))
             series.forEachIndexed { si, (d, pts) ->
@@ -136,10 +136,10 @@ fun LapPaceChart(drivers: List<DriverLapTimes>) {
                 val mean = times.average()
                 val sd = sqrt(times.sumOf { (it - mean) * (it - mean) } / times.size)
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(d.driverCode + if (dashed) " ┄" else "", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = getTeamColor(d.team), modifier = Modifier.width(52.dp))
-                    Text("best ${lapLabel(times.min())}", fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Text("avg ${lapLabel(mean)}", fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Text("±%.2fs".format(sd), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Text(d.driverCode + if (dashed) " ┄" else "", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = getTeamColor(d.team), modifier = Modifier.width(52.dp))
+                    Text("best ${lapLabel(times.min())}", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("avg ${lapLabel(mean)}", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("±%.2fs".format(sd), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 }
             }
         }
@@ -155,7 +155,7 @@ fun PositionTraceChart(drivers: List<DriverPositions>, field: Int) {
         Column(Modifier.padding(12.dp)) {
             val maxLap = drivers.maxOfOrNull { it.positions.size } ?: 0
             if (maxLap < 2) {
-                Text("Pick a driver to see their race", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                Text("Pick a driver to see their race", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 return@Column
             }
             val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
@@ -185,9 +185,9 @@ fun PositionTraceChart(drivers: List<DriverPositions>, field: Int) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Lap 1", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                Text("P1 top · P$field bottom", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                Text("Lap $maxLap", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                Text("Lap 1", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                Text("P1 top · P$field bottom", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                Text("Lap $maxLap", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
             }
         }
     }
@@ -206,10 +206,10 @@ fun BiggestMovers(results: List<RaceResult>) {
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Caption("Grid → finish (includes pit-strategy and penalty effects)", maxLines = 2)
-            gain?.let { (r, d) -> Text("▲ ${r.driverCode}  P${r.grid} → P${r.position}  (+$d places)", fontWeight = FontWeight.SemiBold, color = Color(0xFF4CAF50)) }
-            loss?.let { (r, d) -> Text("▼ ${r.driverCode}  P${r.grid} → P${r.position}  (${d} places)", fontWeight = FontWeight.SemiBold, color = Color(0xFFE57373)) }
+            gain?.let { (r, d) -> Text("▲ ${r.driverCode}  P${r.grid} → P${r.position}  (+$d places)", fontWeight = FontWeight.Bold, color = Color(0xFF4CAF50)) }
+            loss?.let { (r, d) -> Text("▼ ${r.driverCode}  P${r.grid} → P${r.position}  (${d} places)", fontWeight = FontWeight.Bold, color = Color(0xFFE57373)) }
         }
     }
 }
@@ -221,7 +221,7 @@ fun WeatherTimelineCard(weather: WeatherSummary) {
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(16.dp)) {
             if (pts.size >= 2) {
                 val temps = pts.flatMap { listOf(it.air, it.track) }.filter { it > 0 }
                 val lo = (temps.minOrNull() ?: 0.0) - 1; val hi = (temps.maxOrNull() ?: 1.0) + 1
@@ -242,11 +242,11 @@ fun WeatherTimelineCard(weather: WeatherSummary) {
                         drawPath(path, c, style = Stroke(width = 4f))
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("● Track", color = TrackColor, fontSize = 11.sp)
-                    Text("● Air", color = AirColor, fontSize = 11.sp)
-                    if (pts.any { it.rain }) Text("▮ Rain", color = AirColor.copy(alpha = 0.6f), fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("● Track", color = TrackColor, fontSize = 13.sp)
+                    Text("● Air", color = AirColor, fontSize = 13.sp)
+                    if (pts.any { it.rain }) Text("▮ Rain", color = AirColor.copy(alpha = 0.6f), fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -264,8 +264,8 @@ fun WeatherTimelineCard(weather: WeatherSummary) {
 @Composable
 private fun WeatherStat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text(label, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+        Text(value, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
     }
 }
 
@@ -278,20 +278,20 @@ fun SectorBestsCard(bests: List<com.sana.racedash.data.SectorBest>) {
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 listOf("" to 0.9f, "S1" to 1f, "S2" to 1f, "S3" to 1f, "IDEAL" to 1.3f).forEach { (t, w) ->
-                    Text(t, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.weight(w))
+                    Text(t, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.weight(w))
                 }
             }
             bests.forEach { b ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(b.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(b.team), modifier = Modifier.weight(0.9f))
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(b.driverCode, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = getTeamColor(b.team), modifier = Modifier.weight(0.9f))
                     listOf(b.s1 to b1, b.s2 to b2, b.s3 to b3).forEach { (v, best) ->
-                        Text("%.3f".format(v), fontSize = 12.sp, fontWeight = if (v == best) FontWeight.Bold else FontWeight.Normal,
+                        Text("%.3f".format(v), fontSize = 13.sp, fontWeight = if (v == best) FontWeight.Bold else FontWeight.Normal,
                             color = if (v == best) purple else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                     }
-                    Text(lapLabel(b.ideal), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.3f))
+                    Text(lapLabel(b.ideal), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.3f))
                 }
             }
         }
@@ -306,15 +306,15 @@ fun TopSpeedsCard(speeds: List<com.sana.racedash.data.TopSpeed>) {
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             speeds.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(s.team), modifier = Modifier.width(40.dp))
+                    Text(s.driverCode, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = getTeamColor(s.team), modifier = Modifier.width(40.dp))
                     Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))) {
                         Box(Modifier.fillMaxWidth(((s.speedTrap - lo).toFloat() / (hi - lo).coerceAtLeast(1)).coerceIn(0.05f, 1f)).fillMaxHeight()
                             .clip(RoundedCornerShape(4.dp)).background(getTeamColor(s.team)))
                     }
-                    Text("${s.speedTrap} km/h", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(76.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    Text("${s.speedTrap} km/h", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(76.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 }
             }
         }
@@ -349,23 +349,23 @@ fun TyreDegradationCard(stints: List<com.sana.racedash.data.StintData>, lapTimes
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (trends.isEmpty()) {
-                Text("Not enough clean laps to estimate a trend", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                Text("Not enough clean laps to estimate a trend", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }
             trends.forEach { (compound, slope, n) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = RoundedCornerShape(50), color = compoundColor(compound)) {
-                        Text(compoundInitial(compound), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+                        Text(compoundInitial(compound), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Text(compound.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text("%+.3f s/lap".format(slope), fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         color = if (slope > 0) Color(0xFFE57373) else Color(0xFF4CAF50))
-                    Text("  · $n stints", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                    Text("  · $n stints", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
                 }
             }
-            Text("Raw trend over clean laps; includes fuel burn-off, so negative = getting faster.", fontSize = 10.sp,
+            Text("Raw trend over clean laps; includes fuel burn-off, so negative = getting faster.", fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
         }
     }

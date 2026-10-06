@@ -235,7 +235,7 @@ fun RaceDetailScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    .padding(horizontal = 16.dp, vertical = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Session icon
@@ -252,8 +252,8 @@ fun RaceDetailScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         text = session.name,
-                                        fontSize = 15.sp,
-                                        fontWeight = if (canExpand) FontWeight.SemiBold
+                                        fontSize = 16.sp,
+                                        fontWeight = if (canExpand) FontWeight.Bold
                                                      else FontWeight.Normal,
                                         color = if (canExpand)
                                             MaterialTheme.colorScheme.onSurface
@@ -268,7 +268,7 @@ fun RaceDetailScreen(
                                                 formatDateTime(session.dateTime.toTrackTime(trackOffset)) + " · track time"
                                             }
                                         },
-                                        fontSize = 12.sp,
+                                        fontSize = 13.sp,
                                         color = if (canExpand)
                                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                                         else
@@ -288,8 +288,8 @@ fun RaceDetailScreen(
                                     ) {
                                         Text(
                                             "NEXT",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Black,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
                                             color = Color.White,
                                             modifier = Modifier.padding(
                                                 horizontal = 8.dp, vertical = 3.dp
@@ -304,8 +304,8 @@ fun RaceDetailScreen(
                                         ) {
                                             Text(
                                                 "Results",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Normal,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.padding(
                                                     horizontal = 8.dp, vertical = 3.dp
@@ -327,8 +327,8 @@ fun RaceDetailScreen(
                                     ) {
                                         Text(
                                             "Done",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Normal,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                                             modifier = Modifier.padding(
                                                 horizontal = 8.dp, vertical = 3.dp
@@ -342,8 +342,8 @@ fun RaceDetailScreen(
                                     ) {
                                         Text(
                                             "Upcoming",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Normal,
                                             color = Color(0xFF4CAF50),
                                             modifier = Modifier.padding(
                                                 horizontal = 8.dp, vertical = 3.dp
@@ -547,10 +547,10 @@ fun SprintWeekendBanner() {
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Bolt, null, tint = Color(0xFFFF9800), modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column {
-                Text("Sprint Weekend", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF9800))
-                Text("Features a Sprint Race on Saturday", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                Text("Sprint Weekend", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF9800))
+                Text("Features a Sprint Race on Saturday", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
             }
         }
     }
@@ -572,7 +572,7 @@ fun LiveSessionCard(session: Session) {
         },
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(10.dp).clip(RoundedCornerShape(50))
                     .background(
@@ -588,11 +588,11 @@ fun LiveSessionCard(session: Session) {
                     SessionStatus.DELAYED -> "DELAYED"
                     else -> "LIVE NOW"
                 }
-                Text("${session.name}  ·  $label", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (session.status == SessionStatus.DELAYED) Color(0xFFFF9800) else Color(0xFFE10600))
+                Text("${session.name}  ·  $label", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (session.status == SessionStatus.DELAYED) Color(0xFFFF9800) else Color(0xFFE10600))
                 Text(
                     if (session.status == SessionStatus.DELAYED) "Session start time has been moved back" 
                     else "Session is currently in progress",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
             }
         }
@@ -629,7 +629,7 @@ fun SessionRow(
         modifier = Modifier.fillMaxWidth().then(if (isCancelled) Modifier.alpha(0.5f) else Modifier)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 14.dp),
+            Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Accent bar
@@ -644,9 +644,9 @@ fun SessionRow(
                             }
                         )
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
             } else {
-                Spacer(Modifier.width(13.dp))
+                Spacer(Modifier.width(12.dp))
             }
 
             Icon(
@@ -658,23 +658,23 @@ fun SessionRow(
                        else accentColor,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
 
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         session.name,
-                        fontSize = 15.sp,
-                        fontWeight = if (isNext || isLive || isDelayed) FontWeight.SemiBold else FontWeight.Normal,
+                        fontSize = 16.sp,
+                        fontWeight = if (isNext || isLive || isDelayed) FontWeight.Bold else FontWeight.Normal,
                         color = if (isDone || isCancelled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                 else MaterialTheme.colorScheme.onSurface
                     )
-                    if (isNext && !isCancelled) { Spacer(Modifier.width(6.dp)); NextPill() }
+                    if (isNext && !isCancelled) { Spacer(Modifier.width(8.dp)); NextPill() }
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
                     formatSessionTime(session.dateTime),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                 )
             }
@@ -722,7 +722,7 @@ fun RaceResultRow(
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
@@ -730,14 +730,14 @@ fun RaceResultRow(
             }
             Spacer(Modifier.width(8.dp))
             Surface(shape = RoundedCornerShape(6.dp), color = getTeamColor(result.team).copy(alpha = 0.18f)) {
-                Text(result.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(result.team), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+                Text(result.driverCode, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = getTeamColor(result.team), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(result.driverName, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(result.driverName, fontSize = 13.sp, fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = listOf(result.team, gridSummary(result)).filter { it.isNotEmpty() }.joinToString("  ·  "),
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -750,14 +750,14 @@ fun RaceResultRow(
                         result.driverCode.equals(fastestLapDriverCode, ignoreCase = true)) {
                         Text(
                             text = "⚡",
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(end = 3.dp)
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(end = 4.dp)
                         )
                     }
                     Text(
                         text = result.time,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = if (fastestLapDriverCode.isNotEmpty() &&
                             result.driverCode.equals(fastestLapDriverCode, ignoreCase = true))
                             Color(0xFFAB20FD)  // Purple for fastest lap
@@ -775,8 +775,8 @@ fun RaceResultRow(
                 if (ptsText.isNotEmpty()) {
                     Text(
                         text = ptsText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
                         color = if (bonusPoint) Color(0xFFAB20FD)
                                 else Color(0xFF4CAF50)
                     )
@@ -810,27 +810,27 @@ fun QualiResultRow(result: QualiResult, index: Int) {
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
                     Text("${result.position}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = posColor)
                 }
                 Spacer(Modifier.width(8.dp))
                 Surface(shape = RoundedCornerShape(6.dp), color = getTeamColor(result.team).copy(alpha = 0.18f)) {
-                    Text(result.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(result.team), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+                    Text(result.driverCode, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = getTeamColor(result.team), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(result.driverName, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(result.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                    Text(result.driverName, fontSize = 13.sp, fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(result.team, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     result.gapToPole?.takeIf { result.position > 1 }?.let {
-                        Text("+%.3f".format(it), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("to pole", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                        Text("+%.3f".format(it), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("to pole", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
                     }
                     if (result.eliminatedIn.isNotBlank()) {
-                        Text("OUT IN ${result.eliminatedIn}", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE57373))
+                        Text("OUT IN ${result.eliminatedIn}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE57373))
                     }
                 }
             }
@@ -839,8 +839,8 @@ fun QualiResultRow(result: QualiResult, index: Int) {
                 listOf("Q1" to result.q1, "Q2" to result.q2, "Q3" to result.q3).forEach { (label, time) ->
                     if (time != "—") {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), fontWeight = FontWeight.Medium)
-                            Text(time, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f))
+                            Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), fontWeight = FontWeight.Normal)
+                            Text(time, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f))
                         }
                     }
                 }
@@ -886,39 +886,39 @@ fun FastestLapCard(lap: FastestLapData) {
         else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
     }
     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Box(modifier = Modifier.size(32.dp).clip(CircleShape).background(rankColor.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-                    Text(text = "${lap.rank}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = rankColor)
+                    Text(text = "${lap.rank}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rankColor)
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Surface(shape = RoundedCornerShape(6.dp), color = teamColor.copy(alpha = 0.18f)) {
-                    Text(text = lap.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = teamColor, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+                    Text(text = lap.driverCode, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = teamColor, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(text = lap.driverName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(text = lap.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                    Text(text = lap.driverName, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(text = lap.team, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(text = lap.lapTime, fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (lap.rank == 1) Color(0xFFFF00FF) else MaterialTheme.colorScheme.onSurface)
-                    Text(text = "Lap ${lap.lapNumber}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                    Text(text = lap.lapTime, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (lap.rank == 1) Color(0xFFFF00FF) else MaterialTheme.colorScheme.onSurface)
+                    Text(text = "Lap ${lap.lapNumber}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
                 }
             }
             if (lap.sector1.isNotEmpty() && lap.sector1 != "—") {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("S1" to lap.sector1, "S2" to lap.sector2, "S3" to lap.sector3).forEachIndexed { i, (label, time) ->
                         val sectorColor = when (i) { 0 -> Color(0xFFE8002D); 1 -> Color(0xFFFFD514); else -> Color(0xFF9B59B6) }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = label, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = sectorColor)
-                            Text(text = time, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+                            Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = sectorColor)
+                            Text(text = time, fontSize = 13.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
                         }
                     }
                     if (lap.speedTrap > 0) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = "TRAP", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00BCD4))
-                            Text(text = "${lap.speedTrap} km/h", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+                            Text(text = "TRAP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00BCD4))
+                            Text(text = "${lap.speedTrap} km/h", fontSize = 13.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
                         }
                     }
                 }
@@ -932,16 +932,16 @@ fun TyreStrategyChart(stints: List<StintData>, totalLaps: Int) {
     val effectiveTotalLaps = if (totalLaps > 0) totalLaps else (stints.maxOfOrNull { it.lapEnd } ?: 60)
     val driverOrder = stints.map { it.driverCode }.distinct()
     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(Modifier.padding(14.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Lap 1", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                Text("Lap $effectiveTotalLaps", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+        Column(Modifier.padding(16.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Lap 1", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                Text("Lap $effectiveTotalLaps", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
             }
             driverOrder.forEach { code ->
                 val driverStints = stints.filter { it.driverCode == code }.sortedBy { it.stintNumber }
                 if (driverStints.isNotEmpty()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = code, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.width(40.dp))
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = code, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.width(40.dp))
                         Box(modifier = Modifier.weight(1f).height(18.dp)) {
                             Row(Modifier.fillMaxSize()) {
                                 driverStints.forEach { stint ->
@@ -951,7 +951,7 @@ fun TyreStrategyChart(stints: List<StintData>, totalLaps: Int) {
                                     val color = compoundColor(stint.compound)
                                     if (startFrac > 0 && driverStints.indexOf(stint) == 0) Spacer(Modifier.weight(startFrac))
                                     Box(modifier = Modifier.weight(widthFrac.coerceAtLeast(0.01f)).fillMaxHeight().padding(horizontal = 1.dp).clip(RoundedCornerShape(3.dp)).background(color), contentAlignment = Alignment.Center) {
-                                        Text(text = compoundInitial(stint.compound), fontSize = 8.sp, fontWeight = FontWeight.Black, color = if (stint.compound.uppercase() == "HARD") Color.Black else Color.White)
+                                        Text(text = compoundInitial(stint.compound), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (stint.compound.uppercase() == "HARD") Color.Black else Color.White)
                                     }
                                 }
                             }
@@ -966,7 +966,7 @@ fun TyreStrategyChart(stints: List<StintData>, totalLaps: Int) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(compoundColor(compound)))
                             Spacer(Modifier.width(4.dp))
-                            Text(text = compound.first().toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            Text(text = compound.first().toString(), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         }
                     }
                 }
@@ -1003,7 +1003,7 @@ fun RaceReplayStintChart(
             .fillMaxWidth()
             .padding(vertical = 4.dp)
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1012,12 +1012,12 @@ fun RaceReplayStintChart(
             ) {
                 Text(
                     "Lap 1",
-                    fontSize = 9.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                 )
                 Text(
                     "Lap $effectiveTotalLaps",
-                    fontSize = 9.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                 )
             }
@@ -1035,8 +1035,8 @@ fun RaceReplayStintChart(
                 ) {
                     Text(
                         text = code,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                         modifier = Modifier.width(60.dp)
                     )
@@ -1074,8 +1074,8 @@ fun RaceReplayStintChart(
                                     if (segmentWidth > 15.dp) {
                                         Text(
                                             text = compoundInitial(stint.compound),
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Black,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
                                             color = if (stint.compound.uppercase() == "HARD" ||
                                                 stint.compound.uppercase() == "MEDIUM"
                                             ) Color.Black else Color.White
@@ -1097,7 +1097,7 @@ fun RaceReplayStintChart(
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 listOf("SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET").forEach { compound ->
                     if (stints.any { it.compound.equals(compound, ignoreCase = true) }) {
@@ -1111,7 +1111,7 @@ fun RaceReplayStintChart(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = compoundInitial(compound),
-                                fontSize = 10.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
@@ -1136,7 +1136,7 @@ fun RaceIncidentRow(incident: RaceControlIncident) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -1147,14 +1147,14 @@ fun RaceIncidentRow(incident: RaceControlIncident) {
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "LAP ${incident.lap}",
-                    fontSize = 10.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                 )
                 Text(
                     text = incident.message.ifEmpty { incident.flag.ifEmpty { incident.category } },
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Normal
                 )
             }
         }
@@ -1174,7 +1174,7 @@ fun TimelinePitStopRow(pit: PitStopData) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
@@ -1183,18 +1183,18 @@ fun TimelinePitStopRow(pit: PitStopData) {
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "LAP",
-                        fontSize = 8.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
                     )
                     Text(
                         text = pit.lap.toString(),
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -1211,13 +1211,13 @@ fun TimelinePitStopRow(pit: PitStopData) {
             Column(Modifier.weight(1f)) {
                 Text(
                     text = pit.driverCode,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Black,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = pit.team,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1226,7 +1226,7 @@ fun TimelinePitStopRow(pit: PitStopData) {
             Text(
                 text = if (pit.stopDuration > 0) "${"%.1f".format(pit.stopDuration)}s" else "-",
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 color = teamColor
             )
         }
@@ -1252,12 +1252,12 @@ fun PitStopLeaderboard(pitStops: List<PitStopData>) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "🏆 FASTEST PIT STOPS",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 letterSpacing = 1.sp
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             ranked.forEachIndexed { index, pit ->
                 val teamColor = getTeamColor(pit.team)
@@ -1269,51 +1269,51 @@ fun PitStopLeaderboard(pitStops: List<PitStopData>) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "${index + 1}",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = medalColor,
                         modifier = Modifier.width(24.dp)
                     )
                     Surface(shape = RoundedCornerShape(6.dp), color = teamColor.copy(alpha = 0.15f)) {
                         Text(
                             text = pit.driverCode,
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = teamColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = pit.driverName,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Lap ${pit.lap}",
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "${"%.3f".format(pit.stopDuration)}s",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Black,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
                             color = if (index == 0) Color(0xFFFFD700) else MaterialTheme.colorScheme.onSurface
                         )
                         if (index == 0) {
                             Text(
                                 text = "⚡ FASTEST",
-                                fontSize = 8.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFFFD700)
                             )
@@ -1331,29 +1331,29 @@ fun PitStopCard(pit: PitStopData) {
     val isQuick = pit.stopDuration in 2.0..2.5
     val isUltraQuick = pit.stopDuration > 0 && pit.stopDuration < 2.0
     val stopColor = when { isUltraQuick -> Color(0xFFFFD700); isQuick -> Color(0xFF4CAF50); else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f) }
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
-                Text(text = "LAP", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), fontWeight = FontWeight.Bold)
-                Text(text = "${pit.lap}", fontSize = 18.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
+                Text(text = "LAP", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), fontWeight = FontWeight.Bold)
+                Text(text = "${pit.lap}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
             Box(modifier = Modifier.width(2.dp).height(36.dp).background(teamColor.copy(alpha = 0.5f)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = RoundedCornerShape(4.dp), color = teamColor.copy(alpha = 0.15f)) {
-                        Text(text = pit.driverCode, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = teamColor, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                        Text(text = pit.driverCode, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = teamColor, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                     }
-                    Spacer(Modifier.width(6.dp))
-                    Text(text = pit.driverName, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(8.dp))
+                    Text(text = pit.driverName, fontSize = 13.sp, fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(text = pit.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                Text(text = pit.team, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(text = if (pit.stopDuration > 0) "${"%.3f".format(pit.stopDuration)}s" else "—", fontSize = 16.sp, fontWeight = FontWeight.Black, color = stopColor)
-                if (isUltraQuick) Text(text = "⚡ ULTRA", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD700))
-                else if (isQuick) Text(text = "✓ FAST", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4CAF50))
-                else Text(text = "total ${"%.1f".format(pit.laneDuration)}s", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+                Text(text = if (pit.stopDuration > 0) "${"%.3f".format(pit.stopDuration)}s" else "—", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = stopColor)
+                if (isUltraQuick) Text(text = "⚡ ULTRA", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD700))
+                else if (isQuick) Text(text = "✓ FAST", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4CAF50))
+                else Text(text = "total ${"%.1f".format(pit.laneDuration)}s", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
             }
         }
     }
@@ -1399,9 +1399,9 @@ fun AboutRaceCard(race: Race, weather: WeatherSummary? = null) {
                 }
             }
             if (race.laps > 0 && race.circuitLengthKm > 0.0) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                     AboutStat("First Race", race.firstRaceYear.toString())
                     AboutStat("Laps", race.laps.toString())
@@ -1411,9 +1411,9 @@ fun AboutRaceCard(race: Race, weather: WeatherSummary? = null) {
             }
 
             if (weather != null) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val (weatherIcon, weatherLabel) = if (weather.wasWetRace) {
                         Icons.Filled.Umbrella to "Wet race"
@@ -1429,7 +1429,7 @@ fun AboutRaceCard(race: Race, weather: WeatherSummary? = null) {
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "$weatherLabel · ${"%.0f".format(weather.maxTrackTemp)}°C track · ${"%.0f".format(weather.avgAirTemp)}°C air",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
                 }
@@ -1441,9 +1441,9 @@ fun AboutRaceCard(race: Race, weather: WeatherSummary? = null) {
 @Composable
 fun AboutStat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
     }
 }
 
@@ -1456,9 +1456,9 @@ fun PreviousWinnerCard(race: Race) {
                     Icon(Icons.Filled.EmojiEvents, null, tint = Color(0xFFFFD700), modifier = Modifier.size(26.dp))
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Column {
-                Text("${race.previousWinnerYear} Winner", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                Text("${race.previousWinnerYear} Winner", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 Spacer(Modifier.height(2.dp))
                 Text(race.previousWinner, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
@@ -1480,14 +1480,14 @@ fun ThenVsNowCard(race: Race, thisYearWinner: RaceResult) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "${race.previousWinnerYear}",
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = race.previousWinner,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -1507,14 +1507,14 @@ fun ThenVsNowCard(race: Race, thisYearWinner: RaceResult) {
                 ) {
                     Text(
                         text = "2026",
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         color = getTeamColor(thisYearWinner.team),
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = thisYearWinner.driverName,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.End,
                         maxLines = 2,
@@ -1534,10 +1534,10 @@ fun ThenVsNowCard(race: Race, thisYearWinner: RaceResult) {
             ) {
                 Text(
                     text = if (isRepeatWinner) "🔁 Repeat Winner" else "🆕 New Winner This Year",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (isRepeatWinner) Color(0xFFFFD700) else Color(0xFF4CAF50),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
         }
@@ -1560,13 +1560,13 @@ fun TrackFactsCard(race: Race) {
             facts.forEachIndexed { i, (icon, text) ->
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp).padding(top = 1.dp))
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f), lineHeight = 19.sp)
                 }
                 if (i < facts.lastIndex) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), modifier = Modifier.padding(start = 28.dp))
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
@@ -1576,7 +1576,7 @@ fun TrackFactsCard(race: Race) {
 @Composable
 fun NextPill() {
     Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)) {
-        Text("NEXT", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, letterSpacing = 0.8.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+        Text("NEXT", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, letterSpacing = 0.8.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
 
@@ -1590,7 +1590,7 @@ fun StatusChip(status: SessionStatus, isLive: Boolean) {
         else                                   -> Triple(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), "Upcoming")
     }
     Surface(shape = RoundedCornerShape(8.dp), color = bg) {
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = fg, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Normal, color = fg, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }
 
@@ -1602,7 +1602,7 @@ fun DetailSectionHeader(text: String) {
 @Composable
 fun EmptyState(message: String) {
     Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-        Text(message, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+        Text(message, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
     }
 }
 

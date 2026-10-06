@@ -90,11 +90,11 @@ private fun SeasonAwardCard(award: SeasonAward) {
         Column(
             modifier = Modifier
                 .background(Brush.horizontalGradient(listOf(teamColor.copy(alpha = 0.12f), Color.Transparent)))
-                .padding(18.dp)
+                .padding(16.dp)
         ) {
             Text(
                 text = award.title.uppercase(),
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = teamColor,
                 letterSpacing = 1.sp
@@ -105,9 +105,9 @@ private fun SeasonAwardCard(award: SeasonAward) {
                 Spacer(Modifier.width(8.dp))
                 Text(text = award.raceName, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
             }
-            Spacer(Modifier.height(6.dp))
-            Text(text = award.driverName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(text = award.statLine, fontSize = 14.sp, color = teamColor, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(text = award.driverName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(text = award.statLine, fontSize = 13.sp, color = teamColor, fontWeight = FontWeight.Bold)
         }
     }
 }

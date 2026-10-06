@@ -13,7 +13,7 @@ fun MoveChip(change: Int) {
     Text(
         text = if (change > 0) "▲$change" else "▼${-change}",
         color = if (change > 0) Color(0xFF4CAF50) else Color(0xFFE57373),
-        fontSize = 10.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Bold
     )
 }

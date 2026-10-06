@@ -418,7 +418,7 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
                 selected = selectedTab == tab,
                 onClick = { onTabSelected(tab) },
                 icon = { Icon(icon, label) },
-                label = { Text(label, fontSize = 12.sp) },
+                label = { Text(label, fontSize = 13.sp) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = AccentRed, selectedTextColor = AccentRed,
                     indicatorColor = Color.Transparent,
@@ -488,7 +488,7 @@ fun ProfileScreen(viewModel: DashboardViewModel) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -499,7 +499,7 @@ fun ProfileScreen(viewModel: DashboardViewModel) {
                 )
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Last Synced", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Last Synced", fontSize = 16.sp, fontWeight = FontWeight.Normal)
                     Text(
                         lastUpdatedFormatted,
                         fontSize = 13.sp,
@@ -611,7 +611,7 @@ fun ProfileScreen(viewModel: DashboardViewModel) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -621,7 +621,7 @@ fun ProfileScreen(viewModel: DashboardViewModel) {
                 )
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Accent Color", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Accent Color", fontSize = 16.sp, fontWeight = FontWeight.Normal)
                     Text(
                         if (accentLocked) "Locked — tap driver to unlock" else "Tap any driver to change",
                         fontSize = 13.sp,
@@ -699,23 +699,23 @@ fun ProfileScreen(viewModel: DashboardViewModel) {
                     ) {
                         Text(
                             "BETA",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Black,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Free forever · No ads · No subscriptions",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Powered by OpenF1 · Data via Firebase",
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                 )
             }
@@ -753,13 +753,13 @@ fun SettingsClickItem(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Normal)
             if (subtitle != null) {
                 Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }
@@ -774,13 +774,13 @@ fun SettingsSwitchItem(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
         Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Normal)
             if (subtitle != null) {
                 Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }

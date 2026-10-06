@@ -86,12 +86,12 @@ fun DashboardSkeleton() {
         Spacer(Modifier.height(16.dp))
         // 3 standing rows placeholder
         repeat(3) {
-            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 ShimmerBox(modifier = Modifier.size(40.dp), shape = CircleShape)
                 Spacer(Modifier.width(12.dp))
                 Column {
                     ShimmerBox(modifier = Modifier.width(140.dp).height(14.dp))
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     ShimmerBox(modifier = Modifier.width(80.dp).height(10.dp))
                 }
             }

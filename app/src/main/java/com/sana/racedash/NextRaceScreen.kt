@@ -158,7 +158,7 @@ fun DashboardScreen(
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(Modifier.height(16.dp))
-                        Text("Couldn't load race data", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Couldn't load race data", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(
                             text = (calendarResult as com.sana.racedash.data.Result.Error).message,
                             color = Color.Gray,
@@ -291,7 +291,7 @@ fun LiveBadge(modifier: Modifier = Modifier) {
     val alpha = rememberInfiniteTransition(label = "lp")
         .animateFloat(0.65f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = alpha.value), modifier = modifier) {
-        Text("● LIVE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
+        Text("● LIVE", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }
