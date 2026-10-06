@@ -12,8 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.*
-import com.sana.racedash.ui.components.TeamCarImage
-import com.sana.racedash.ui.components.MoveChip
+import com.sana.racedash.ui.components.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -221,57 +220,30 @@ fun TeamsScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Box(
-            Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color(0xFFE10600).copy(alpha = 0.15f), Color.Transparent)))
-                .padding(horizontal = 16.dp, vertical = 18.dp)
-        ) {
-            Column {
-                Text("TEAMS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE10600), letterSpacing = 2.sp)
-                Text("2026 Season", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("11 constructors · sorted by championship points",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-            }
-        }
-
-        if (constructorStandingsResult is com.sana.racedash.data.Result.Error && firebaseStandings.isEmpty()) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.WarningAmber,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Showing preseason data — live sync unavailable",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
+        LargeTitle("Teams")
         LazyColumn(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
+            item {
+                Caption("${sortedTeams.size} constructors · by championship points · hold a card to share", maxLines = 2)
+                if (constructorStandingsResult is com.sana.racedash.data.Result.Error && firebaseStandings.isEmpty()) {
+                    Caption("Showing preseason data — live sync unavailable")
+                }
+            }
             itemsIndexed(sortedTeams) { _, team ->
                 val standing = standings.find { s ->
                     s.teamName.contains(team.shortName, ignoreCase = true) ||
                     team.name.contains(s.teamName, ignoreCase = true)
                 }
-                TeamListRow(
-                    team = team,
-                    standing = standing,
-                    onClick = { onTeamClick(team) },
-                    onShareClick = { shareTeam = team }
+                TeamTile(
+                    teamId = team.id, name = team.shortName, position = standing?.position, movement = standing?.movement ?: 0,
+                    points = standing?.points ?: "0", teamColor = team.color,
+                    modifier = Modifier.fillMaxWidth().height(176.dp),
+                    onLongClick = { shareTeam = team }, onClick = { onTeamClick(team) }
                 )
             }
-            item { Spacer(Modifier.height(16.dp)) }
         }
 
         shareTeam?.let { team ->
@@ -284,80 +256,6 @@ fun TeamsScreen(
                 onDismiss = { shareTeam = null }
             ) {
                 com.sana.racedash.ui.share.ConstructorShareCard(team = team, standing = standing)
-            }
-        }
-    }
-}
-
-/* ─────────────────────────────────────────────
-   TEAM LIST ROW
-───────────────────────────────────────────── */
-
-@Composable
-fun TeamListRow(
-    team: Team,
-    standing: ConstructorStanding?,
-    onShareClick: (() -> Unit)? = null,
-    onClick: () -> Unit
-) {
-    val posColor = when (standing?.position) {
-        1 -> Color(0xFFFFD700); 2 -> Color(0xFFC0C0C0); 3 -> Color(0xFFCD7F32)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-    }
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().clickable { onClick() }
-    ) {
-        Row {
-            Box(
-                Modifier.width(4.dp).fillMaxHeight()
-                    .background(
-                        Brush.verticalGradient(listOf(team.color, team.accentColor.copy(alpha = 0.5f))),
-                        shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
-                    )
-            )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.width(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        if (standing != null) standing.position.toString() else "—",
-                        fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                        color = posColor, textAlign = TextAlign.Center
-                    )
-                    if (standing != null) MoveChip(standing.movement)
-                }
-                Spacer(Modifier.width(10.dp))
-                TeamCarImage(team.id, Modifier.width(76.dp).height(32.dp)) { Text(team.nationalityFlag, fontSize = 20.sp) }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(team.shortName, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (team.championships > 0) {
-                            Spacer(Modifier.width(6.dp))
-                            Surface(shape = RoundedCornerShape(4.dp), color = Color(0xFFFFD700).copy(alpha = 0.18f)) {
-                                Text("${team.championships}✕", fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFFFD700), modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
-                            }
-                        }
-                    }
-                    Text(team.powerUnit, fontSize = 12.sp, color = team.color, fontWeight = FontWeight.Medium)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(standing?.points ?: "0", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("PTS", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), letterSpacing = 0.8.sp)
-                }
-                if (onShareClick != null) {
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(onClick = onShareClick) {
-                        Icon(
-                            imageVector = Icons.Filled.Share,
-                            contentDescription = "Share team standing",
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
             }
         }
     }

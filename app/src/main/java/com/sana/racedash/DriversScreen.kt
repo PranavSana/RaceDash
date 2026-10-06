@@ -3,8 +3,10 @@ package com.sana.racedash
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,8 +34,7 @@ import com.sana.racedash.data.DriverStanding
 import com.sana.racedash.data.ErgastRepository
 import com.sana.racedash.data.FALLBACK_DRIVER_STANDINGS
 import com.sana.racedash.data.RaceResult
-import com.sana.racedash.ui.components.DriverAvatar
-import com.sana.racedash.ui.components.MoveChip
+import com.sana.racedash.ui.components.*
 import java.time.LocalDateTime
 
 /* ─────────────────────────────────────────────
@@ -119,63 +120,39 @@ fun DriversScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Box(
-            Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color(0xFFE10600).copy(alpha = 0.15f), Color.Transparent)))
-                .padding(horizontal = 16.dp, vertical = 18.dp)
-        ) {
-            Column {
-                Text("DRIVERS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE10600), letterSpacing = 2.sp)
-                Text("2026 Season", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("${sortedDrivers.size} drivers · ${sortedDrivers.map { it.team }.distinct().size} teams · sorted by championship points",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = onHeadToHeadClick,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Compare Drivers")
-                }
-            }
-        }
-
-        if (standingsResult is com.sana.racedash.data.Result.Error && firebaseStandings.isEmpty()) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.WarningAmber,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Showing preseason data — live sync unavailable",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        LazyColumn(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        LargeTitle("Drivers")
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            itemsIndexed(sortedDrivers) { _, driver ->
+            item(span = { GridItemSpan(2) }) {
+                Column(Modifier.padding(top = 8.dp)) {
+                    Caption("${sortedDrivers.size} drivers · ${sortedDrivers.map { it.team }.distinct().size} teams · by championship points · hold a tile to share", maxLines = 2)
+                    if (standingsResult is com.sana.racedash.data.Result.Error && firebaseStandings.isEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Caption("Showing preseason data — live sync unavailable")
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    PillButton("Compare drivers", onHeadToHeadClick, primary = false)
+                }
+            }
+            items(sortedDrivers, key = { it.code }) { driver ->
                 val standing = standings.find { it.driverCode == driver.code }
-                DriverListRow(
-                    driver = driver,
-                    standing = standing,
-                    headshotUrl = profiles[driver.code]?.headshotUrl,
-                    onClick = { onDriverClick(driver) },
-                    spoilerFreeMode = spoilerFreeMode,
-                    onShareClick = { shareDriver = driver }
+                val names = (standing?.driverName ?: "${driver.firstName} ${driver.lastName}").split(" ")
+                DriverTile(
+                    position = standing?.position ?: 0,
+                    movement = standing?.movement ?: 0,
+                    firstName = driver.firstName, lastName = driver.lastName,
+                    points = standing?.points ?: "0", code = driver.code, teamColor = driver.teamColor,
+                    headshotUrl = profiles[driver.code]?.headshotUrl, showDetails = !spoilerFreeMode,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(0.78f),
+                    onLongClick = { shareDriver = driver },
+                    onClick = { onDriverClick(driver) }
                 )
             }
-            item { Spacer(Modifier.height(16.dp)) }
         }
 
         shareDriver?.let { driver ->
@@ -185,79 +162,6 @@ fun DriversScreen(
                 onDismiss = { shareDriver = null }
             ) {
                 com.sana.racedash.ui.share.DriverStandingShareCard(driver = driver, standing = standing)
-            }
-        }
-    }
-}
-
-/* ─────────────────────────────────────────────
-   DRIVER LIST ROW
-───────────────────────────────────────────── */
-
-@Composable
-fun DriverListRow(
-    driver: Driver,
-    standing: DriverStanding?,
-    headshotUrl: String? = null,
-    onClick: () -> Unit,
-    spoilerFreeMode: Boolean,
-    onShareClick: (() -> Unit)? = null
-) {
-    val posColor = when (standing?.position) {
-        1 -> Color(0xFFFFD700); 2 -> Color(0xFFC0C0C0); 3 -> Color(0xFFCD7F32)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-    }
-
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().clickable { onClick() }
-    ) {
-        Row {
-            Box(
-                Modifier.width(4.dp).fillMaxHeight()
-                    .background(
-                        Brush.verticalGradient(listOf(driver.teamColor, driver.teamColor.copy(alpha = 0.3f))),
-                        shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
-                    )
-            )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.width(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        if (standing != null) "${standing.position}" else "—",
-                        fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                        color = posColor, textAlign = TextAlign.Center
-                    )
-                    if (standing != null && !spoilerFreeMode) MoveChip(standing.movement)
-                }
-                Spacer(Modifier.width(10.dp))
-                DriverAvatar(headshotUrl, driver.code, driver.teamColor, 44.dp, showPhoto = !spoilerFreeMode)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(driver.nationalityFlag, fontSize = 14.sp)
-                        Spacer(Modifier.width(5.dp))
-                        Text(if (spoilerFreeMode) "${driver.firstName} ??????" else "${driver.firstName} ${driver.lastName}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text("${driver.team} · ${driver.code}", fontSize = 12.sp, color = driver.teamColor, fontWeight = FontWeight.Medium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(if (standing != null) standing.points else "0", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("PTS", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), letterSpacing = 0.8.sp)
-                }
-                if (onShareClick != null) {
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(onClick = onShareClick) {
-                        Icon(
-                            imageVector = Icons.Filled.Share,
-                            contentDescription = "Share standing",
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
             }
         }
     }

@@ -1,0 +1,114 @@
+package com.sana.racedash
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import com.sana.racedash.ui.components.*
+import com.sana.racedash.ui.theme.Hairline
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+private val RowDate = DateTimeFormatter.ofPattern("d MMM")
+
+/** The whole season at a glance: the next/live race up top, then upcoming and completed rounds with winners. */
+@Composable
+fun RacesScreen(viewModel: DashboardViewModel, onRaceClick: (Int) -> Unit, spoilerFreeMode: Boolean) {
+    val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
+    val results by viewModel.resultsByRound.collectAsStateWithLifecycle()
+    val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); now = LocalDateTime.now() } }
+
+    Column(Modifier.fillMaxSize()) {
+        LargeTitle("Races")
+        if (races.isEmpty()) {
+            Box(Modifier.fillMaxSize(), Alignment.Center) { Caption("Loading the calendar…") }
+            return@Column
+        }
+        val sorted = remember(races) { races.sortedBy { it.round } }
+        val upcoming = sorted.filter { r -> r.status != SessionStatus.COMPLETED && r.raceDateTime.isAfter(now.minusHours(3)) }
+        val done = sorted.filterNot { it in upcoming }.reversed()
+
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (upcoming.isNotEmpty()) {
+                item { SectionHeader("Upcoming") }
+                items(upcoming, key = { it.id }) { race ->
+                    RaceRow(race, now, winnerCode = null, headshot = null, highlight = race == upcoming.first()) { onRaceClick(race.id) }
+                }
+            }
+            if (done.isNotEmpty()) {
+                item { SectionHeader("Results") }
+                items(done, key = { it.id }) { race ->
+                    val winner = results[race.round]?.raceResults?.firstOrNull { it.position == 1 }
+                    RaceRow(
+                        race, now,
+                        winnerCode = winner?.driverCode.takeIf { !spoilerFreeMode },
+                        headshot = winner?.let { profiles[it.driverCode]?.headshotUrl }.takeIf { !spoilerFreeMode },
+                        highlight = false
+                    ) { onRaceClick(race.id) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RaceRow(race: Race, now: LocalDateTime, winnerCode: String?, headshot: String?, highlight: Boolean, onClick: () -> Unit) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Circuit icons are dark outlines on transparent, so they sit on a light tile.
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
+                if (race.circuitImageUrl.isNotBlank()) {
+                    AsyncImage(race.circuitImageUrl, contentDescription = "${race.circuitName} layout", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                } else Text(race.flagEmoji, fontSize = 24.sp)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(race.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Caption("R${race.round} · ${race.city.ifBlank { race.country }} · ${race.raceDateTime.format(RowDate)}")
+            }
+            Spacer(Modifier.width(12.dp))
+            when {
+                winnerCode != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    DriverAvatar(headshot, winnerCode, Color.White, 40.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(winnerCode, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+                highlight -> StatusPill("NEXT", highlighted = true)
+                race.raceDateTime.isAfter(now) -> Caption(daysAway(race, now))
+            }
+        }
+        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding + 72.dp))
+    }
+}
+
+internal fun daysAway(race: Race, now: LocalDateTime): String {
+    val d = java.time.Duration.between(now, race.raceDateTime)
+    return when {
+        d.toDays() >= 1 -> "in ${d.toDays()}d"
+        d.toHours() >= 1 -> "in ${d.toHours()}h"
+        else -> "soon"
+    }
+}

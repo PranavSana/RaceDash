@@ -38,6 +38,10 @@ import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.ui.theme.RaceDashTheme
+import com.sana.racedash.ui.theme.AccentRed
+import com.sana.racedash.ui.theme.DarkSurface
+import com.sana.racedash.ui.theme.TextSecondary
+import com.sana.racedash.ui.components.UpNextBar
 
 class MainActivity : ComponentActivity() {
     private val repository = FirebaseRepository()
@@ -81,7 +85,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class BottomTab { HOME, DRIVERS, TEAMS, PROFILE }
+enum class BottomTab { HOME, RACES, DRIVERS, TEAMS, PROFILE }
 
 @Composable
 fun RouteFallbackState(
@@ -235,21 +239,15 @@ fun App(
             Scaffold(
                 bottomBar = {
                     if (showBottomNav) {
-                        BottomNavBar(selectedTab = selectedTab) { selectedTab = it }
+                        Column {
+                            UpNextBar(races = races, onClick = { navController.navigate("race_detail/$it") })
+                            BottomNavBar(selectedTab = selectedTab) { selectedTab = it }
+                        }
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.background
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding)) {
-
-                    // Logo header
-                    Spacer(Modifier.height(20.dp))
-                    Image(
-                        painter = painterResource(id = R.drawable.logo_racedash),
-                        contentDescription = "RaceDash",
-                        modifier = Modifier.height(72.dp).align(Alignment.CenterHorizontally)
-                    )
-                    Spacer(Modifier.height(12.dp))
 
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (selectedTab) {
@@ -257,7 +255,13 @@ fun App(
                                 viewModel = dashboardViewModel,
                                 onRaceClick = { raceEvent -> navController.navigate("race_detail/${raceEvent.id}") },
                                 onSeasonAwardsClick = { navController.navigate("season_awards") },
-                                onSeeMoreDriversClick = { selectedTab = BottomTab.DRIVERS }
+                                onSeeMoreDriversClick = { selectedTab = BottomTab.DRIVERS },
+                                onSeeMoreTeamsClick = { selectedTab = BottomTab.TEAMS }
+                            )
+                            BottomTab.RACES   -> RacesScreen(
+                                viewModel = dashboardViewModel,
+                                onRaceClick = { navController.navigate("race_detail/$it") },
+                                spoilerFreeMode = spoilerFreeMode
                             )
                             BottomTab.DRIVERS -> DriversScreen(
                                 onDriverClick = { driver -> navController.navigate("driver_detail/${driver.code}") },
@@ -398,31 +402,27 @@ fun App(
 
 @Composable
 fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
-    NavigationBar {
-        NavigationBarItem(
-            selected = selectedTab == BottomTab.HOME,
-            onClick = { onTabSelected(BottomTab.HOME) },
-            icon = { Icon(Icons.Filled.Home, "Home") },
-            label = { Text("Home") }
-        )
-        NavigationBarItem(
-            selected = selectedTab == BottomTab.DRIVERS,
-            onClick = { onTabSelected(BottomTab.DRIVERS) },
-            icon = { Icon(Icons.Filled.Person, "Drivers") },
-            label = { Text("Drivers") }
-        )
-        NavigationBarItem(
-            selected = selectedTab == BottomTab.TEAMS,
-            onClick = { onTabSelected(BottomTab.TEAMS) },
-            icon = { Icon(Icons.Filled.Groups, "Teams") },
-            label = { Text("Teams") }
-        )
-        NavigationBarItem(
-            selected = selectedTab == BottomTab.PROFILE,
-            onClick = { onTabSelected(BottomTab.PROFILE) },
-            icon = { Icon(Icons.Filled.Settings, "Settings") },
-            label = { Text("Settings") }
-        )
+    val items = listOf(
+        Triple(BottomTab.HOME, Icons.Filled.Home, "Home"),
+        Triple(BottomTab.RACES, Icons.Filled.CalendarMonth, "Races"),
+        Triple(BottomTab.DRIVERS, Icons.Filled.Person, "Drivers"),
+        Triple(BottomTab.TEAMS, Icons.Filled.Groups, "Teams"),
+        Triple(BottomTab.PROFILE, Icons.Filled.Settings, "Settings")
+    )
+    NavigationBar(containerColor = DarkSurface) {
+        items.forEach { (tab, icon, label) ->
+            NavigationBarItem(
+                selected = selectedTab == tab,
+                onClick = { onTabSelected(tab) },
+                icon = { Icon(icon, label) },
+                label = { Text(label, fontSize = 12.sp) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = AccentRed, selectedTextColor = AccentRed,
+                    indicatorColor = Color.Transparent,
+                    unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary
+                )
+            )
+        }
     }
 }
 
