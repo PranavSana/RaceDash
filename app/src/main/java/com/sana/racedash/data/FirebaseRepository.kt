@@ -37,7 +37,11 @@ data class QualiResult(
     val team: String = "",
     val q1: String = "—",
     val q2: String = "—",
-    val q3: String = "—"
+    val q3: String = "—",
+    /** Best lap minus pole's best lap, seconds; null if unknown. */
+    val gapToPole: Double? = null,
+    /** "Q1" / "Q2" if knocked out there, else "". */
+    val eliminatedIn: String = ""
 )
 
 data class StintData(
@@ -108,6 +112,10 @@ data class WeatherSummary(
     val timeline:     List<WeatherPoint> = emptyList()
 )
 
+data class SectorBest(val driverCode: String, val team: String, val s1: Double, val s2: Double, val s3: Double, val ideal: Double)
+
+data class TopSpeed(val driverCode: String, val team: String, val speedTrap: Int, val i1: Int, val i2: Int)
+
 /** Lap durations in seconds, index 0 = lap 1; 0.0 where OpenF1 has no time. */
 data class DriverLapTimes(val driverCode: String, val team: String, val laps: List<Double>)
 
@@ -135,6 +143,8 @@ data class TelemetryData(
     val overtakes:    OvertakesSummary?    = null,
     val weather:      WeatherSummary?      = null,
     val lapTimes:     List<DriverLapTimes> = emptyList(),
+    val sectorBests:  List<SectorBest>     = emptyList(),
+    val topSpeeds:    List<TopSpeed>       = emptyList(),
     val positions:    List<DriverPositions> = emptyList()
 )
 
@@ -316,7 +326,9 @@ class FirebaseRepository {
                                     team       = r.child("team").getValue(String::class.java) ?: "",
                                     q1         = r.child("q1").getValue(String::class.java) ?: "—",
                                     q2         = r.child("q2").getValue(String::class.java) ?: "—",
-                                    q3         = r.child("q3").getValue(String::class.java) ?: "—"
+                                    q3         = r.child("q3").getValue(String::class.java) ?: "—",
+                                    gapToPole    = r.child("gapToPole").getValue(Double::class.java),
+                                    eliminatedIn = r.child("eliminatedIn").getValue(String::class.java) ?: ""
                                 )
                             } catch (e: Exception) { null }
                         }
@@ -332,7 +344,9 @@ class FirebaseRepository {
                                     team       = r.child("team").getValue(String::class.java) ?: "",
                                     q1         = r.child("q1").getValue(String::class.java) ?: "—",
                                     q2         = r.child("q2").getValue(String::class.java) ?: "—",
-                                    q3         = r.child("q3").getValue(String::class.java) ?: "—"
+                                    q3         = r.child("q3").getValue(String::class.java) ?: "—",
+                                    gapToPole    = r.child("gapToPole").getValue(Double::class.java),
+                                    eliminatedIn = r.child("eliminatedIn").getValue(String::class.java) ?: ""
                                 )
                             } catch (e: Exception) { null }
                         }
@@ -476,6 +490,25 @@ class FirebaseRepository {
                                         driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
                                         team       = d.child("team").getValue(String::class.java) ?: "",
                                         laps       = d.child("laps").children.map { (it.value as? Number)?.toDouble() ?: 0.0 }
+                                    )
+                                },
+                                sectorBests = telSnap.child("sectorBests").children.map { d ->
+                                    SectorBest(
+                                        driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
+                                        team       = d.child("team").getValue(String::class.java) ?: "",
+                                        s1    = d.child("s1").getValue(Double::class.java) ?: 0.0,
+                                        s2    = d.child("s2").getValue(Double::class.java) ?: 0.0,
+                                        s3    = d.child("s3").getValue(Double::class.java) ?: 0.0,
+                                        ideal = d.child("ideal").getValue(Double::class.java) ?: 0.0
+                                    )
+                                },
+                                topSpeeds   = telSnap.child("topSpeeds").children.map { d ->
+                                    TopSpeed(
+                                        driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
+                                        team       = d.child("team").getValue(String::class.java) ?: "",
+                                        speedTrap  = d.child("speedTrap").getValue(Long::class.java)?.toInt() ?: 0,
+                                        i1         = d.child("i1").getValue(Long::class.java)?.toInt() ?: 0,
+                                        i2         = d.child("i2").getValue(Long::class.java)?.toInt() ?: 0
                                     )
                                 },
                                 positions   = telSnap.child("positions").children.map { d ->
@@ -622,7 +655,8 @@ class FirebaseRepository {
                 teamName = child.child("name").getValue(String::class.java) ?: "",
                 nationality = child.child("nationality").getValue(String::class.java) ?: "",
                 points = cleanPoints,
-                wins = child.child("wins").getValue(Int::class.java)?.toString() ?: "0"
+                wins = child.child("wins").getValue(Int::class.java)?.toString() ?: "0",
+                positionStart = child.child("positionStart").getValue(Long::class.java)?.toInt() ?: 0
             )
         } catch (e: Exception) { null }
     }
@@ -723,7 +757,8 @@ class FirebaseRepository {
                 driverName = "$firstName $lastName".trim(),
                 team = snapshot.child("constructorName").getValue(String::class.java) ?: "",
                 points = cleanPoints,
-                wins = snapshot.child("wins").getValue(Int::class.java)?.toString() ?: "0"
+                wins = snapshot.child("wins").getValue(Int::class.java)?.toString() ?: "0",
+                positionStart = snapshot.child("positionStart").getValue(Long::class.java)?.toInt() ?: 0
             )
         } catch (e: Exception) {
             null

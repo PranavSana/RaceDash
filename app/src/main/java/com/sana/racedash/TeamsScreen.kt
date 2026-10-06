@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.*
 import com.sana.racedash.ui.components.TeamCarImage
+import com.sana.racedash.ui.components.MoveChip
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -317,11 +318,14 @@ fun TeamListRow(
                     )
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (standing != null) standing.position.toString() else "—",
-                    fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                    color = posColor, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center
-                )
+                Column(Modifier.width(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (standing != null) standing.position.toString() else "—",
+                        fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        color = posColor, textAlign = TextAlign.Center
+                    )
+                    if (standing != null) MoveChip(standing.movement)
+                }
                 Spacer(Modifier.width(10.dp))
                 TeamCarImage(team.id, Modifier.width(76.dp).height(32.dp)) { Text(team.nationalityFlag, fontSize = 20.sp) }
                 Spacer(Modifier.width(10.dp))

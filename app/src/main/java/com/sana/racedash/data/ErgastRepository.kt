@@ -14,16 +14,24 @@ data class DriverStanding(
     val driverName: String,
     val team: String,
     val points: String,
-    val wins: String
-)
+    val wins: String,
+    /** Championship position before this round; 0 if unknown. */
+    val positionStart: Int = 0
+) {
+    /** Places gained (+) or lost (-) at the latest round. */
+    val movement: Int get() = if (positionStart > 0 && position > 0) positionStart - position else 0
+}
 
 data class ConstructorStanding(
     val position: Int,
     val teamName: String,
     val nationality: String,
     val points: String,
-    val wins: String
-)
+    val wins: String,
+    val positionStart: Int = 0
+) {
+    val movement: Int get() = if (positionStart > 0 && position > 0) positionStart - position else 0
+}
 
 data class RaceResult(
     val position: Int,

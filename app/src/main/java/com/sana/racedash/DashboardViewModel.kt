@@ -45,8 +45,11 @@ data class DashboardStanding(
     val constructorId: String,
     val constructorName: String,
     val driverCode: String,
-    val wins: Int = 0
-)
+    val wins: Int = 0,
+    val positionStart: Int = 0
+) {
+    val movement: Int get() = if (positionStart > 0) positionStart - position else 0
+}
 
 class DashboardViewModel(
     private val repository: FirebaseRepository,
@@ -139,7 +142,8 @@ class DashboardViewModel(
                     constructorId = mapConstructorId(s.team),
                     constructorName = s.team,
                     driverCode = s.driverCode,
-                    wins = maxOf(s.wins.toIntOrNull() ?: 0, provenWins[s.driverCode] ?: 0)
+                    wins = maxOf(s.wins.toIntOrNull() ?: 0, provenWins[s.driverCode] ?: 0),
+                    positionStart = s.positionStart
                 )
             }
         } else {

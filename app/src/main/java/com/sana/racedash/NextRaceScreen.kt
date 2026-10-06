@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.data.DriverStanding
 import com.sana.racedash.ui.components.DriverAvatar
+import com.sana.racedash.ui.components.MoveChip
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.data.FALLBACK_DRIVER_STANDINGS
 import com.sana.racedash.ui.components.DashboardSkeleton
@@ -743,12 +744,15 @@ fun DriverStandingCard(standing: DashboardStanding, spoilerFreeMode: Boolean = f
                     .fillMaxHeight(),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = standing.position.toString(),
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = standing.position.toString(),
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    if (!spoilerFreeMode) MoveChip(standing.movement)
+                }
             }
 
             Box(

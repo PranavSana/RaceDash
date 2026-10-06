@@ -33,6 +33,7 @@ import com.sana.racedash.data.ErgastRepository
 import com.sana.racedash.data.FALLBACK_DRIVER_STANDINGS
 import com.sana.racedash.data.RaceResult
 import com.sana.racedash.ui.components.DriverAvatar
+import com.sana.racedash.ui.components.MoveChip
 import java.time.LocalDateTime
 
 /* ─────────────────────────────────────────────
@@ -103,7 +104,8 @@ fun DriversScreen(
                 driverName = "${s.firstName} ${s.lastName}",
                 team = s.constructorName,
                 points = s.points.toInt().toString(),
-                wins = s.wins.toString()
+                wins = s.wins.toString(),
+                positionStart = s.positionStart
             )
         }
     } else FALLBACK_DRIVER_STANDINGS
@@ -220,11 +222,14 @@ fun DriverListRow(
                     )
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (standing != null) "${standing.position}" else "—",
-                    fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                    color = posColor, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center
-                )
+                Column(Modifier.width(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (standing != null) "${standing.position}" else "—",
+                        fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        color = posColor, textAlign = TextAlign.Center
+                    )
+                    if (standing != null && !spoilerFreeMode) MoveChip(standing.movement)
+                }
                 Spacer(Modifier.width(10.dp))
                 DriverAvatar(headshotUrl, driver.code, driver.teamColor, 44.dp, showPhoto = !spoilerFreeMode)
                 Spacer(Modifier.width(12.dp))

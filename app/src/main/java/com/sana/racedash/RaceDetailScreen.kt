@@ -469,6 +469,24 @@ fun RaceDetailScreen(
                         item { Spacer(Modifier.height(8.dp)) }
                     }
 
+                    if (telemetry.sectorBests.isNotEmpty()) {
+                        item { TelemetrySectionHeader(title = "⏱ SECTOR BESTS & IDEAL LAP") }
+                        item { SectorBestsCard(telemetry.sectorBests) }
+                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+
+                    if (telemetry.topSpeeds.isNotEmpty()) {
+                        item { TelemetrySectionHeader(title = "💨 TOP SPEEDS (SPEED TRAP)") }
+                        item { TopSpeedsCard(telemetry.topSpeeds) }
+                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+
+                    if (telemetry.lapTimes.isNotEmpty() && telemetry.stints.isNotEmpty()) {
+                        item { TelemetrySectionHeader(title = "🛞 TYRE PACE TREND") }
+                        item { TyreDegradationCard(telemetry.stints, telemetry.lapTimes) }
+                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+
                     telemetry.weather?.let { w ->
                         item { TelemetrySectionHeader(title = "🌤 WEATHER") }
                         item { WeatherTimelineCard(w) }
@@ -478,6 +496,8 @@ fun RaceDetailScreen(
                     if (telemetry.fastestLaps.isEmpty() &&
                         telemetry.stints.isEmpty() &&
                         telemetry.lapTimes.isEmpty() &&
+                        telemetry.sectorBests.isEmpty() &&
+                        telemetry.topSpeeds.isEmpty() &&
                         telemetry.weather == null &&
                         telemetry.pitStops.isEmpty()) {
                         item {
@@ -869,6 +889,15 @@ fun QualiResultRow(result: QualiResult, index: Int) {
                 Column(Modifier.weight(1f)) {
                     Text(result.driverName, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(result.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    result.gapToPole?.takeIf { result.position > 1 }?.let {
+                        Text("+%.3f".format(it), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("to pole", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                    }
+                    if (result.eliminatedIn.isNotBlank()) {
+                        Text("OUT IN ${result.eliminatedIn}", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE57373))
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))

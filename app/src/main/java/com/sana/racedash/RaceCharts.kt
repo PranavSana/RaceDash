@@ -1,7 +1,9 @@
 package com.sana.racedash
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -253,5 +255,107 @@ private fun WeatherStat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Text(label, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+    }
+}
+
+/** Per-driver best sectors and ideal (sum-of-bests) lap. Purple = best in the field for that sector. */
+@Composable
+fun SectorBestsCard(bests: List<com.sana.racedash.data.SectorBest>) {
+    val purple = Color(0xFFB36BFF)
+    val b1 = bests.minOf { it.s1 }; val b2 = bests.minOf { it.s2 }; val b3 = bests.minOf { it.s3 }
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                listOf("" to 0.9f, "S1" to 1f, "S2" to 1f, "S3" to 1f, "IDEAL" to 1.3f).forEach { (t, w) ->
+                    Text(t, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.weight(w))
+                }
+            }
+            bests.forEach { b ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(b.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(b.team), modifier = Modifier.weight(0.9f))
+                    listOf(b.s1 to b1, b.s2 to b2, b.s3 to b3).forEach { (v, best) ->
+                        Text("%.3f".format(v), fontSize = 12.sp, fontWeight = if (v == best) FontWeight.Bold else FontWeight.Normal,
+                            color = if (v == best) purple else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    }
+                    Text(lapLabel(b.ideal), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.3f))
+                }
+            }
+        }
+    }
+}
+
+/** Speed-trap ranking with bars scaled between the slowest and fastest trap speed. */
+@Composable
+fun TopSpeedsCard(speeds: List<com.sana.racedash.data.TopSpeed>) {
+    val lo = speeds.minOf { it.speedTrap } - 5; val hi = speeds.maxOf { it.speedTrap }
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            speeds.forEach { s ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(s.team), modifier = Modifier.width(40.dp))
+                    Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))) {
+                        Box(Modifier.fillMaxWidth(((s.speedTrap - lo).toFloat() / (hi - lo).coerceAtLeast(1)).coerceIn(0.05f, 1f)).fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp)).background(getTeamColor(s.team)))
+                    }
+                    Text("${s.speedTrap} km/h", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(76.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Raw lap-time change per lap on each compound (least-squares slope of lap time vs. laps into the stint, median over stints).
+ * Includes fuel burn-off, which makes cars faster as the race goes on, so treat it as a trend, not pure tyre wear.
+ */
+internal fun compoundTrends(stints: List<com.sana.racedash.data.StintData>, lapTimes: List<DriverLapTimes>): List<Triple<String, Double, Int>> {
+    val cutoff = median(lapTimes.flatMap { d -> d.laps.drop(1).filter { it > 0 } }) * 1.07
+    val slopes = mutableMapOf<String, MutableList<Double>>()
+    stints.forEach { st ->
+        val laps = lapTimes.firstOrNull { it.driverCode == st.driverCode }?.laps ?: return@forEach
+        // skip the in-lap out of the box (first lap of the stint) and the stint's final lap (in-lap)
+        val pts = ((st.lapStart + 1)..(st.lapEnd - 1)).mapNotNull { lap ->
+            laps.getOrNull(lap - 1)?.takeIf { it in 1.0..cutoff && lap > 1 }?.let { (lap - st.lapStart).toDouble() to it }
+        }
+        if (pts.size < 5) return@forEach
+        val mx = pts.map { it.first }.average(); val my = pts.map { it.second }.average()
+        val slope = pts.sumOf { (it.first - mx) * (it.second - my) } / pts.sumOf { (it.first - mx) * (it.first - mx) }
+        slopes.getOrPut(st.compound.uppercase()) { mutableListOf() }.add(slope)
+    }
+    return slopes.filter { it.key != "UNKNOWN" }.map { (c, v) -> Triple(c, median(v), v.size) }.sortedBy { it.first }
+}
+
+@Composable
+fun TyreDegradationCard(stints: List<com.sana.racedash.data.StintData>, lapTimes: List<DriverLapTimes>) {
+    val trends = remember(stints, lapTimes) { compoundTrends(stints, lapTimes) }
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (trends.isEmpty()) {
+                Text("Not enough clean laps to estimate a trend", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+            }
+            trends.forEach { (compound, slope, n) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = RoundedCornerShape(50), color = compoundColor(compound)) {
+                        Text(compoundInitial(compound), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(compound.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("%+.3f s/lap".format(slope), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        color = if (slope > 0) Color(0xFFE57373) else Color(0xFF4CAF50))
+                    Text("  · $n stints", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                }
+            }
+            Text("Raw trend over clean laps; includes fuel burn-off, so negative = getting faster.", fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+        }
     }
 }
