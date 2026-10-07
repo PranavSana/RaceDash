@@ -48,7 +48,7 @@ fun RaceDashLogo(modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Image(
         painter = painterResource(if (dark) R.drawable.logo_racedash else R.drawable.logo_racedash_light),
-        contentDescription = "RaceDash", contentScale = ContentScale.Fit, modifier = modifier.height(22.dp)
+        contentDescription = "RaceDash", contentScale = ContentScale.Fit, modifier = modifier.height(13.dp)
     )
 }
 
