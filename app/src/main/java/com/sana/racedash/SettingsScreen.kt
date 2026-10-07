@@ -39,11 +39,12 @@ fun SettingsScreen(viewModel: DashboardViewModel) {
 
         SettingsGroup("Appearance") {
             SettingsRow("Theme", "Red is the fixed accent. Choose how RaceDash looks.")
-            Row(Modifier.padding(horizontal = ScreenPadding).padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemeMode.values().forEach { mode ->
-                    PillButton(mode.label, { viewModel.setThemeMode(mode) }, primary = themeMode == mode)
-                }
-            }
+            ScrollablePills(
+                labels = ThemeMode.values().map { it.label },
+                selected = themeMode.ordinal,
+                onSelect = { viewModel.setThemeMode(ThemeMode.values()[it]) },
+                modifier = Modifier.padding(horizontal = ScreenPadding).padding(bottom = 16.dp)
+            )
         }
         SettingsGroup("Data") {
             SettingsRow("Last synced", synced)

@@ -7,6 +7,10 @@ import androidx.compose.ui.res.painterResource
 import com.sana.racedash.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -81,14 +85,32 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     val bg = when { accent -> AccentRed; primary -> MaterialTheme.colorScheme.onBackground; else -> MaterialTheme.colorScheme.surfaceVariant }
     val fg = when { accent -> Color.White; primary -> MaterialTheme.colorScheme.background; else -> MaterialTheme.colorScheme.onSurface }
     Box(
-        modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = onClick).padding(horizontal = 24.dp),
+        modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = onClick).padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = fg) }
+    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, softWrap = false) }
 }
 
 private fun Modifier.clip48(bg: Color) = this.then(
     Modifier.background(bg, RoundedCornerShape(50))
 )
+
+/**
+ * A row of single-line pills at their natural width that scrolls horizontally when it doesn't fit, and keeps the
+ * selected pill fully on screen (scrolling it into view only when it is partly or fully hidden).
+ */
+@Composable
+fun ScrollablePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val state = rememberLazyListState()
+    LaunchedEffect(selected, labels) {
+        val info = state.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == selected }
+        val fullyVisible = item != null && item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset
+        if (!fullyVisible) state.animateScrollToItem(selected)
+    }
+    LazyRow(state = state, modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(labels) { i, label -> PillButton(label, { onSelect(i) }, primary = i == selected) }
+    }
+}
 
 /** Small red "LIVE"-style / neutral status pill. */
 @Composable

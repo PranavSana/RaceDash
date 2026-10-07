@@ -208,11 +208,11 @@ fun RaceDetailScreen(
             // ── Schedule / Telemetry / Timeline ─────────────────────────
             item {
                 Spacer(Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RaceDetailTab.values().forEach { tab ->
-                        PillButton(tab.label, { selectedTab = tab }, primary = selectedTab == tab)
-                    }
-                }
+                ScrollablePills(
+                    labels = RaceDetailTab.values().map { it.label },
+                    selected = selectedTab.ordinal,
+                    onSelect = { selectedTab = RaceDetailTab.values()[it] }
+                )
                 Spacer(Modifier.height(16.dp))
             }
 
@@ -425,9 +425,11 @@ fun RaceDetailScreen(
                     } else {
                         val active = if (timelineSection in sections) timelineSection else sections.first()
                         item {
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                sections.forEach { sec -> PillButton(sec.label, { timelineSection = sec }, primary = active == sec) }
-                            }
+                            ScrollablePills(
+                                labels = sections.map { it.label },
+                                selected = sections.indexOf(active),
+                                onSelect = { timelineSection = sections[it] }
+                            )
                             Spacer(Modifier.height(8.dp))
                         }
                         when (active) {

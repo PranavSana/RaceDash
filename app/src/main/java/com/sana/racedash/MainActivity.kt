@@ -432,7 +432,7 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
                 selected = selectedTab == tab,
                 onClick = { onTabSelected(tab) },
                 icon = { Icon(icon, label) },
-                label = { Text(label, fontSize = 12.sp) },
+                label = { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = AccentRed, selectedTextColor = AccentRed,
                     indicatorColor = Color.Transparent,
