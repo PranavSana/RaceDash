@@ -22,24 +22,44 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
 import com.sana.racedash.ui.components.*
-import com.sana.racedash.ui.theme.Hairline
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 import java.time.LocalDateTime
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.sana.racedash.data.HistMeeting
+import com.sana.racedash.data.HistoricalRepository
 import java.time.format.DateTimeFormatter
 
 private val RowDate = DateTimeFormatter.ofPattern("d MMM")
 
 /** The whole season at a glance: the next/live race up top, then upcoming and completed rounds with winners. */
 @Composable
-fun RacesScreen(viewModel: DashboardViewModel, onRaceClick: (Int) -> Unit, spoilerFreeMode: Boolean) {
+fun RacesScreen(
+    viewModel: DashboardViewModel, onRaceClick: (Int) -> Unit, spoilerFreeMode: Boolean,
+    onHistoricalRaceClick: (HistMeeting, Int) -> Unit = { _, _ -> }
+) {
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val results by viewModel.resultsByRound.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = LocalDateTime.now() } }
 
+    // The live season is whatever year the calendar is in; older seasons come from OpenF1 history.
+    val currentSeason = remember(races) { races.firstOrNull()?.raceDateTime?.year ?: LocalDate.now().year }
+    var season by rememberSaveable(currentSeason) { mutableIntStateOf(currentSeason) }
+
     Column(Modifier.fillMaxSize()) {
         LargeTitle("Races")
+        LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(HistoricalRepository.seasons(currentSeason)) { y ->
+                PillButton(y.toString(), { season = y }, primary = y == season)
+            }
+        }
+        if (season != currentSeason) {
+            HistoricalSeason(season) { m -> onHistoricalRaceClick(m, season) }
+            return@Column
+        }
         if (races.isEmpty()) {
             Box(Modifier.fillMaxSize(), Alignment.Center) { Caption("Loading the calendar…") }
             return@Column
@@ -62,7 +82,7 @@ fun RacesScreen(viewModel: DashboardViewModel, onRaceClick: (Int) -> Unit, spoil
                     RaceRow(
                         race, now,
                         winnerCode = winner?.driverCode.takeIf { !spoilerFreeMode },
-                        headshot = winner?.let { profiles[it.driverCode]?.headshotUrl }.takeIf { !spoilerFreeMode },
+                        headshot = winner?.let { profiles[it.driverCode]?.headshots }.takeIf { !spoilerFreeMode },
                         highlight = false
                     ) { onRaceClick(race.id) }
                 }
@@ -72,7 +92,7 @@ fun RacesScreen(viewModel: DashboardViewModel, onRaceClick: (Int) -> Unit, spoil
 }
 
 @Composable
-private fun RaceRow(race: Race, now: LocalDateTime, winnerCode: String?, headshot: String?, highlight: Boolean, onClick: () -> Unit) {
+private fun RaceRow(race: Race, now: LocalDateTime, winnerCode: String?, headshot: List<String>?, highlight: Boolean, onClick: () -> Unit) {
     Column {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp),
@@ -89,21 +109,21 @@ private fun RaceRow(race: Race, now: LocalDateTime, winnerCode: String?, headsho
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(race.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(race.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Caption("R${race.round} · ${race.city.ifBlank { race.country }} · ${race.raceDateTime.format(RowDate)}")
             }
             Spacer(Modifier.width(12.dp))
             when {
                 winnerCode != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    DriverAvatar(headshot, winnerCode, Color.White, 40.dp)
+                    DriverAvatar(headshot.orEmpty(), winnerCode, MaterialTheme.colorScheme.onBackground, 40.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text(winnerCode, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(winnerCode, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                 }
                 highlight -> StatusPill("NEXT", highlighted = true)
                 race.raceDateTime.isAfter(now) -> Caption(daysAway(race, now))
             }
         }
-        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding + 72.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding + 72.dp))
     }
 }
 

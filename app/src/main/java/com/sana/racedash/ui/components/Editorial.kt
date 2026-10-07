@@ -15,13 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sana.racedash.ui.theme.AccentRed
-import com.sana.racedash.ui.theme.Hairline
-import com.sana.racedash.ui.theme.TextSecondary
 
 /*
  * RaceDash editorial design system (Apple-Music-style, F1 red).
@@ -36,19 +35,20 @@ val ScreenPadding = 16.dp
 fun LargeTitle(title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = { RaceDashLogo() }) {
     Column(modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+            Text(title, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             trailing()
         }
-        HorizontalDivider(color = Hairline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
-/** The RaceDash wordmark (stacked), top-right of every tab title. */
+/** The RaceDash wordmark ("RACE DASH", horizontal), top-right of every tab title. DASH flips to dark on light theme. */
 @Composable
 fun RaceDashLogo(modifier: Modifier = Modifier) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Image(
-        painter = painterResource(R.drawable.logo_racedash), contentDescription = "RaceDash",
-        contentScale = ContentScale.Fit, modifier = modifier.height(44.dp)
+        painter = painterResource(if (dark) R.drawable.logo_racedash else R.drawable.logo_racedash_light),
+        contentDescription = "RaceDash", contentScale = ContentScale.Fit, modifier = modifier.height(22.dp)
     )
 }
 
@@ -62,24 +62,24 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, onClick: (() -> 
             .padding(horizontal = ScreenPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
         if (onClick != null) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "See all", tint = TextSecondary, modifier = Modifier.size(24.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "See all", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
         }
     }
 }
 
 /** Secondary caption text: 13sp, 60% white. */
 @Composable
-fun Caption(text: String, modifier: Modifier = Modifier, color: Color = TextSecondary, maxLines: Int = 1) {
+fun Caption(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines: Int = 1) {
     Text(text, fontSize = 13.sp, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier)
 }
 
 /** Primary pill action (white fill, black label) or secondary (grey fill). Min 48dp tall = comfortable tap target. */
 @Composable
 fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, accent: Boolean = false) {
-    val bg = when { accent -> AccentRed; primary -> Color.White; else -> Color(0xFF2C2C2E) }
-    val fg = if (primary && !accent) Color.Black else Color.White
+    val bg = when { accent -> AccentRed; primary -> MaterialTheme.colorScheme.onBackground; else -> MaterialTheme.colorScheme.surfaceVariant }
+    val fg = when { accent -> Color.White; primary -> MaterialTheme.colorScheme.background; else -> MaterialTheme.colorScheme.onSurface }
     Box(
         modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = onClick).padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center
@@ -95,9 +95,14 @@ private fun Modifier.clip48(bg: Color) = this.then(
 fun StatusPill(text: String, modifier: Modifier = Modifier, highlighted: Boolean = false) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = if (highlighted) AccentRed else Color.White.copy(alpha = 0.14f),
+        color = if (highlighted) AccentRed else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
         modifier = modifier
     ) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (highlighted) Color.White else MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
     }
 }
+
+/** Team colours used as text: darkened on the light theme so pale teams (Mercedes mint, Williams blue) stay readable. */
+@Composable
+fun readableTeamColor(c: Color): Color =
+    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) androidx.compose.ui.graphics.lerp(c, Color.Black, 0.4f) else c

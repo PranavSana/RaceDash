@@ -1,5 +1,6 @@
 package com.sana.racedash.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,7 +17,6 @@ import androidx.compose.ui.unit.sp
 import com.sana.racedash.Race
 import com.sana.racedash.SessionStatus
 import com.sana.racedash.daysAway
-import com.sana.racedash.ui.theme.DarkSurface
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
@@ -34,17 +34,17 @@ fun UpNextBar(races: List<Race>, onClick: (Int) -> Unit, modifier: Modifier = Mo
     val race = live?.first ?: next ?: return
 
     Row(
-        modifier.fillMaxWidth().background(DarkSurface).clickable { onClick(race.id) }
+        modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable { onClick(race.id) }
             .heightIn(min = 64.dp).padding(horizontal = ScreenPaddingDp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(race.flagEmoji, fontSize = 28.sp, modifier = Modifier.width(48.dp))
         Column(Modifier.weight(1f)) {
-            Text(race.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(race.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Caption(if (live != null) "${live.second.name} in progress" else "Up next · R${race.round}")
         }
         if (live != null) StatusPill("● LIVE", highlighted = true)
-        else Text(daysAway(race, now), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        else Text(daysAway(race, now), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
     }
 }
 

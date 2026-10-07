@@ -8,8 +8,6 @@ import androidx.compose.ui.text.style.TextAlign
 import coil.compose.AsyncImage
 import com.sana.racedash.ui.components.*
 import com.sana.racedash.ui.theme.AccentRed
-import com.sana.racedash.ui.theme.Hairline
-import com.sana.racedash.ui.theme.TextSecondary
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -58,7 +56,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.data.QualiResult
 import com.sana.racedash.data.RaceResult
-import com.sana.racedash.ui.theme.DarkSurface
 import com.sana.racedash.ui.theme.getTeamColorById
 
 private data class DriverRaceEntry(
@@ -142,8 +139,8 @@ fun DriverProfileScreen(
     val career = com.sana.racedash.data.DRIVER_CAREER_STATS[normalizedCode]
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black)
-            .background(Brush.verticalGradient(listOf(teamColor.copy(alpha = 0.55f), Color.Black), endY = 1500f))
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .background(Brush.verticalGradient(listOf(teamColor.copy(alpha = 0.55f), MaterialTheme.colorScheme.background), endY = 1500f))
     ) {
         LazyColumn(contentPadding = PaddingValues(bottom = 40.dp), modifier = Modifier.fillMaxSize()) {
             // Hero: portrait on a team-colour wash, name, one line of context, the key action
@@ -154,15 +151,13 @@ fun DriverProfileScreen(
                             .background(Brush.verticalGradient(listOf(teamColor.copy(alpha = 0.9f), teamColor.copy(alpha = 0.3f), Color(0xFF111111)))),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (!profile?.headshotUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = sharpHeadshotUrl(profile!!.headshotUrl), contentDescription = displayName,
-                                contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()
-                            )
-                        } else Text(normalizedCode, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.3f))
+                        HeadshotImage(
+                            profile?.headshots.orEmpty(), displayName, Modifier.fillMaxSize(),
+                            fallback = { Text(normalizedCode, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.3f)) }
+                        )
                     }
                     Spacer(Modifier.height(24.dp))
-                    Text(displayName, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                    Text(displayName, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
                     Spacer(Modifier.height(4.dp))
                     Caption(listOfNotNull(teamName, profile?.number?.let { "#$it" }).joinToString(" · "))
                     Caption(listOfNotNull(standing?.position?.let { "P$it" }, "$points pts").joinToString(" · "))
@@ -181,12 +176,27 @@ fun DriverProfileScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Caption(
-                    listOfNotNull(
-                        "$raceStarts starts", bestFinish?.let { "Best P$it" }, "$retirements DNF",
-                        career?.let { "F1 debut ${it.debutYear}" }, career?.let { "${it.championships} titles" }
-                    ).joinToString(" · "),
+                    listOfNotNull("$raceStarts starts", bestFinish?.let { "Best P$it" }, "$retirements DNF").joinToString(" · "),
                     modifier = Modifier.padding(horizontal = ScreenPadding), maxLines = 2
                 )
+                Spacer(Modifier.height(24.dp))
+                // About: identity facts that don't change race to race
+                val identity = remember(normalizedCode) { get2026Drivers().firstOrNull { it.code == normalizedCode } }
+                SectionHeader("About")
+                listOfNotNull(
+                    identity?.let { "Nationality" to "${it.nationalityFlag} ${it.nationality}" },
+                    "Team" to teamName,
+                    (profile?.number ?: identity?.number)?.let { "Number" to "#$it" },
+                    standing?.position?.let { "Championship" to "P$it · $points pts" },
+                    career?.let { "F1 debut" to it.debutYear.toString() },
+                    career?.let { "World championships" to it.championships.toString() }
+                ).forEach { (label, value) ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
+                        Caption(label, modifier = Modifier.weight(1f))
+                        Text(value, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
+                }
                 Spacer(Modifier.height(24.dp))
             }
 
@@ -218,7 +228,7 @@ fun DriverProfileScreen(
 @Composable
 private fun BigStat(value: String, label: String, highlight: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = if (highlight) AccentRed else Color.White)
+        Text(value, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = if (highlight) AccentRed else MaterialTheme.colorScheme.onBackground)
         Caption(label)
     }
 }
@@ -228,7 +238,7 @@ private fun ResultPosition(position: Int, label: String?) {
     Text(
         text = label ?: if (position > 0) "P$position" else "–",
         fontSize = 16.sp, fontWeight = FontWeight.Bold,
-        color = when { label != null -> TextSecondary; position == 1 -> AccentRed; else -> Color.White }
+        color = when { label != null -> MaterialTheme.colorScheme.onSurfaceVariant; position == 1 -> AccentRed; else -> Color.White }
     )
 }
 
@@ -237,12 +247,12 @@ private fun DriverRaceRow(entry: DriverRaceEntry) {
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("${entry.flag} ${entry.raceShortName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${entry.flag} ${entry.raceShortName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Caption(listOf("R${entry.round}", entry.result.time.ifBlank { entry.result.status.ifBlank { "-" } }, gridSummary(entry.result)).filter { it.isNotEmpty() }.joinToString(" · "))
             }
             ResultPosition(entry.result.position, if (entry.result.isClassifiedFinish) null else entry.result.status)
         }
-        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
     }
 }
 
@@ -252,7 +262,7 @@ private fun DriverQualiRow(entry: DriverQualifyingEntry) {
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("${entry.flag} ${entry.raceShortName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${entry.flag} ${entry.raceShortName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Caption(listOf("Q1" to r.q1, "Q2" to r.q2, "Q3" to r.q3).filter { it.second != "—" && it.second.isNotBlank() }.joinToString("  ") { "${it.first} ${it.second}" }, maxLines = 2)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -260,7 +270,7 @@ private fun DriverQualiRow(entry: DriverQualifyingEntry) {
                 r.gapToPole?.takeIf { r.position > 1 }?.let { Caption("+%.3f".format(it)) }
             }
         }
-        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
     }
 }
 

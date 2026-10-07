@@ -2,8 +2,6 @@ package com.sana.racedash
 
 import androidx.compose.foundation.shape.CircleShape
 import com.sana.racedash.ui.theme.AccentRed
-import com.sana.racedash.ui.theme.Hairline
-import com.sana.racedash.ui.theme.TextSecondary
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -330,8 +328,8 @@ fun TeamDetailScreen(
     }
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black)
-            .background(Brush.verticalGradient(listOf(team.color.copy(alpha = 0.55f), Color.Black), endY = 1500f))
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .background(Brush.verticalGradient(listOf(team.color.copy(alpha = 0.55f), MaterialTheme.colorScheme.background), endY = 1500f))
     ) {
         LazyColumn(contentPadding = PaddingValues(bottom = 40.dp), modifier = Modifier.fillMaxSize()) {
             // Hero: the 2026 car, name, one line of context
@@ -339,7 +337,7 @@ fun TeamDetailScreen(
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     TeamCarImage(team.id, Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 24.dp))
                     Spacer(Modifier.height(16.dp))
-                    Text(team.shortName, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(team.shortName, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                     Caption("${team.name} · ${team.base}")
                     if (team.championships > 0) Caption("${team.championships}× constructors' champion")
                 }
@@ -364,15 +362,15 @@ fun TeamDetailScreen(
                             Modifier.fillMaxWidth().clickable { onDriverClick(d.driverCode) }.heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            DriverAvatar(profiles[d.driverCode]?.headshotUrl, d.driverCode, team.color, 48.dp)
+                            DriverAvatar(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, team.color, 48.dp)
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("${d.firstName} ${d.lastName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("${d.firstName} ${d.lastName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                                 Caption("P${d.position}")
                             }
-                            Text("${formatTeamPoints(d.points)} pts", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("${formatTeamPoints(d.points)} pts", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                         }
-                        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding + 64.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding + 64.dp))
                     }
                 }
             }
@@ -386,7 +384,7 @@ fun TeamDetailScreen(
                 items(raceHistory, key = { it.round }) { rp ->
                     Column {
                         TeamRacePointsRow(rp = rp, teamColor = team.color)
-                        HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
                     }
                 }
             }
@@ -400,19 +398,19 @@ fun TeamDetailScreen(
                 ).forEach { (label, value) ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
                         Caption(label, modifier = Modifier.weight(1f))
-                        Text(value, fontSize = 16.sp, color = Color.White)
+                        Text(value, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
                     }
-                    HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = ScreenPadding))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
                 }
             }
 
             // Story
             item {
                 Spacer(Modifier.height(24.dp)); SectionHeader("About")
-                Text(team.bio, fontSize = 16.sp, color = Color.White.copy(alpha = 0.8f), lineHeight = 24.sp, modifier = Modifier.padding(horizontal = ScreenPadding))
+                Text(team.bio, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f), lineHeight = 24.sp, modifier = Modifier.padding(horizontal = ScreenPadding))
                 Spacer(Modifier.height(16.dp))
                 team.history.trim().split("\n\n").forEach { paragraph ->
-                    Text(paragraph.trim(), fontSize = 13.sp, color = TextSecondary, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp))
+                    Text(paragraph.trim(), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp))
                 }
             }
         }
@@ -427,7 +425,7 @@ fun TeamDetailScreen(
 @Composable
 private fun TeamBigStat(value: String, label: String, highlight: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = if (highlight) AccentRed else Color.White)
+        Text(value, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = if (highlight) AccentRed else MaterialTheme.colorScheme.onBackground)
         Caption(label)
     }
 }
@@ -441,11 +439,11 @@ fun TeamRacePointsRow(rp: TeamRacePoints, teamColor: Color) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(rp.flag, fontSize = 20.sp, modifier = Modifier.width(36.dp))
         Column(Modifier.weight(1f)) {
-            Text(rp.raceShort, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(rp.raceShort, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Caption("R${rp.round} · best ${rp.bestPosition?.let { "P$it" } ?: "—"}")
         }
         Text(if (rp.points > 0) "+${"%.0f".format(rp.points)}" else "0", fontSize = 16.sp, fontWeight = FontWeight.Bold,
-            color = if (rp.points > 0) Color.White else TextSecondary)
+            color = if (rp.points > 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

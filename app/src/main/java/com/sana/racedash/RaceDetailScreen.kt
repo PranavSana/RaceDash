@@ -1,5 +1,8 @@
 package com.sana.racedash
 
+import com.sana.racedash.data.OvertakesSummary
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.sana.racedash.ui.components.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -113,6 +116,11 @@ private enum class RaceDetailTab(val label: String) {
     Timeline("Timeline")
 }
 
+/** Timeline sub-sections: each kind of event gets its own view instead of one mixed list. */
+private enum class TimelineSection(val label: String) {
+    RaceControl("Race control"), PitStops("Pit stops"), Overtakes("Overtakes"), Weather("Weather"), Strategy("Strategy")
+}
+
 /* ─────────────────────────────────────────────
    SCREEN
 ───────────────────────────────────────────── */
@@ -128,7 +136,7 @@ fun RaceDetailScreen(
 ) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     var selectedTab by remember { mutableStateOf(RaceDetailTab.Schedule) }
-    var showAllPits by remember { mutableStateOf(false) }
+    var timelineSection by remember { mutableStateOf(TimelineSection.RaceControl) }
     var showRaceRecap by remember { mutableStateOf(false) }
 
     // Session status is derived from the clock so LIVE / COMPLETED stay correct
@@ -152,7 +160,8 @@ fun RaceDetailScreen(
     }
 
     fun isExpandable(sessionName: String): Boolean {
-        return sessionName.equals("Race", ignoreCase = true) ||
+        return sessionName.startsWith("Practice", ignoreCase = true) ||
+               sessionName.equals("Race", ignoreCase = true) ||
                sessionName.equals("Qualifying", ignoreCase = true) ||
                sessionName.equals("Sprint", ignoreCase = true) ||
                sessionName.equals("Sprint Qualifying", ignoreCase = true)
@@ -365,10 +374,10 @@ fun RaceDetailScreen(
                     item { DetailSectionHeader(if (raceIsCompleted) "Then vs. Now" else "Last Year's Winner") }
                     item {
                         val thisYearWinner = roundResults?.raceResults?.firstOrNull { it.position == 1 }
-                        if (raceIsCompleted && thisYearWinner != null) {
-                            ThenVsNowCard(race = race, thisYearWinner = thisYearWinner)
-                        } else {
-                            PreviousWinnerCard(race)
+                        // Only when we actually know last year's winner (new venues have none).
+                        if (race.previousWinner.isNotBlank()) {
+                            if (raceIsCompleted && thisYearWinner != null) ThenVsNowCard(race = race, thisYearWinner = thisYearWinner)
+                            else PreviousWinnerCard(race)
                         }
                     }
 
@@ -379,137 +388,79 @@ fun RaceDetailScreen(
                 }
 
                 RaceDetailTab.Telemetry -> {
-                    // Reads as a story: who was fastest → how the race unfolded → strategy → speed → conditions → pit stops.
+                    // Performance data: who was fastest, how the pace evolved, sectors and top speed.
                     if (telemetry.fastestLaps.isNotEmpty()) {
                         item { TelemetrySectionHeader(title = "⚡ FASTEST LAPS") }
                         items(telemetry.fastestLaps) { lap -> FastestLapCard(lap = lap) }
                     }
-
-                    if (telemetry.lapTimes.isNotEmpty() || telemetry.positions.isNotEmpty()) {
-                        item {
-                            RaceAnalysisSection(
-                                lapTimes = telemetry.lapTimes,
-                                positions = telemetry.positions,
-                                results = roundResults?.raceResults.orEmpty()
-                            )
-                        }
+                    if (telemetry.lapTimes.isNotEmpty()) {
+                        item { RaceAnalysisSection(lapTimes = telemetry.lapTimes, results = roundResults?.raceResults.orEmpty()) }
                     }
-
-                    if (telemetry.stints.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "🏎 TYRE STRATEGY") }
-                        item { TyreStrategyChart(stints = telemetry.stints, totalLaps = race.laps) }
-                    }
-
-                    if (telemetry.lapTimes.isNotEmpty() && telemetry.stints.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "🛞 TYRE PACE TREND") }
-                        item { TyreDegradationCard(telemetry.stints, telemetry.lapTimes) }
-                    }
-
                     if (telemetry.sectorBests.isNotEmpty()) {
                         item { TelemetrySectionHeader(title = "⏱ SECTOR BESTS & IDEAL LAP") }
                         item { SectorBestsCard(telemetry.sectorBests) }
                     }
-
                     if (telemetry.topSpeeds.isNotEmpty()) {
                         item { TelemetrySectionHeader(title = "💨 TOP SPEEDS") }
                         item { TopSpeedsCard(telemetry.topSpeeds) }
                     }
-
-                    telemetry.weather?.let { w ->
-                        item { TelemetrySectionHeader(title = "🌤 WEATHER") }
-                        item { WeatherTimelineCard(w) }
-                    }
-
-                    if (telemetry.pitStops.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "🔧 PIT STOPS") }
-                        item { PitStopLeaderboard(pitStops = telemetry.pitStops) }
-                        val shown = if (showAllPits) telemetry.pitStops else telemetry.pitStops.take(6)
-                        items(shown) { pit -> PitStopCard(pit = pit) }
-                        if (telemetry.pitStops.size > 6) {
-                            item {
-                                Spacer(Modifier.height(8.dp))
-                                PillButton(
-                                    if (showAllPits) "Show fewer" else "Show all ${telemetry.pitStops.size} stops",
-                                    { showAllPits = !showAllPits }, primary = false
-                                )
-                            }
-                        }
-                    }
-
-                    if (telemetry.fastestLaps.isEmpty() &&
-                        telemetry.stints.isEmpty() &&
-                        telemetry.lapTimes.isEmpty() &&
-                        telemetry.sectorBests.isEmpty() &&
-                        telemetry.topSpeeds.isEmpty() &&
-                        telemetry.weather == null &&
-                        telemetry.pitStops.isEmpty()) {
-                        item {
-                            Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = if (!raceIsCompleted) "Telemetry available after the race" else "Telemetry data not available for this race",
-                                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                                )
-                            }
-                        }
+                    if (telemetry.fastestLaps.isEmpty() && telemetry.lapTimes.isEmpty() &&
+                        telemetry.sectorBests.isEmpty() && telemetry.topSpeeds.isEmpty()) {
+                        item { EmptyHint(if (!raceIsCompleted) "Telemetry available after the race" else "Telemetry data not available for this race") }
                     }
                 }
 
                 RaceDetailTab.Timeline -> {
-                    val timelineHasData = telemetry.stints.isNotEmpty() ||
-                        telemetry.pitStops.isNotEmpty() ||
-                        telemetry.raceControl.isNotEmpty()
-
-                    if (telemetry.stints.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "RACE REPLAY") }
+                    val sections = TimelineSection.values().filter { sec ->
+                        when (sec) {
+                            TimelineSection.RaceControl -> telemetry.raceControl.isNotEmpty()
+                            TimelineSection.PitStops -> telemetry.pitStops.isNotEmpty()
+                            TimelineSection.Overtakes -> telemetry.overtakes != null || telemetry.positions.isNotEmpty()
+                            TimelineSection.Weather -> telemetry.weather != null
+                            TimelineSection.Strategy -> telemetry.stints.isNotEmpty()
+                        }
+                    }
+                    if (sections.isEmpty()) {
+                        item { EmptyHint(if (!raceIsCompleted) "Timeline available after the race" else "Timeline data not available for this race") }
+                    } else {
+                        val active = if (timelineSection in sections) timelineSection else sections.first()
                         item {
-                            RaceReplayStintChart(
-                                stints = telemetry.stints,
-                                raceResults = roundResults?.raceResults.orEmpty(),
-                                totalLaps = race.laps
-                            )
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                sections.forEach { sec -> PillButton(sec.label, { timelineSection = sec }, primary = active == sec) }
+                            }
+                            Spacer(Modifier.height(8.dp))
                         }
-                        item { Spacer(Modifier.height(8.dp)) }
-                    }
-
-                    if (telemetry.pitStops.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "PIT STOPS") }
-                        items(
-                            items = telemetry.pitStops.sortedWith(
-                                compareBy<PitStopData> { it.lap }.thenBy { it.driverCode }
-                            ),
-                            key = { "${it.driverCode}-${it.lap}-${it.stopDuration}" }
-                        ) { pit ->
-                            TimelinePitStopRow(pit = pit)
-                        }
-                    }
-
-                    if (telemetry.raceControl.isNotEmpty()) {
-                        item { Spacer(Modifier.height(8.dp)) }
-                        item { TelemetrySectionHeader(title = "RACE INCIDENTS") }
-                        items(
-                            items = telemetry.raceControl,
-                            key = { "${it.lap}-${it.category}-${it.message}" }
-                        ) { incident ->
-                            RaceIncidentRow(incident = incident)
-                        }
-                    }
-
-                    if (!timelineHasData) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 48.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (!raceIsCompleted)
-                                        "Timeline available after the race"
-                                    else
-                                        "Timeline data not available for this race",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                                )
+                        when (active) {
+                            TimelineSection.RaceControl -> {
+                                item { Caption("${telemetry.raceControl.size} key events, in race order", modifier = Modifier.padding(vertical = 4.dp)) }
+                                items(telemetry.raceControl.sortedBy { it.lap }, key = { "${it.lap}-${it.category}-${it.message}" }) { RaceIncidentRow(it) }
+                            }
+                            TimelineSection.PitStops -> {
+                                item { PitStopLeaderboard(pitStops = telemetry.pitStops) }
+                                item { TelemetrySectionHeader(title = "ALL STOPS BY LAP") }
+                                items(
+                                    telemetry.pitStops.sortedWith(compareBy<PitStopData> { it.lap }.thenBy { it.driverCode }),
+                                    key = { "${it.driverCode}-${it.lap}-${it.stopDuration}" }
+                                ) { TimelinePitStopRow(it) }
+                            }
+                            TimelineSection.Overtakes -> {
+                                telemetry.overtakes?.let { o ->
+                                    item { OvertakesCard(o) }
+                                }
+                                item { PositionSection(telemetry.positions, roundResults?.raceResults.orEmpty()) }
+                            }
+                            TimelineSection.Weather -> item { telemetry.weather?.let { WeatherTimelineCard(it) } }
+                            TimelineSection.Strategy -> {
+                                item { TelemetrySectionHeader(title = "TYRE STRATEGY") }
+                                item { TyreStrategyChart(stints = telemetry.stints, totalLaps = race.laps) }
+                                item {
+                                    TelemetrySectionHeader(title = "RACE REPLAY")
+                                    RaceReplayStintChart(stints = telemetry.stints, raceResults = roundResults?.raceResults.orEmpty(), totalLaps = race.laps)
+                                }
+                                if (telemetry.lapTimes.isNotEmpty()) {
+                                    item { TelemetrySectionHeader(title = "TYRE PACE TREND") }
+                                    item { TyreDegradationCard(telemetry.stints, telemetry.lapTimes) }
+                                }
                             }
                         }
                     }
@@ -729,8 +680,8 @@ fun RaceResultRow(
                 Text("${result.position}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = posColor)
             }
             Spacer(Modifier.width(8.dp))
-            Surface(shape = RoundedCornerShape(6.dp), color = getTeamColor(result.team).copy(alpha = 0.18f)) {
-                Text(result.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(result.team), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+            Surface(shape = RoundedCornerShape(6.dp), color = readableTeamColor(getTeamColor(result.team)).copy(alpha = 0.18f)) {
+                Text(result.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(result.team)), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -816,8 +767,8 @@ fun QualiResultRow(result: QualiResult, index: Int) {
                     Text("${result.position}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = posColor)
                 }
                 Spacer(Modifier.width(8.dp))
-                Surface(shape = RoundedCornerShape(6.dp), color = getTeamColor(result.team).copy(alpha = 0.18f)) {
-                    Text(result.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(result.team), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+                Surface(shape = RoundedCornerShape(6.dp), color = readableTeamColor(getTeamColor(result.team)).copy(alpha = 0.18f)) {
+                    Text(result.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(result.team)), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -857,7 +808,7 @@ fun QualiResultRow(result: QualiResult, index: Int) {
 fun TelemetrySectionHeader(title: String) {
     // "🏎 TYRE STRATEGY" -> "Tyre strategy": drop the emoji prefix and shout, keep the editorial headline.
     val text = title.dropWhile { !it.isLetter() }.lowercase().replaceFirstChar { it.uppercase() }
-    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
 }
 
 fun compoundColor(compound: String): Color = when (compound.uppercase()) {
@@ -1127,35 +1078,45 @@ fun RaceReplayStintChart(
 fun RaceIncidentRow(incident: RaceControlIncident) {
     val (icon, iconColor) = when {
         incident.flag == "RED" -> Icons.Filled.Warning to Color(0xFFE10600)
-        incident.category == "SafetyCar" -> Icons.Filled.LocalShipping to Color(0xFFFFD700)
-        incident.flag == "CHEQUERED" -> Icons.Filled.Flag to Color(0xFF4CAF50)
+        incident.category == "SafetyCar" -> Icons.Filled.LocalShipping to Color(0xFFFFB300)
+        incident.flag == "CHEQUERED" -> Icons.Filled.Flag to MaterialTheme.colorScheme.onBackground
         incident.message.uppercase().contains("DISQUALIFI") -> Icons.Filled.Block to Color(0xFFE10600)
-        else -> Icons.Filled.Info to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+        else -> Icons.Filled.Info to MaterialTheme.colorScheme.onSurfaceVariant
     }
-
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("L${incident.lap}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(44.dp))
+            Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "LAP ${incident.lap}",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                )
-                Text(
-                    text = incident.message.ifEmpty { incident.flag.ifEmpty { incident.category } },
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
+            Text(incident.message.ifEmpty { incident.flag.ifEmpty { incident.category } }, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+private fun EmptyHint(text: String) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+        Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Total overtakes and the top three overtakers, as a few big numbers. */
+@Composable
+fun OvertakesCard(o: OvertakesSummary) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("${o.totalOvertakes}", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Caption("overtakes in the race")
+            if (o.topOvertakers.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                o.topOvertakers.forEach { t ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(t.driverCode, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(t.team)), modifier = Modifier.width(56.dp))
+                        Text(t.driverName, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${t.count}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                    }
+                }
             }
         }
     }
@@ -1508,7 +1469,7 @@ fun ThenVsNowCard(race: Race, thisYearWinner: RaceResult) {
                     Text(
                         text = "2026",
                         fontSize = 11.sp,
-                        color = getTeamColor(thisYearWinner.team),
+                        color = readableTeamColor(getTeamColor(thisYearWinner.team)),
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(4.dp))
@@ -1596,7 +1557,7 @@ fun StatusChip(status: SessionStatus, isLive: Boolean) {
 
 @Composable
 fun DetailSectionHeader(text: String) {
-    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
 }
 
 @Composable
@@ -1644,7 +1605,9 @@ fun getTeamColor(team: String): Color = when {
     team.contains("Williams",   ignoreCase = true) -> Color(0xFF64C4FF)
     team.contains("Haas",       ignoreCase = true) -> Color(0xFFB6BABD)
     team.contains("Sauber",     ignoreCase = true) -> Color(0xFF52E252)
-    team.contains("RB",         ignoreCase = true) -> Color(0xFF6692FF)
+    team.contains("Racing Bulls", ignoreCase = true) || team.contains("RB", ignoreCase = true) -> Color(0xFF6692FF)
+    team.contains("Audi",       ignoreCase = true) -> Color(0xFFF50537)
+    team.contains("Cadillac",   ignoreCase = true) -> Color(0xFFB9BCC0)
     else                                            -> Color(0xFF9BA1A6)
 }
 

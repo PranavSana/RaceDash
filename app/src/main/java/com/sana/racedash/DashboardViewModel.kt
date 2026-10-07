@@ -62,9 +62,6 @@ class DashboardViewModel(
     // flash of spoilers while the stored preference loads. The file is tiny.
     private val initialSettings: UserSettings = runBlocking { settingsPreferences.settings.first() }
 
-    private val _activeThemeColor = MutableStateFlow(Color(0xFFE10600))
-    val activeThemeColor: StateFlow<Color> = _activeThemeColor.asStateFlow()
-
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
@@ -76,10 +73,6 @@ class DashboardViewModel(
             kotlinx.coroutines.delay(1200)
             _isRefreshing.update { false }
         }
-    }
-
-    fun updateThemeColor(constructorId: String) {
-        _activeThemeColor.update { getTeamColorById(constructorId) }
     }
 
     val calendarResult: StateFlow<Result<List<Race>>> = repository.getCalendarFlow().stickySuccess()
@@ -174,9 +167,9 @@ class DashboardViewModel(
         .map { it.useLocalTime }
         .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.useLocalTime)
 
-    val accentLocked: StateFlow<Boolean> = settingsPreferences.settings
-        .map { it.accentLocked }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.accentLocked)
+    val themeMode: StateFlow<ThemeMode> = settingsPreferences.settings
+        .map { it.themeMode }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.themeMode)
 
     val notificationPrefs: StateFlow<NotificationPrefs> = notificationPreferences.prefs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPrefs())
@@ -187,8 +180,8 @@ class DashboardViewModel(
     fun toggleLocalTime() {
         viewModelScope.launch { settingsPreferences.setUseLocalTime(!useLocalTime.value) }
     }
-    fun toggleAccentLock() {
-        viewModelScope.launch { settingsPreferences.setAccentLocked(!accentLocked.value) }
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { settingsPreferences.setThemeMode(mode) }
     }
     fun setNotifyRace(v: Boolean) {
         viewModelScope.launch { notificationPreferences.setNotifyRace(v) }
@@ -201,17 +194,6 @@ class DashboardViewModel(
     }
     fun setNotifySprintQualifying(v: Boolean) {
         viewModelScope.launch { notificationPreferences.setNotifySprintQualifying(v) }
-    }
-    fun resetThemeColor() {
-        viewModelScope.launch { settingsPreferences.setAccentLocked(false) }
-        _activeThemeColor.update { Color(0xFFE10600) }
-    }
-
-    // Override updateThemeColor to respect accent lock
-    fun updateThemeColorIfUnlocked(constructorId: String) {
-        if (!accentLocked.value) {
-            _activeThemeColor.update { getTeamColorById(constructorId) }
-        }
     }
 
     val driverProfiles: StateFlow<Map<String, DriverProfile>> = repository.getDriverProfilesFlow().stickySuccess()

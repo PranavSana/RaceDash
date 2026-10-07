@@ -1,0 +1,146 @@
+package com.sana.racedash.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+
+/** First season OpenF1 serves without authentication (per the OpenF1 docs). */
+const val OPENF1_FIRST_SEASON = 2023
+
+data class HistMeeting(
+    val key: Int, val round: Int, val name: String, val circuit: String, val country: String,
+    val date: String, val circuitImage: String
+)
+data class HistSession(val key: Int, val name: String, val start: String)
+data class HistRow(
+    val position: Int, val code: String, val name: String, val team: String,
+    val primary: String, val secondary: String, val note: String = ""
+)
+data class HistStanding(val position: Int, val code: String, val name: String, val team: String, val points: Double)
+
+/**
+ * Historical seasons straight from OpenF1 (free for 2023+), fetched on demand and cached in memory.
+ * The live season keeps coming from Firebase; nothing here runs on the hourly workflow.
+ */
+object HistoricalRepository {
+    private const val BASE = "https://api.openf1.org/v1"
+    private val cache = ConcurrentHashMap<String, JSONArray>()
+
+    private suspend fun get(path: String): JSONArray {
+        cache[path]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            var wait = 1500L
+            repeat(4) { attempt ->
+                val conn = (URL("$BASE/$path").openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 25_000 }
+                try {
+                    when (conn.responseCode) {
+                        200 -> {
+                            val body = conn.inputStream.bufferedReader().readText()
+                            val arr = if (body.trimStart().startsWith("[")) JSONArray(body) else JSONArray()
+                            cache[path] = arr
+                            return@withContext arr
+                        }
+                        404 -> return@withContext JSONArray()          // "No results found"
+                        429, 500, 502, 503 -> if (attempt < 3) { delay(wait); wait *= 2 }
+                        else -> return@withContext JSONArray()
+                    }
+                } finally { conn.disconnect() }
+            }
+            throw java.io.IOException("OpenF1 is busy, try again in a moment")
+        }
+    }
+
+    /** Seasons the user can browse: the live season back to the first free one. Nothing hard-coded beyond that floor. */
+    fun seasons(currentSeason: Int): List<Int> = (currentSeason downTo OPENF1_FIRST_SEASON).toList()
+
+    suspend fun meetings(year: Int): List<HistMeeting> =
+        get("meetings?year=$year").objects()
+            .filter { !it.optString("meeting_name").contains("Testing") && !it.optBoolean("is_cancelled", false) }
+            .sortedBy { it.optString("date_start") }
+            .mapIndexed { i, m ->
+                HistMeeting(m.getInt("meeting_key"), i + 1, m.optString("meeting_name"), m.optString("circuit_short_name"),
+                    m.optString("country_name"), m.optString("date_start").take(10), m.optString("circuit_image"))
+            }
+
+    suspend fun sessions(meetingKey: Int): List<HistSession> =
+        get("sessions?meeting_key=$meetingKey").objects()
+            .filter { !it.optBoolean("is_cancelled", false) }
+            .sortedBy { it.optString("date_start") }
+            .map { HistSession(it.getInt("session_key"), it.optString("session_name"), it.optString("date_start")) }
+
+    private class Driver(val code: String, val name: String, val team: String)
+
+    private suspend fun drivers(sessionKey: Int): Map<Int, Driver> =
+        get("drivers?session_key=$sessionKey").objects().associate {
+            it.getInt("driver_number") to Driver(it.optString("name_acronym"), it.optString("full_name"), it.optString("team_name"))
+        }
+
+    /** Classification for any session type: race/sprint (gap, laps down), qualifying (best time, gap to pole), practice (best lap, gap). */
+    suspend fun results(session: HistSession): List<HistRow> {
+        val d = drivers(session.key)
+        val rows = get("session_result?session_key=${session.key}").objects()
+        val winnerLaps = rows.firstOrNull { it.optInt("position", 0) == 1 }?.optInt("number_of_laps") ?: 0
+        val isQuali = session.name.contains("Qualifying")
+        val isPractice = session.name.startsWith("Practice")
+        var next = (rows.mapNotNull { it.optInt("position", 0).takeIf { p -> p > 0 } }.maxOrNull() ?: 0) + 1
+        return rows.sortedBy { r -> r.optInt("position", 0).let { if (it > 0) it else Int.MAX_VALUE } }.map { r ->
+            val driver = d[r.optInt("driver_number")] ?: Driver("#${r.optInt("driver_number")}", "Driver ${r.optInt("driver_number")}", "")
+            val pos = r.optInt("position", 0).takeIf { it > 0 } ?: next++
+            val status = when { r.optBoolean("dsq") -> "DSQ"; r.optBoolean("dns") -> "DNS"; r.optBoolean("dnf") -> "DNF"; else -> "" }
+            val dur = r.opt("duration"); val gap = r.opt("gap_to_leader")
+            val (primary, secondary) = when {
+                status.isNotEmpty() -> status to ""
+                isQuali -> lastNumber(dur)?.let { lapText(it) }.orEmpty() to (lastNumber(gap)?.takeIf { it > 0 }?.let { "+%.3f".format(it) } ?: "")
+                isPractice -> (dur as? Number)?.let { lapText(it.toDouble()) }.orEmpty() to ((gap as? Number)?.toDouble()?.takeIf { it > 0 }?.let { "+%.3f".format(it) } ?: "")
+                pos == 1 -> "Winner" to ""
+                else -> {
+                    val g = gap
+                    val behind = winnerLaps - r.optInt("number_of_laps")
+                    when {
+                        g is Number -> "+%.3fs".format(g.toDouble()) to ""
+                        g is String && g.isNotBlank() && g != "null" -> g to ""
+                        behind > 0 -> "+$behind LAP${if (behind > 1) "S" else ""}" to ""
+                        else -> "" to ""
+                    }
+                }
+            }
+            val pts = r.optDouble("points", 0.0)
+            HistRow(pos, driver.code, driver.name, driver.team, primary, secondary, if (pts > 0) "${pts.toInt()} pts" else "")
+        }
+    }
+
+    suspend fun driverStandings(year: Int): List<HistStanding> {
+        val key = lastRaceSessionKey(year) ?: return emptyList()
+        val d = drivers(key)
+        return get("championship_drivers?session_key=$key").objects().map {
+            val dr = d[it.optInt("driver_number")]
+            HistStanding(it.optInt("position_current"), dr?.code ?: "#${it.optInt("driver_number")}", dr?.name.orEmpty(), dr?.team.orEmpty(), it.optDouble("points_current"))
+        }.sortedBy { it.position }
+    }
+
+    suspend fun teamStandings(year: Int): List<HistStanding> {
+        val key = lastRaceSessionKey(year) ?: return emptyList()
+        return get("championship_teams?session_key=$key").objects().map {
+            HistStanding(it.optInt("position_current"), "", it.optString("team_name"), it.optString("team_name"), it.optDouble("points_current"))
+        }.sortedBy { it.position }
+    }
+
+    private suspend fun lastRaceSessionKey(year: Int): Int? =
+        get("sessions?year=$year&session_name=Race").objects()
+            .filter { !it.optBoolean("is_cancelled", false) && it.optString("date_end") < java.time.Instant.now().toString() }
+            .maxByOrNull { it.optString("date_start") }?.getInt("session_key")
+
+    private fun lastNumber(v: Any?): Double? = when (v) {
+        is Number -> v.toDouble()
+        is JSONArray -> (0 until v.length()).mapNotNull { (v.opt(it) as? Number)?.toDouble() }.lastOrNull()
+        else -> null
+    }
+
+    private fun lapText(seconds: Double): String { val m = (seconds / 60).toInt(); return "%d:%06.3f".format(m, seconds - m * 60) }
+    private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+}

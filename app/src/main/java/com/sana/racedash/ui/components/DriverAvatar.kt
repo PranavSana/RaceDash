@@ -6,8 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,16 +19,38 @@ import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 
-/** OpenF1 serves 93px "1col" headshots; the same asset is available at 319px as "3col". */
-internal fun sharpHeadshotUrl(url: String): String = url.replace("/1col/", "/3col/")
+/**
+ * Tries each URL in order; a 404/decoding error advances to the next, and when all fail (or while loading)
+ * [fallback] is shown, so layout never shifts and a missing photo is never a blank box.
+ */
+@Composable
+fun HeadshotImage(
+    urls: List<String>,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.TopCenter,
+    fallback: @Composable () -> Unit
+) {
+    var index by remember(urls) { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    if (index >= urls.size) { fallback(); return }
+    val request = remember(urls, index) { ImageRequest.Builder(context).data(urls[index]).crossfade(true).build() }
+    SubcomposeAsyncImage(
+        model = request, contentDescription = contentDescription,
+        contentScale = ContentScale.Crop, alignment = alignment,
+        onError = { index++ },
+        loading = { fallback() }, error = { fallback() },
+        modifier = modifier
+    )
+}
 
 /**
- * Circular driver headshot. Falls back to the driver code on the team colour when there is no URL,
- * while loading, on error, or when [showPhoto] is false (spoiler-free mode), so the layout never shifts.
+ * Circular driver headshot. Falls back to the driver code on the team colour when no image loads,
+ * while loading, or when [showPhoto] is false (spoiler-free mode).
  */
 @Composable
 fun DriverAvatar(
-    headshotUrl: String?,
+    headshots: List<String>,
     code: String,
     teamColor: Color,
     size: Dp,
@@ -52,20 +73,8 @@ fun DriverAvatar(
         border = BorderStroke(1.5.dp, teamColor.copy(alpha = 0.6f)),
         modifier = modifier.size(size)
     ) {
-        if (showPhoto && !headshotUrl.isNullOrBlank()) {
-            val context = LocalContext.current
-            val request = remember(headshotUrl) {
-                ImageRequest.Builder(context).data(sharpHeadshotUrl(headshotUrl)).crossfade(true).build()
-            }
-            SubcomposeAsyncImage(
-                model = request,
-                contentDescription = code,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                loading = { fallback() },
-                error = { fallback() },
-                modifier = Modifier.size(size)
-            )
+        if (showPhoto && headshots.isNotEmpty()) {
+            HeadshotImage(headshots, code, Modifier.size(size), fallback = fallback)
         } else fallback()
     }
 }

@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,8 +29,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import com.sana.racedash.ui.components.*
 import com.sana.racedash.ui.theme.AccentRed
-import com.sana.racedash.ui.theme.DarkSurface
-import com.sana.racedash.ui.theme.Hairline
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -66,7 +65,7 @@ private fun RaceHeroCard(race: Race, now: LocalDateTime, isNext: Boolean, winner
         else -> listOf(Color(0xFF3A3A3C), Color(0xFF1C1C1E), Color(0xFF0A0A0A))
     }
     Box(
-        Modifier.width(300.dp).height(380.dp).clip(CardShape).border(1.dp, Hairline, CardShape)
+        Modifier.width(244.dp).height(312.dp).clip(CardShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CardShape)
             .background(Brush.verticalGradient(wash)).clickable(onClick = onClick)
     ) {
         if (race.circuitImageUrl.isNotBlank()) {
@@ -75,7 +74,7 @@ private fun RaceHeroCard(race: Race, now: LocalDateTime, isNext: Boolean, winner
                 model = race.circuitImageUrl, contentDescription = "${race.circuitName} layout",
                 contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(Color.White.copy(alpha = if (completed) 0.35f else 0.55f), BlendMode.SrcIn),
                 loading = {}, error = { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(race.flagEmoji, fontSize = 72.sp) } },
-                modifier = Modifier.align(Alignment.Center).fillMaxWidth().height(200.dp).padding(horizontal = 24.dp)
+                modifier = Modifier.align(Alignment.Center).fillMaxWidth().height(150.dp).padding(horizontal = 20.dp)
             )
         }
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -87,13 +86,13 @@ private fun RaceHeroCard(race: Race, now: LocalDateTime, isNext: Boolean, winner
             }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-            Text(race.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(race.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Caption("${race.circuitName} · ${race.raceDateTime.format(HeroDate)}", color = Color.White.copy(alpha = 0.7f))
             Spacer(Modifier.height(8.dp))
             when {
                 !completed && race.raceDateTime.isAfter(now) -> {
                     val cd = getCountdown(race.raceDateTime)
-                    Text("${cd.days}d ${cd.hours}h ${cd.minutes}m", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("${cd.days}d ${cd.hours}h ${cd.minutes}m", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
                 winner != null -> Text("Winner · $winner", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
@@ -108,11 +107,11 @@ fun SeasonLine(races: List<RaceEvent>) {
     val done = races.count { it.status == "COMPLETED" }
     Column(Modifier.padding(horizontal = ScreenPadding)) {
         Row {
-            Text("Season progress", fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.weight(1f))
-            Text("$done of $total rounds", fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
+            Text("Season progress", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text("$done of $total rounds", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.12f))) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
             Box(Modifier.fillMaxWidth(done.toFloat() / total).fillMaxHeight().background(AccentRed))
         }
     }
@@ -122,11 +121,11 @@ fun SeasonLine(races: List<RaceEvent>) {
 @Composable
 fun ActionTile(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(DarkSurface).clickable(onClick = onClick).padding(16.dp).heightIn(min = 112.dp)
+        modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(16.dp).heightIn(min = 112.dp)
     ) {
         Icon(icon, contentDescription = null, tint = AccentRed, modifier = Modifier.size(28.dp))
         Spacer(Modifier.weight(1f))
-        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
         Caption(subtitle, maxLines = 2)
     }
 }
@@ -135,7 +134,7 @@ fun ActionTile(icon: ImageVector, title: String, subtitle: String, modifier: Mod
 @Composable
 fun RoundIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick),
+        Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.Black.copy(alpha = 0.35f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
 }
@@ -145,7 +144,7 @@ fun RoundIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
 fun RaceDetailHero(race: Race, now: LocalDateTime, live: Boolean, completed: Boolean) {
     val wash = if (live || !completed) listOf(Color(0xFFC40500), Color(0xFF5A0200), Color(0xFF140000))
                else listOf(Color(0xFF3A3A3C), Color(0xFF1C1C1E), Color(0xFF0A0A0A))
-    Box(Modifier.fillMaxWidth().height(300.dp).clip(CardShape).border(1.dp, Hairline, CardShape).background(Brush.verticalGradient(wash))) {
+    Box(Modifier.fillMaxWidth().height(300.dp).clip(CardShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CardShape).background(Brush.verticalGradient(wash))) {
         SubcomposeAsyncImage(
             model = race.circuitImageUrl.ifBlank { null }, contentDescription = "${race.circuitName} layout",
             contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.5f), BlendMode.SrcIn),

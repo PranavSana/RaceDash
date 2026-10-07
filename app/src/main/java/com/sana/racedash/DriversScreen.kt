@@ -147,7 +147,7 @@ fun DriversScreen(
                     movement = standing?.movement ?: 0,
                     firstName = driver.firstName, lastName = driver.lastName,
                     points = standing?.points ?: "0", code = driver.code, teamColor = driver.teamColor,
-                    headshotUrl = profiles[driver.code]?.headshotUrl, showDetails = !spoilerFreeMode,
+                    headshots = profiles[driver.code]?.headshots.orEmpty(), showDetails = !spoilerFreeMode,
                     modifier = Modifier.fillMaxWidth().aspectRatio(0.78f),
                     onLongClick = { shareDriver = driver },
                     onClick = { onDriverClick(driver) }

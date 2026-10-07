@@ -124,7 +124,8 @@ fun DashboardScreen(
     onRaceClick: (RaceEvent) -> Unit,
     onSeasonAwardsClick: () -> Unit = {},
     onSeeMoreDriversClick: () -> Unit = {},
-    onSeeMoreTeamsClick: () -> Unit = {}
+    onSeeMoreTeamsClick: () -> Unit = {},
+    onDriverClick: (String) -> Unit = {}
 ) {
     val fullRaces by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val constructors by viewModel.constructorStandings.collectAsStateWithLifecycle()
@@ -223,9 +224,9 @@ fun DashboardScreen(
                         DriverTile(
                             position = s.position, movement = s.movement, firstName = s.firstName, lastName = s.lastName,
                             points = s.points.toInt().toString(), code = s.driverCode, teamColor = getTeamColorById(s.constructorId),
-                            headshotUrl = profiles[s.driverCode]?.headshotUrl, showDetails = !spoilerFreeMode,
+                            headshots = profiles[s.driverCode]?.headshots.orEmpty(), showDetails = !spoilerFreeMode,
                             modifier = Modifier.width(168.dp).height(232.dp)
-                        ) { viewModel.updateThemeColorIfUnlocked(s.constructorId) }
+                        ) { onDriverClick(s.driverCode) }
                     }
                 }
                 Spacer(Modifier.height(24.dp))

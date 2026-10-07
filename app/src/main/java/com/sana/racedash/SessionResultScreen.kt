@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import com.sana.racedash.ui.components.readableTeamColor
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -30,6 +31,8 @@ fun SessionResultScreen(
     val sprintResults      = roundResults?.sprintResults ?: emptyList()
     val sprintQualiResults = roundResults?.sprintQualiResults ?: emptyList()
 
+    val practiceKey       = Regex("practice (\\d)", RegexOption.IGNORE_CASE).find(sessionName)?.let { "fp${it.groupValues[1]}" }
+    val practiceRows      = practiceKey?.let { roundResults?.practiceResults?.get(it) }.orEmpty()
     val isRace            = sessionName.equals("Race", ignoreCase = true)
     val isQualifying      = sessionName.equals("Qualifying", ignoreCase = true)
     val isSprint          = sessionName.equals("Sprint", ignoreCase = true)
@@ -80,6 +83,13 @@ fun SessionResultScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             when {
+                practiceKey != null -> {
+                    if (practiceRows.isEmpty()) {
+                        item { SessionEmptyState(raceIsCompleted) }
+                    } else {
+                        itemsIndexed(practiceRows) { _, row -> PracticeResultRow(row) }
+                    }
+                }
                 isRace -> {
                     if (raceResults.isEmpty()) {
                         item { SessionEmptyState(raceIsCompleted) }
@@ -163,5 +173,25 @@ fun SessionEmptyState(raceIsCompleted: Boolean) {
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
         )
+    }
+}
+
+/** Flat practice row: position, driver, best lap and gap to the fastest. */
+@Composable
+fun PracticeResultRow(r: com.sana.racedash.data.PracticeResult) {
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${r.position}", fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                color = if (r.position == 1) com.sana.racedash.ui.theme.AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
+            Column(Modifier.weight(1f)) {
+                Text("${r.driverCode}  ${r.driverName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(r.team)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${r.team} · ${r.laps} laps", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(r.time, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                if (r.gap.isNotBlank()) Text(r.gap, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }

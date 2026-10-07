@@ -297,7 +297,7 @@ private fun HeadToHeadSectionHeader(title: String) {
         text = title.lowercase().replaceFirstChar { it.uppercase() },
         fontSize = 22.sp,
         fontWeight = FontWeight.Bold,
-        color = Color.White,
+        color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(top = 16.dp)
     )
 }

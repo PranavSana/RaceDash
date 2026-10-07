@@ -39,8 +39,6 @@ import androidx.navigation.navArgument
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.ui.theme.RaceDashTheme
 import com.sana.racedash.ui.theme.AccentRed
-import com.sana.racedash.ui.theme.DarkSurface
-import com.sana.racedash.ui.theme.TextSecondary
 import com.sana.racedash.ui.components.UpNextBar
 
 class MainActivity : ComponentActivity() {
@@ -60,9 +58,9 @@ class MainActivity : ComponentActivity() {
                 }
             )
 
-            val activeThemeColor by dashboardViewModel.activeThemeColor.collectAsStateWithLifecycle()
+            val themeMode by dashboardViewModel.themeMode.collectAsStateWithLifecycle()
 
-            RaceDashTheme(dynamicPrimaryColor = activeThemeColor) {
+            RaceDashTheme(themeMode = themeMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -256,12 +254,16 @@ fun App(
                                 onRaceClick = { raceEvent -> navController.navigate("race_detail/${raceEvent.id}") },
                                 onSeasonAwardsClick = { navController.navigate("season_awards") },
                                 onSeeMoreDriversClick = { selectedTab = BottomTab.DRIVERS },
-                                onSeeMoreTeamsClick = { selectedTab = BottomTab.TEAMS }
+                                onSeeMoreTeamsClick = { selectedTab = BottomTab.TEAMS },
+                                onDriverClick = { navController.navigate("driver_detail/$it") }
                             )
                             BottomTab.RACES   -> RacesScreen(
                                 viewModel = dashboardViewModel,
                                 onRaceClick = { navController.navigate("race_detail/$it") },
-                                spoilerFreeMode = spoilerFreeMode
+                                spoilerFreeMode = spoilerFreeMode,
+                                onHistoricalRaceClick = { m, year ->
+                                    navController.navigate("history_race/${m.key}/" + android.net.Uri.encode("${m.name} $year"))
+                                }
                             )
                             BottomTab.DRIVERS -> DriversScreen(
                                 onDriverClick = { driver -> navController.navigate("driver_detail/${driver.code}") },
@@ -273,7 +275,7 @@ fun App(
                                 onTeamClick = { team -> navController.navigate("team_detail/${team.id}") },
                                 viewModel = dashboardViewModel
                             )
-                            BottomTab.PROFILE -> ProfileScreen(viewModel = dashboardViewModel)
+                            BottomTab.PROFILE -> SettingsScreen(viewModel = dashboardViewModel)
                         }
                     }
                 }
@@ -311,6 +313,18 @@ fun App(
             } else {
                 RouteFallbackState(calendarResult = calendarResult, onBack = { navController.popBackStack() })
             }
+        }
+
+        /* ── HISTORICAL RACE ── */
+        composable(
+            route = "history_race/{meetingKey}/{title}",
+            arguments = listOf(navArgument("meetingKey") { type = NavType.IntType }, navArgument("title") { type = NavType.StringType })
+        ) { back ->
+            HistoricalRaceScreen(
+                meetingKey = back.arguments?.getInt("meetingKey") ?: 0,
+                title = back.arguments?.getString("title").orEmpty(),
+                onBack = { navController.popBackStack() }
+            )
         }
 
         /* ── SESSION RESULT ── */
@@ -412,7 +426,7 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
         Triple(BottomTab.TEAMS, Icons.Filled.Groups, "Teams"),
         Triple(BottomTab.PROFILE, Icons.Filled.Settings, "Settings")
     )
-    NavigationBar(containerColor = DarkSurface) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         items.forEach { (tab, icon, label) ->
             NavigationBarItem(
                 selected = selectedTab == tab,
@@ -422,376 +436,9 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = AccentRed, selectedTextColor = AccentRed,
                     indicatorColor = Color.Transparent,
-                    unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
         }
-    }
-}
-
-/* ─────────────────────────────────────────────
-   PROFILE / SETTINGS SCREEN
-───────────────────────────────────────────── */
-
-/* ─────────────────────────────────────────────
-   PROFILE / SETTINGS SCREEN
-───────────────────────────────────────────── */
-
-@Composable
-fun ProfileScreen(viewModel: DashboardViewModel) {
-    val spoilerFree   by viewModel.spoilerFreeMode.collectAsStateWithLifecycle()
-    val useLocalTime  by viewModel.useLocalTime.collectAsStateWithLifecycle()
-    val accentLocked  by viewModel.accentLocked.collectAsStateWithLifecycle()
-    val activeColor   by viewModel.activeThemeColor.collectAsStateWithLifecycle()
-    val lastUpdated   by viewModel.lastUpdated.collectAsStateWithLifecycle()
-    val notificationPrefs by viewModel.notificationPrefs.collectAsStateWithLifecycle()
-    val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-
-    fun rescheduleNotifications(updatedPrefs: NotificationPrefs) {
-        NotificationScheduler.scheduleForCalendar(context.applicationContext, races, updatedPrefs)
-    }
-
-    // Format lastUpdated timestamp nicely
-    val lastUpdatedFormatted = remember(lastUpdated) {
-        if (lastUpdated.isEmpty()) "Never"
-        else try {
-            val dt = java.time.LocalDateTime.parse(
-                lastUpdated.substringBefore("."),
-                java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
-            ).atZone(java.time.ZoneOffset.UTC)
-             .withZoneSameInstant(java.time.ZoneId.systemDefault())
-             .toLocalDateTime()
-            val now = java.time.LocalDateTime.now()
-            val mins = java.time.Duration.between(dt, now).toMinutes()
-            when {
-                mins < 2    -> "Just now"
-                mins < 60   -> "$mins minutes ago"
-                mins < 1440 -> "${mins / 60}h ago"
-                else        -> "${mins / 1440}d ago"
-            }
-        } catch (_: Exception) { lastUpdated.substringBefore("T") }
-    }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-    ) {
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Settings", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
-            com.sana.racedash.ui.components.RaceDashLogo()
-        }
-        HorizontalDivider(color = com.sana.racedash.ui.theme.Hairline)
-        Spacer(Modifier.height(16.dp))
-
-        // ── DATA STATUS ───────────────────────────────────────────────
-        SettingsSection("Data") {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Filled.CloudDone, null,
-                    tint = if (lastUpdated.isEmpty()) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-                           else Color(0xFF4CAF50),
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Last Synced", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        lastUpdatedFormatted,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
-                }
-                // Live indicator dot
-                if (lastUpdated.isNotEmpty()) {
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .background(Color(0xFF4CAF50), androidx.compose.foundation.shape.CircleShape)
-                    )
-                }
-            }
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-            SettingsClickItem(
-                icon = Icons.Filled.Storage,
-                title = "Data Source",
-                subtitle = "OpenF1 API → Firebase Realtime DB",
-                onClick = { }
-            )
-        }
-
-        // ── EXPERIENCE ────────────────────────────────────────────────
-        SettingsSection("Experience") {
-            SettingsSwitchItem(
-                icon = Icons.Filled.VisibilityOff,
-                title = "Spoiler-Free Mode",
-                subtitle = if (spoilerFree) "Results hidden — tap to reveal" else "Standings shown normally",
-                checked = spoilerFree,
-                onCheckedChange = { viewModel.toggleSpoilerFree() }
-            )
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-            SettingsSwitchItem(
-                icon = Icons.Filled.Schedule,
-                title = "Session Times",
-                subtitle = if (useLocalTime) "Showing your local time" else "Showing track local time",
-                checked = useLocalTime,
-                onCheckedChange = { viewModel.toggleLocalTime() }
-            )
-        }
-
-        // ── NOTIFICATIONS ────────────────────────────────────────────
-        SettingsSection("Notifications") {
-            SettingsSwitchItem(
-                icon = Icons.Filled.Notifications,
-                title = "Race",
-                subtitle = "1 hour before race start",
-                checked = notificationPrefs.notifyRace,
-                onCheckedChange = {
-                    viewModel.setNotifyRace(it)
-                    rescheduleNotifications(notificationPrefs.copy(notifyRace = it))
-                }
-            )
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-            SettingsSwitchItem(
-                icon = Icons.Filled.Notifications,
-                title = "Qualifying",
-                subtitle = "1 hour before qualifying",
-                checked = notificationPrefs.notifyQualifying,
-                onCheckedChange = {
-                    viewModel.setNotifyQualifying(it)
-                    rescheduleNotifications(notificationPrefs.copy(notifyQualifying = it))
-                }
-            )
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-            SettingsSwitchItem(
-                icon = Icons.Filled.Notifications,
-                title = "Sprint",
-                subtitle = "1 hour before sprint race",
-                checked = notificationPrefs.notifySprint,
-                onCheckedChange = {
-                    viewModel.setNotifySprint(it)
-                    rescheduleNotifications(notificationPrefs.copy(notifySprint = it))
-                }
-            )
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-            SettingsSwitchItem(
-                icon = Icons.Filled.Notifications,
-                title = "Sprint Qualifying",
-                subtitle = "1 hour before sprint qualifying",
-                checked = notificationPrefs.notifySprintQualifying,
-                onCheckedChange = {
-                    viewModel.setNotifySprintQualifying(it)
-                    rescheduleNotifications(notificationPrefs.copy(notifySprintQualifying = it))
-                }
-            )
-        }
-
-        // ── THEME ─────────────────────────────────────────────────────
-        SettingsSection("Theme") {
-            // Current accent color preview
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Filled.Palette, null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Accent Color", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        if (accentLocked) "Locked — tap driver to unlock" else "Tap any driver to change",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
-                }
-                // Color swatch
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(
-                            activeColor,
-                            androidx.compose.foundation.shape.CircleShape
-                        )
-                )
-            }
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-            SettingsSwitchItem(
-                icon = Icons.Filled.Lock,
-                title = "Lock Accent Color",
-                subtitle = "Prevent driver taps from changing theme",
-                checked = accentLocked,
-                onCheckedChange = { viewModel.toggleAccentLock() }
-            )
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-            SettingsClickItem(
-                icon = Icons.Filled.Refresh,
-                title = "Reset to F1 Red",
-                subtitle = "Restore default accent color",
-                onClick = { viewModel.resetThemeColor() }
-            )
-        }
-
-        // ── ABOUT ─────────────────────────────────────────────────────
-        SettingsSection("About") {
-            SettingsClickItem(
-                icon = Icons.Filled.Info,
-                title = "Version",
-                subtitle = "1.0.0 (Beta)",
-                onClick = { }
-            )
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-            SettingsClickItem(
-                icon = Icons.Filled.Code,
-                title = "Data Source",
-                subtitle = "openf1.org — free & open source",
-                onClick = { }
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        // ── FOOTER CARD ───────────────────────────────────────────────
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("RaceDash", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            "BETA",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Free forever · No ads · No subscriptions",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Powered by OpenF1 · Data via Firebase",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                )
-            }
-        }
-
-        Spacer(Modifier.height(32.dp))
-    }
-}
-
-@Composable
-fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text(
-            text = title,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
-        )
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(vertical = 4.dp)) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-fun SettingsClickItem(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String? = null, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            if (subtitle != null) {
-                Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-            }
-        }
-        Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f), modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-fun SettingsSwitchItem(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String? = null, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            if (subtitle != null) {
-                Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-            }
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentRed, uncheckedTrackColor = com.sana.racedash.ui.theme.DarkSurfaceHigh, uncheckedThumbColor = TextSecondary, uncheckedBorderColor = Color.Transparent)
-        )
     }
 }

@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import com.sana.racedash.ui.components.readableTeamColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -43,48 +44,50 @@ internal fun cleanLaps(laps: List<Double>, cutoff: Double): List<Pair<Int, Doubl
 private fun median(v: List<Double>): Double =
     v.sorted().let { if (it.isEmpty()) 0.0 else if (it.size % 2 == 1) it[it.size / 2] else (it[it.size / 2 - 1] + it[it.size / 2]) / 2 }
 
-/** Pace + position trace for the drivers picked in one shared chip row (top 5 finishers by default). */
+/** Shared driver picker: top five finishers selected by default, one chip per driver in finishing order. */
 @Composable
-fun RaceAnalysisSection(
-    lapTimes: List<DriverLapTimes>,
-    positions: List<DriverPositions>,
-    results: List<RaceResult>
-) {
-    val codes = remember(lapTimes, positions) { (lapTimes.map { it.driverCode } + positions.map { it.driverCode }).distinct() }
+private fun rememberDriverSelection(codes: List<String>, results: List<RaceResult>): Pair<List<String>, MutableState<Set<String>>> {
     val finishOrder = remember(results, codes) {
         results.sortedBy { it.position }.map { it.driverCode }.filter { it in codes } + codes.filter { c -> results.none { it.driverCode == c } }
     }
-    var selected by remember(finishOrder) { mutableStateOf(finishOrder.take(5).toSet()) }
+    return finishOrder to remember(finishOrder) { mutableStateOf(finishOrder.take(5).toSet()) }
+}
 
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(finishOrder) { code ->
-            val team = (lapTimes.firstOrNull { it.driverCode == code }?.team ?: positions.firstOrNull { it.driverCode == code }?.team).orEmpty()
-            val color = getTeamColor(team)
+@Composable
+private fun DriverChipRow(order: List<String>, teamOf: (String) -> String, selected: MutableState<Set<String>>) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(order) { code ->
+            val color = getTeamColor(teamOf(code))
             FilterChip(
-                selected = code in selected,
-                onClick = { selected = if (code in selected) selected - code else selected + code },
-                label = { Text(code, fontWeight = FontWeight.Bold, fontSize = 12.sp) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = color.copy(alpha = 0.25f),
-                    selectedLabelColor = color
-                )
+                selected = code in selected.value,
+                onClick = { selected.value = if (code in selected.value) selected.value - code else selected.value + code },
+                label = { Text(code, fontWeight = FontWeight.Bold, fontSize = 13.sp) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.25f), selectedLabelColor = color)
             )
         }
     }
-    Spacer(Modifier.height(8.dp))
+}
 
-    if (lapTimes.isNotEmpty()) {
-        TelemetrySectionHeader("📈 LAP PACE")
-        LapPaceChart(lapTimes.filter { it.driverCode in selected })
-    }
-    if (positions.isNotEmpty()) {
-        Spacer(Modifier.height(8.dp))
-        TelemetrySectionHeader("🔀 POSITION TRACE")
-        PositionTraceChart(positions.filter { it.driverCode in selected }, field = positions.size)
-    }
+/** Lap pace for the picked drivers (telemetry). */
+@Composable
+fun RaceAnalysisSection(lapTimes: List<DriverLapTimes>, results: List<RaceResult>) {
+    if (lapTimes.isEmpty()) return
+    val (order, selected) = rememberDriverSelection(remember(lapTimes) { lapTimes.map { it.driverCode } }, results)
+    TelemetrySectionHeader("📈 LAP PACE")
+    DriverChipRow(order, { c -> lapTimes.firstOrNull { it.driverCode == c }?.team.orEmpty() }, selected)
+    Spacer(Modifier.height(8.dp))
+    LapPaceChart(lapTimes.filter { it.driverCode in selected.value })
+}
+
+/** Position trace + biggest movers for the picked drivers (timeline > overtakes). */
+@Composable
+fun PositionSection(positions: List<DriverPositions>, results: List<RaceResult>) {
+    if (positions.isEmpty()) { BiggestMovers(results); return }
+    val (order, selected) = rememberDriverSelection(remember(positions) { positions.map { it.driverCode } }, results)
+    TelemetrySectionHeader("📍 POSITION TRACE")
+    DriverChipRow(order, { c -> positions.firstOrNull { it.driverCode == c }?.team.orEmpty() }, selected)
+    Spacer(Modifier.height(8.dp))
+    PositionTraceChart(positions.filter { it.driverCode in selected.value }, field = positions.size)
     BiggestMovers(results)
 }
 
@@ -136,7 +139,7 @@ fun LapPaceChart(drivers: List<DriverLapTimes>) {
                 val mean = times.average()
                 val sd = sqrt(times.sumOf { (it - mean) * (it - mean) } / times.size)
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(d.driverCode + if (dashed) " ┄" else "", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = getTeamColor(d.team), modifier = Modifier.width(52.dp))
+                    Text(d.driverCode + if (dashed) " ┄" else "", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = readableTeamColor(getTeamColor(d.team)), modifier = Modifier.width(52.dp))
                     Text("best ${lapLabel(times.min())}", fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Text("avg ${lapLabel(mean)}", fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Text("±%.2fs".format(sd), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
@@ -286,7 +289,7 @@ fun SectorBestsCard(bests: List<com.sana.racedash.data.SectorBest>) {
             }
             bests.forEach { b ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(b.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(b.team), modifier = Modifier.weight(0.9f))
+                    Text(b.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(b.team)), modifier = Modifier.weight(0.9f))
                     listOf(b.s1 to b1, b.s2 to b2, b.s3 to b3).forEach { (v, best) ->
                         Text("%.3f".format(v), fontSize = 12.sp, fontWeight = if (v == best) FontWeight.Bold else FontWeight.Normal,
                             color = if (v == best) purple else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
@@ -309,7 +312,7 @@ fun TopSpeedsCard(speeds: List<com.sana.racedash.data.TopSpeed>) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             speeds.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = getTeamColor(s.team), modifier = Modifier.width(40.dp))
+                    Text(s.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(s.team)), modifier = Modifier.width(40.dp))
                     Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))) {
                         Box(Modifier.fillMaxWidth(((s.speedTrap - lo).toFloat() / (hi - lo).coerceAtLeast(1)).coerceIn(0.05f, 1f)).fillMaxHeight()
                             .clip(RoundedCornerShape(4.dp)).background(getTeamColor(s.team)))

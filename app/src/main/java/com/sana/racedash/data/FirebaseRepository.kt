@@ -21,13 +21,21 @@ import kotlin.coroutines.resume
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+/** One row of a practice classification: best lap and gap to the fastest car. */
+data class PracticeResult(
+    val position: Int = 0, val driverCode: String = "", val driverName: String = "", val team: String = "",
+    val time: String = "", val gap: String = "", val laps: Int = 0
+)
+
 data class RoundResults(
     val raceResults:        List<RaceResult>  = emptyList(),
     val qualiResults:       List<QualiResult> = emptyList(),
     val sprintResults:      List<RaceResult>  = emptyList(),
     val sprintQualiResults: List<QualiResult> = emptyList(),
     val telemetry:          TelemetryData     = TelemetryData(),
-    val championshipSwing:  ChampionshipSwingData? = null
+    val championshipSwing:  ChampionshipSwingData? = null,
+    /** Keys "fp1" / "fp2" / "fp3". */
+    val practiceResults:    Map<String, List<PracticeResult>> = emptyMap()
 )
 
 data class QualiResult(
@@ -173,7 +181,10 @@ data class DriverProfile(
     val number: Int?,
     val teamName: String,
     val headshotUrl: String
-)
+) {
+    /** Image candidates, best first; see [HeadshotUrls]. */
+    val headshots: List<String> get() = HeadshotUrls.candidates(teamName, headshotUrl)
+}
 
 class FirebaseRepository {
     private val database = FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app")
@@ -478,6 +489,19 @@ class FirebaseRepository {
                             qualiResults       = qualiResults,
                             sprintResults      = sprintResults,
                             sprintQualiResults = sprintQualiResults,
+                            practiceResults    = roundSnap.child("practiceResults").children.associate { fp ->
+                                (fp.key ?: "") to fp.children.map { r ->
+                                    PracticeResult(
+                                        position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
+                                        driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
+                                        driverName = r.child("driverName").getValue(String::class.java) ?: "",
+                                        team       = r.child("team").getValue(String::class.java) ?: "",
+                                        time       = r.child("time").getValue(String::class.java) ?: "",
+                                        gap        = r.child("gap").getValue(String::class.java) ?: "",
+                                        laps       = r.child("laps").getValue(Long::class.java)?.toInt() ?: 0
+                                    )
+                                }
+                            },
                             telemetry          = TelemetryData(
                                 stints      = stints,
                                 pitStops    = pitStops,

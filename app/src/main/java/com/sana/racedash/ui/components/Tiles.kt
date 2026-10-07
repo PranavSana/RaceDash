@@ -38,7 +38,7 @@ fun DriverTile(
     points: String,
     code: String,
     teamColor: Color,
-    headshotUrl: String?,
+    headshots: List<String>,
     showDetails: Boolean,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
@@ -49,15 +49,14 @@ fun DriverTile(
             .background(Brush.verticalGradient(listOf(teamColor.copy(alpha = 0.85f), teamColor.copy(alpha = 0.25f), Color(0xFF111111))))
             .combinedClickable(onLongClick = onLongClick, onClick = onClick)
     ) {
-        if (showDetails && !headshotUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = sharpHeadshotUrl(headshotUrl), contentDescription = code,
-                contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
-                modifier = Modifier.fillMaxSize().padding(top = 28.dp)
-            )
-        } else {
-            Text(if (showDetails) code else "?", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.25f), modifier = Modifier.align(Alignment.Center))
+        val badge: @Composable () -> Unit = {
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                Text(if (showDetails) code else "?", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.25f))
+            }
         }
+        if (showDetails && headshots.isNotEmpty()) {
+            HeadshotImage(headshots, code, Modifier.fillMaxSize().padding(top = 28.dp), fallback = badge)
+        } else badge()
         // black fade so text stays legible on any photo
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.45f).align(Alignment.BottomCenter)
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))))
