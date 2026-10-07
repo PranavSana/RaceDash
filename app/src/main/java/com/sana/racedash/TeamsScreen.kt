@@ -224,6 +224,7 @@ fun TeamsScreen(
 
     Column(Modifier.fillMaxSize()) {
         LargeTitle("Teams")
+        DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value)
         LazyColumn(
             contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

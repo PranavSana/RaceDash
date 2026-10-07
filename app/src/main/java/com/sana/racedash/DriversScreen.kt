@@ -121,6 +121,7 @@ fun DriversScreen(
 
     Column(Modifier.fillMaxSize()) {
         LargeTitle("Drivers")
+        DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value)
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, bottom = 24.dp),

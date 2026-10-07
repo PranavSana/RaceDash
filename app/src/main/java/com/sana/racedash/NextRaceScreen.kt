@@ -130,6 +130,7 @@ fun DashboardScreen(
     val fullRaces by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val constructors by viewModel.constructorStandings.collectAsStateWithLifecycle()
     val teamCatalog = remember { get2026Teams() }
+    val lastUpdated by viewModel.lastUpdated.collectAsStateWithLifecycle()
     val calendarResult by viewModel.calendarResult.collectAsStateWithLifecycle()
     val races       by viewModel.raceEvents.collectAsStateWithLifecycle()
     val standings   by viewModel.driverStandings.collectAsStateWithLifecycle()
@@ -196,7 +197,7 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp)
         ) {
-            item { LargeTitle("Home") }
+            item { LargeTitle("Home"); DataFreshness(lastUpdated) }
 
             // Up next: a tall, snapping carousel of rounds
             item {

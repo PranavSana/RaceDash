@@ -16,11 +16,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.ui.components.*
 import com.sana.racedash.ui.theme.AccentRed
-import java.time.Duration
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 /** Flat, Apple-Music-style settings: red section titles, plain rows with a description, hairline between sections. */
 @Composable
@@ -35,7 +30,9 @@ fun SettingsScreen(viewModel: DashboardViewModel) {
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0" }
 
     fun reschedule(updated: NotificationPrefs) = NotificationScheduler.scheduleForCalendar(context.applicationContext, races, updated)
-    val synced = remember(lastUpdated) { syncedAgo(lastUpdated) }
+    val synced = remember(lastUpdated) {
+        Freshness.minutesSince(lastUpdated)?.let { m -> Freshness.ago(m).replaceFirstChar { it.uppercase() } + if (Freshness.isDelayed(m)) " · delayed" else "" } ?: "Never"
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         LargeTitle("Settings")
@@ -108,19 +105,4 @@ private fun SettingsSwitch(title: String, description: String, checked: Boolean,
             )
         )
     }
-}
-
-private fun syncedAgo(lastUpdated: String): String {
-    if (lastUpdated.isEmpty()) return "Never"
-    return try {
-        val dt = LocalDateTime.parse(lastUpdated.substringBefore("."), DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
-            .atZone(ZoneOffset.UTC).withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime()
-        val mins = Duration.between(dt, LocalDateTime.now()).toMinutes()
-        when {
-            mins < 2 -> "Just now"
-            mins < 60 -> "$mins minutes ago"
-            mins < 1440 -> "${mins / 60}h ago"
-            else -> "${mins / 1440}d ago"
-        }
-    } catch (_: Exception) { lastUpdated.substringBefore("T") }
 }
