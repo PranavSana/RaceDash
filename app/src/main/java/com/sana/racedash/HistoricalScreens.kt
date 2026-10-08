@@ -92,7 +92,7 @@ fun HistoricalSeason(year: Int, onRaceClick: (HistMeeting) -> Unit) {
 private fun HistMeetingRow(m: HistMeeting, onClick: () -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(5.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
                 SubcomposeAsyncImage(
                     model = m.circuitImage.ifBlank { null }, contentDescription = "${m.circuit} layout", contentScale = ContentScale.Fit,
                     loading = {}, error = { Text("🏁", fontSize = 24.sp) }, modifier = Modifier.fillMaxSize()
@@ -113,7 +113,7 @@ private fun HistMeetingRow(m: HistMeeting, onClick: () -> Unit) {
 fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onBack), Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onBack), Alignment.Center) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
             }
         }

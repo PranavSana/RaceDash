@@ -810,7 +810,7 @@ fun QualiResultRow(result: QualiResult, index: Int) {
 fun TelemetrySectionHeader(title: String) {
     // "🏎 TYRE STRATEGY" -> "Tyre strategy": drop the emoji prefix and shout, keep the editorial headline.
     val text = title.dropWhile { !it.isLetter() }.lowercase().replaceFirstChar { it.uppercase() }
-    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+    Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
 }
 
 fun compoundColor(compound: String): Color = when (compound.uppercase()) {
@@ -1559,7 +1559,7 @@ fun StatusChip(status: SessionStatus, isLive: Boolean) {
 
 @Composable
 fun DetailSectionHeader(text: String) {
-    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+    Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.sana.racedash.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -68,7 +69,7 @@ fun DriverAvatar(
         }
     }
     Surface(
-        shape = CircleShape,
+        shape = RoundedCornerShape(5.dp),
         color = teamColor.copy(alpha = 0.18f),
         border = BorderStroke(1.5.dp, teamColor.copy(alpha = 0.6f)),
         modifier = modifier.size(size)

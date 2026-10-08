@@ -33,7 +33,7 @@ import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-private val CardShape = RoundedCornerShape(24.dp)
+private val CardShape = RoundedCornerShape(6.dp)
 private val HeroDate = DateTimeFormatter.ofPattern("EEE d MMM")
 
 /** Horizontal, snapping carousel of rounds; opens on the live/next race. */
@@ -121,7 +121,7 @@ fun SeasonLine(races: List<RaceEvent>) {
 @Composable
 fun ActionTile(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(16.dp).heightIn(min = 112.dp)
+        modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(16.dp).heightIn(min = 112.dp)
     ) {
         Icon(icon, contentDescription = null, tint = AccentRed, modifier = Modifier.size(28.dp))
         Spacer(Modifier.weight(1f))
@@ -134,7 +134,7 @@ fun ActionTile(icon: ImageVector, title: String, subtitle: String, modifier: Mod
 @Composable
 fun RoundIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.Black.copy(alpha = 0.35f)).clickable(onClick = onClick),
+        Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.35f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
 }

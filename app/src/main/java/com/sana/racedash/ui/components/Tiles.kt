@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.sana.racedash.ui.theme.Hairline
 
-private val TileShape = RoundedCornerShape(20.dp)
+private val TileShape = RoundedCornerShape(6.dp)
 
 /**
  * Editorial driver tile: team-colour wash, large headshot, position + movement top-left,

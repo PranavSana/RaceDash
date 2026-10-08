@@ -175,7 +175,7 @@ fun HeadToHeadScreen(
                 item { HeadToHeadSectionHeader("Stats Comparison") }
                 item {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -277,7 +277,7 @@ private fun HeadToHeadVsDivider(
     ) {
         Text(left.driverCode, fontSize = 28.sp, fontWeight = FontWeight.Black, color = leftColor)
         Spacer(Modifier.width(18.dp))
-        Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.surface) {
+        Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface) {
             Text(
                 "VS",
                 fontSize = 12.sp,
@@ -365,7 +365,7 @@ private fun RoundComparisonRow(
     val rightLabel = comparison.rightResult?.let { raceChipLabel(it) }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -430,7 +430,7 @@ private fun FinishPositionChip(position: Int?, label: String?, isWinner: Boolean
 @Composable
 private fun HeadToHeadEmptyState(message: String) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {

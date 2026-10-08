@@ -292,7 +292,7 @@ fun formatDateTime(dt: LocalDateTime): String =
 fun LiveBadge(modifier: Modifier = Modifier) {
     val alpha = rememberInfiniteTransition(label = "lp")
         .animateFloat(0.65f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
-    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = alpha.value), modifier = modifier) {
+    Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = alpha.value), modifier = modifier) {
         Text("● LIVE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }

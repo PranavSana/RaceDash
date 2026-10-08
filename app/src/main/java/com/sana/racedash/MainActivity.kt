@@ -1,5 +1,8 @@
 package com.sana.racedash
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import android.content.Intent
 import android.Manifest
 import android.content.pm.PackageManager
@@ -426,15 +429,24 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
         Triple(BottomTab.TEAMS, Icons.Filled.Groups, "Teams"),
         Triple(BottomTab.PROFILE, Icons.Filled.Settings, "Settings")
     )
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+    val lineColor = MaterialTheme.colorScheme.outlineVariant
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        tonalElevation = 0.dp,
+        modifier = Modifier.drawBehind { drawLine(lineColor, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+    ) {
         items.forEach { (tab, icon, label) ->
             NavigationBarItem(
                 selected = selectedTab == tab,
                 onClick = { onTabSelected(tab) },
-                icon = { Icon(icon, label) },
-                label = { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) },
+                modifier = Modifier.drawBehind {
+                    // red marker on the active tab's top edge
+                    if (selectedTab == tab) drawRect(AccentRed, Offset((size.width - 18.dp.toPx()) / 2f, 0f), Size(18.dp.toPx(), 2.dp.toPx()))
+                },
+                icon = { Icon(icon, label, Modifier.size(22.dp)) },
+                label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = AccentRed, selectedTextColor = AccentRed,
+                    selectedIconColor = MaterialTheme.colorScheme.onBackground, selectedTextColor = MaterialTheme.colorScheme.onBackground,
                     indicatorColor = Color.Transparent,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )

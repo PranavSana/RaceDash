@@ -36,10 +36,13 @@ val ScreenPadding = 16.dp
 
 /** Big bold screen title with a hairline underneath, optional trailing content (logo, button…). */
 @Composable
-fun LargeTitle(title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = { RaceDashLogo() }) {
+fun LargeTitle(title: String, modifier: Modifier = Modifier, eyebrow: String? = null, trailing: @Composable () -> Unit = { RaceDashLogo() }) {
     Column(modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+          Column(Modifier.weight(1f)) {
+            if (eyebrow != null) Text(eyebrow.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.3.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, fontSize = 40.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1.6).sp, color = MaterialTheme.colorScheme.onBackground)
+          }
             trailing()
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -66,9 +69,10 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, onClick: (() -> 
             .padding(horizontal = ScreenPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
         if (onClick != null) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "See all", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+            Text("See all", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -87,11 +91,11 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     Box(
         modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = onClick).padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, softWrap = false) }
+    ) { Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = fg, maxLines = 1, softWrap = false) }
 }
 
 private fun Modifier.clip48(bg: Color) = this.then(
-    Modifier.background(bg, RoundedCornerShape(50))
+    Modifier.background(bg, RoundedCornerShape(4.dp))
 )
 
 /**
@@ -107,8 +111,22 @@ fun ScrollablePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
         val fullyVisible = item != null && item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset
         if (!fullyVisible) state.animateScrollToItem(selected)
     }
-    LazyRow(state = state, modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(labels) { i, label -> PillButton(label, { onSelect(i) }, primary = i == selected) }
+    Column(modifier.fillMaxWidth()) {
+        LazyRow(state = state, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            itemsIndexed(labels) { i, label ->
+                val on = i == selected
+                Column(
+                    Modifier.clickable(role = androidx.compose.ui.semantics.Role.Tab) { onSelect(i) }.heightIn(min = 48.dp).padding(horizontal = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom
+                ) {
+                    Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+                        color = if (on) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 12.dp))
+                    Box(Modifier.height(2.dp).fillMaxWidth().background(if (on) AccentRed else Color.Transparent))
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -116,11 +134,11 @@ fun ScrollablePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
 @Composable
 fun StatusPill(text: String, modifier: Modifier = Modifier, highlighted: Boolean = false) {
     Surface(
-        shape = RoundedCornerShape(50),
-        color = if (highlighted) AccentRed else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(3.dp),
+        color = if (highlighted) AccentRed else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f),
         modifier = modifier
     ) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (highlighted) Color.White else MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+        Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.7.sp, color = if (highlighted) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }
 

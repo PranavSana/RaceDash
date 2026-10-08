@@ -99,7 +99,7 @@ private fun RaceRow(race: Race, now: LocalDateTime, winnerCode: String?, headsho
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Circuit icons are dark outlines on transparent, so they sit on a light tile.
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(5.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
                 // Some circuit icons 404 upstream: fall back to the flag so the tile is never blank.
                 SubcomposeAsyncImage(
                     model = race.circuitImageUrl.ifBlank { null }, contentDescription = "${race.circuitName} layout", contentScale = ContentScale.Fit,

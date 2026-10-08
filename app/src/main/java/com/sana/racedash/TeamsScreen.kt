@@ -418,7 +418,7 @@ fun TeamDetailScreen(
 
         IconButton(
             onClick = onBack,
-            modifier = Modifier.statusBarsPadding().padding(8.dp).size(48.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape)
+            modifier = Modifier.statusBarsPadding().padding(8.dp).size(48.dp).background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
     }
 }

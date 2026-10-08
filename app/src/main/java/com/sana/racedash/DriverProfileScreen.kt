@@ -147,7 +147,7 @@ fun DriverProfileScreen(
             item {
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier.size(240.dp).clip(RoundedCornerShape(28.dp))
+                        Modifier.size(240.dp).clip(RoundedCornerShape(6.dp))
                             .background(Brush.verticalGradient(listOf(teamColor.copy(alpha = 0.9f), teamColor.copy(alpha = 0.3f), Color(0xFF111111)))),
                         contentAlignment = Alignment.Center
                     ) {
@@ -220,7 +220,7 @@ fun DriverProfileScreen(
         // Back: a 48dp round button over the artwork
         IconButton(
             onClick = onBack,
-            modifier = Modifier.statusBarsPadding().padding(8.dp).size(48.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape)
+            modifier = Modifier.statusBarsPadding().padding(8.dp).size(48.dp).background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
     }
 }

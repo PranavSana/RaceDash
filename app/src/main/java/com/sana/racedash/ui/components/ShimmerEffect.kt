@@ -49,7 +49,7 @@ fun rememberShimmerBrush(): Brush {
 }
 
 @Composable
-fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(12.dp)) {
+fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(5.dp)) {
     val brush = rememberShimmerBrush()
     Box(
         modifier = modifier
@@ -65,7 +65,7 @@ fun DashboardSkeleton() {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(220.dp),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(6.dp)
         )
         Spacer(Modifier.height(16.dp))
         // Season progress bar placeholder
@@ -81,7 +81,7 @@ fun DashboardSkeleton() {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(100.dp),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(6.dp)
         )
         Spacer(Modifier.height(16.dp))
         // 3 standing rows placeholder
