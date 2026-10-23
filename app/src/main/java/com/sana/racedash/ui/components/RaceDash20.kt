@@ -148,10 +148,13 @@ fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = fa
         return
     }
     val geometry = points.orEmpty()
-    val animated = hero && rememberMotionEnabled()
+    val prominent = hero || results
+    val glowStrength = if (results) .6f else 1f
+    val animated = prominent && rememberMotionEnabled()
     val phase = if (animated) rememberInfiniteTransition(label = "track light").animateFloat(0f, 1f, infiniteRepeatable(tween(5500, easing = LinearEasing)), label = "highlight") else rememberUpdatedState(.35f)
     val trackColor = if (results || RD.dark) Color(0xFFF5F5F6) else Color(0xFF1A1A1D)
-    Box(modifier.then(if (results) Modifier.background(Color(0xFF25262A), RD.Shape) else Modifier).semantics { contentDescription = "$circuit circuit layout" }.drawWithCache {
+    val trackBackground = if (RD.dark) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.inverseSurface
+    Box(modifier.then(if (results) Modifier.background(trackBackground, RD.Shape) else Modifier).semantics { contentDescription = "$circuit circuit layout" }.drawWithCache {
         val maxX = geometry.maxOf { it.x }; val maxY = geometry.maxOf { it.y }
         val w = size.width * (if (hero) .84f else .8f)
         val scale = minOf(w / maxX.coerceAtLeast(.01f), size.height * (if (hero) .9f else .8f) / maxY.coerceAtLeast(.01f))
@@ -167,8 +170,10 @@ fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = fa
         val measure = PathMeasure().apply { setPath(path, true) }
         val segment = Path()
         onDrawBehind {
-        if (hero) {
-            drawOval(Brush.radialGradient(listOf(RD.Red.copy(alpha = .34f), Color.Transparent), Offset(size.width * .52f, size.height * .76f), size.width * .43f), topLeft = Offset(-size.width * .1f, size.height * .25f), size = androidx.compose.ui.geometry.Size(size.width * 1.2f, size.height))
+        if (prominent) {
+            drawOval(Brush.radialGradient(listOf(RD.Red.copy(alpha = .34f * glowStrength), Color.Transparent), Offset(size.width * .52f, size.height * .76f), size.width * .43f), topLeft = Offset(-size.width * .1f, size.height * .25f), size = androidx.compose.ui.geometry.Size(size.width * 1.2f, size.height))
+        }
+        if (hero && !results) {
             repeat(7) { i ->
                 val x = ((phase.value * 2.5f + i * .27f) % 1.6f - .6f) * size.width
                 val y = size.height * (.12f + i * .12f)
@@ -176,15 +181,19 @@ fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = fa
             }
         }
 
-        if (results) for (width in listOf(9f, 5f)) drawPath(path, RD.Red.copy(alpha = .22f), style = Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        if (hero) for (width in listOf(18f, 12f, 7f)) drawPath(path, RD.Red.copy(alpha = .09f), style = Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(path, if (hero) RD.RedHi else trackColor, style = Stroke((if (hero) 5f else 1.5f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        if (hero) {
-            drawPath(path, trackColor, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        if (prominent) {
+            for (width in listOf(18f, 12f, 7f)) drawPath(path, RD.Red.copy(alpha = .09f * glowStrength), style = Stroke((width * glowStrength).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, RD.RedHi.copy(alpha = glowStrength), style = Stroke((if (results) 3.5f else 5f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        drawPath(path, trackColor, style = Stroke((if (prominent) 2f else 1.5f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        if (prominent) {
             segment.reset()
             val start = measure.length * phase.value
-            measure.getSegment(start, minOf(start + measure.length * .10f, measure.length), segment, true)
-            drawPath(segment, RD.RedHi, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+            val end = start + measure.length * .10f
+            measure.getSegment(start, minOf(end, measure.length), segment, true)
+            // Continue across the start/finish seam instead of shrinking the moving highlight.
+            measure.getSegment(0f, (end - measure.length).coerceAtLeast(0f), segment, true)
+            drawPath(segment, RD.RedHi, style = Stroke((if (results) 2.5f else 3f).dp.toPx(), cap = StrokeCap.Round))
         }
     }
     })

@@ -187,7 +187,7 @@ fun RaceDetailScreen(
             item {
                 RDLabel("Round ${race.round} · ${race.flagEmoji} ${race.name}", Modifier.padding(top = 16.dp))
                 if (!raceIsCompleted) RDDisplay(race.shortName, Modifier.padding(top = 12.dp))
-                RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 220.dp else 236.dp), hero = !raceIsCompleted, results = raceIsCompleted)
+                RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 220.dp else 236.dp), hero = !raceIsCompleted, results = true)
                 if (raceIsCompleted && !spoilerFree) {
                     val fastest = telemetry.fastestLaps.firstOrNull()
                     RDCard(Modifier.fillMaxWidth()) {

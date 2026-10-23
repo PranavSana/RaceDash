@@ -31,8 +31,15 @@ fun SettingsScreen(viewModel: DashboardViewModel) {
             RDDisplay("Settings", Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
             SectionHeader("Theme")
             RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
-                ScrollablePills(ThemeMode.values().map { it.label }, theme.ordinal, { viewModel.setThemeMode(ThemeMode.values()[it]) }, Modifier.padding(12.dp))
-                Caption("Red is the fixed accent. Choose how RaceDash looks.", Modifier.padding(horizontal = 14.dp, vertical = 10.dp), maxLines = 2)
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(ThemeMode.LIGHT, ThemeMode.GREY, ThemeMode.AMOLED).forEach { mode ->
+                            PillButton(mode.label, { viewModel.setThemeMode(mode) }, Modifier.weight(1f), primary = theme == mode, horizontalPadding = 8.dp)
+                        }
+                    }
+                    PillButton("System", { viewModel.setThemeMode(ThemeMode.SYSTEM) }, Modifier.fillMaxWidth(), primary = theme == ThemeMode.SYSTEM)
+                    Caption("System follows device appearance.", maxLines = 2)
+                }
             }
             SectionHeader("Data")
             RDCard(Modifier.padding(horizontal = 16.dp)) {

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sana.racedash.ui.theme.AccentRed
@@ -77,11 +78,11 @@ fun Caption(text: String, modifier: Modifier = Modifier, color: Color = Material
 
 /** Primary pill action (white fill, black label) or secondary (grey fill). Min 48dp tall = comfortable tap target. */
 @Composable
-fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, accent: Boolean = false) {
+fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, accent: Boolean = false, horizontalPadding: Dp = 20.dp) {
     val bg = when { accent -> AccentRed; primary -> MaterialTheme.colorScheme.onBackground; else -> MaterialTheme.colorScheme.surfaceVariant }
     val fg = when { accent -> Color.White; primary -> MaterialTheme.colorScheme.background; else -> MaterialTheme.colorScheme.onSurface }
     Box(
-        modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = onClick).padding(horizontal = 20.dp),
+        modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = onClick).padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
     ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg, maxLines = 1, softWrap = false) }
 }
