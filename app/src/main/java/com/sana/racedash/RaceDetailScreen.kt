@@ -646,12 +646,8 @@ fun RaceResultRow(
                 Text("${result.position}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = posColor)
             }
             Spacer(Modifier.width(8.dp))
-            Surface(shape = RoundedCornerShape(6.dp), color = readableTeamColor(getTeamColor(result.team)).copy(alpha = 0.18f)) {
-                Text(result.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(result.team)), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-            }
-            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(result.driverName, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ResultDriverIdentity(result.driverCode, result.driverName, getTeamColor(result.team))
                 Text(
                     text = listOf(result.team, gridSummary(result)).filter { it.isNotEmpty() }.joinToString("  ·  "),
                     fontSize = 11.sp,
@@ -733,12 +729,8 @@ fun QualiResultRow(result: QualiResult, index: Int) {
                     Text("${result.position}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = posColor)
                 }
                 Spacer(Modifier.width(8.dp))
-                Surface(shape = RoundedCornerShape(6.dp), color = readableTeamColor(getTeamColor(result.team)).copy(alpha = 0.18f)) {
-                    Text(result.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(result.team)), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                }
-                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(result.driverName, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ResultDriverIdentity(result.driverCode, result.driverName, getTeamColor(result.team))
                     Text(result.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -812,12 +804,8 @@ fun FastestLapCard(lap: FastestLapData) {
                     Text(text = "${lap.rank}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = rankColor)
                 }
                 Spacer(Modifier.width(10.dp))
-                Surface(shape = RoundedCornerShape(6.dp), color = teamColor.copy(alpha = 0.18f)) {
-                    Text(text = lap.driverCode, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = teamColor, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                }
-                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(text = lap.driverName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ResultDriverIdentity(lap.driverCode, lap.driverName, teamColor)
                     Text(text = lap.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -1079,8 +1067,7 @@ fun OvertakesCard(o: OvertakesSummary) {
                 Spacer(Modifier.height(12.dp))
                 o.topOvertakers.forEach { t ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(t.driverCode, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(t.team)), modifier = Modifier.width(56.dp))
-                        Text(t.driverName, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        ResultDriverIdentity(t.driverCode, t.driverName, getTeamColor(t.team), Modifier.weight(1f))
                         Text("${t.count}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                     }
                 }
@@ -1206,24 +1193,8 @@ fun PitStopLeaderboard(pitStops: List<PitStopData>) {
                         color = medalColor,
                         modifier = Modifier.width(24.dp)
                     )
-                    Surface(shape = RoundedCornerShape(6.dp), color = teamColor.copy(alpha = 0.15f)) {
-                        Text(
-                            text = pit.driverCode,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = teamColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(
-                            text = pit.driverName,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        ResultDriverIdentity(pit.driverCode, pit.driverName, teamColor)
                         Text(
                             text = "Lap ${pit.lap}",
                             fontSize = 11.sp,
@@ -1267,13 +1238,7 @@ fun PitStopCard(pit: PitStopData) {
             Box(modifier = Modifier.width(2.dp).height(36.dp).background(teamColor.copy(alpha = 0.5f)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(4.dp), color = teamColor.copy(alpha = 0.15f)) {
-                        Text(text = pit.driverCode, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = teamColor, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text(text = pit.driverName, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                ResultDriverIdentity(pit.driverCode, pit.driverName, teamColor)
                 Text(text = pit.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
             }
             Column(horizontalAlignment = Alignment.End) {

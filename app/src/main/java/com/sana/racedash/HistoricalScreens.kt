@@ -133,7 +133,7 @@ fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit) {
                                     Text("${r.position}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
                                         color = if (r.position == 1) AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text("${r.code}  ${r.name}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = readableTeamColor(getTeamColor(r.team)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        ResultDriverIdentity(r.code, r.name, getTeamColor(r.team))
                                         Caption(listOf(r.team, r.note).filter { it.isNotBlank() }.joinToString(" · "))
                                     }
                                     Column(horizontalAlignment = Alignment.End) {

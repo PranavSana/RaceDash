@@ -149,7 +149,7 @@ fun PracticeResultRow(r: com.sana.racedash.data.PracticeResult) {
             Text("${r.position}", fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 color = if (r.position == 1) com.sana.racedash.ui.theme.AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
             Column(Modifier.weight(1f)) {
-                Text("${r.driverCode}  ${r.driverName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(r.team)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ResultDriverIdentity(r.driverCode, r.driverName, getTeamColor(r.team))
                 Text("${r.team} · ${r.laps} laps", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             Column(horizontalAlignment = Alignment.End) {

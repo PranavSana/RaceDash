@@ -126,3 +126,16 @@ fun StatusPill(text: String, modifier: Modifier = Modifier, highlighted: Boolean
 @Composable
 fun readableTeamColor(c: Color): Color =
     if (MaterialTheme.colorScheme.background.luminance() > 0.5f) androidx.compose.ui.graphics.lerp(c, Color.Black, 0.4f) else c
+
+/** Code and separator keep their width; only the full name yields space to result data. */
+@Composable
+fun ResultDriverIdentity(code: String, name: String, teamColor: Color, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(code, color = readableTeamColor(teamColor), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.requiredSize(width = 1.dp, height = 12.dp).background(RD.hair))
+        Spacer(Modifier.width(8.dp))
+        Text(name, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
