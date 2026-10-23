@@ -26,6 +26,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sana.racedash.*
 import com.sana.racedash.ui.theme.AccentRed
+import com.sana.racedash.ui.theme.LocalRDPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -41,9 +42,9 @@ object RD {
     val ink: Color @Composable get() = MaterialTheme.colorScheme.onBackground
     val secondary: Color @Composable get() = ink.copy(alpha = .68f)
     val tertiary: Color @Composable get() = ink.copy(alpha = .55f)
-    val hair: Color @Composable get() = ink.copy(alpha = .08f)
-    val top: Color @Composable get() = if (dark) Color(0xFF404247) else Color(0xFFF6F6F7)
-    val background: Brush @Composable get() = Brush.verticalGradient(listOf(top, if (dark) Color(0xFF25262A) else Color(0xFFEDEDEF), MaterialTheme.colorScheme.background))
+    val hair: Color @Composable get() = ink.copy(alpha = LocalRDPalette.current.hairAlpha)
+    val top: Color @Composable get() = LocalRDPalette.current.top
+    val background: Brush @Composable get() = Brush.verticalGradient(listOf(top, LocalRDPalette.current.mid, MaterialTheme.colorScheme.background))
 }
 
 @Composable

@@ -15,7 +15,23 @@ data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
 
-enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
+/** SYSTEM resolves to LIGHT or GREY only; AMOLED is always an explicit choice. */
+enum class ThemeMode(val label: String) {
+    SYSTEM("System"), LIGHT("Light"), GREY("Grey"), AMOLED("AMOLED");
+
+    fun resolve(systemDark: Boolean): ThemeMode = when (this) {
+        SYSTEM -> if (systemDark) GREY else LIGHT
+        else -> this
+    }
+
+    companion object {
+        /** Parses a stored value; the legacy "DARK" (the charcoal theme) becomes GREY. */
+        fun fromStored(raw: String?): ThemeMode = when (raw) {
+            "DARK" -> GREY
+            else -> entries.firstOrNull { it.name == raw } ?: SYSTEM
+        }
+    }
+}
 
 private val Context.settingsDataStore by preferencesDataStore(name = "user_settings")
 
@@ -26,7 +42,7 @@ class SettingsPreferences(private val context: Context) {
         UserSettings(
             spoilerFree = p[SPOILER_FREE] ?: false,
             useLocalTime = p[USE_LOCAL_TIME] ?: true,
-            themeMode = runCatching { ThemeMode.valueOf(p[THEME_MODE] ?: "") }.getOrDefault(ThemeMode.SYSTEM)
+            themeMode = ThemeMode.fromStored(p[THEME_MODE])
         )
     }
 

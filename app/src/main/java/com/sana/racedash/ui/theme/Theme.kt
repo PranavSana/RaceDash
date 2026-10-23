@@ -5,6 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -12,8 +15,8 @@ import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import com.sana.racedash.ThemeMode
 
-// F1 red is the one fixed accent in both themes.
-private val DarkColorScheme = darkColorScheme(
+// F1 red is the one fixed accent in every theme.
+private val GreyColorScheme = darkColorScheme(
     primary = AccentRed, secondary = AccentRed, tertiary = AccentRed,
     background = Color(0xFF161719), surface = Color(0xFF27282C),
     surfaceVariant = Color(0xFF303135), surfaceContainer = Color(0xFF27282C),
@@ -33,12 +36,36 @@ private val LightColorScheme = lightColorScheme(
     outline = Color(0x14000000), outlineVariant = Color(0x14000000)
 )
 
+// True-black OLED variant: same tokens as Grey, near-black elevation steps instead of charcoal.
+private val AmoledColorScheme = GreyColorScheme.copy(
+    background = Color.Black, surface = Color(0xFF0A0A0A),
+    surfaceVariant = Color(0xFF111111), surfaceContainer = Color(0xFF0A0A0A),
+    surfaceContainerHigh = Color(0xFF111111), surfaceContainerHighest = Color(0xFF111111)
+)
+
+/** Shell-gradient stops and hairline strength that differ per theme; screens read these via [RD]. */
+@Immutable
+class RDPalette(val top: Color, val mid: Color, val hairAlpha: Float)
+
+private val LightPalette = RDPalette(Color(0xFFF6F6F7), Color(0xFFEDEDEF), .08f)
+private val GreyPalette = RDPalette(Color(0xFF404247), Color(0xFF25262A), .08f)
+private val AmoledPalette = RDPalette(Color.Black, Color.Black, .14f)
+
+val LocalRDPalette = staticCompositionLocalOf { LightPalette }
+
 @Composable
 fun RaceDashTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
-    val dark = when (themeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
+    val resolved = themeMode.resolve(isSystemInDarkTheme())
+    val dark = resolved != ThemeMode.LIGHT
+    val scheme = when (resolved) {
+        ThemeMode.AMOLED -> AmoledColorScheme
+        ThemeMode.GREY -> GreyColorScheme
+        else -> LightColorScheme
+    }
+    val palette = when (resolved) {
+        ThemeMode.AMOLED -> AmoledPalette
+        ThemeMode.GREY -> GreyPalette
+        else -> LightPalette
     }
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -47,11 +74,13 @@ fun RaceDashTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable 
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !dark
         }
     }
-    MaterialTheme(colorScheme = if (dark) DarkColorScheme else LightColorScheme, typography = Typography, shapes = androidx.compose.material3.Shapes(
+    CompositionLocalProvider(LocalRDPalette provides palette) {
+    MaterialTheme(colorScheme = scheme, typography = Typography, shapes = androidx.compose.material3.Shapes(
         extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(3.dp),
         small = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
         medium = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
         large = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
         extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
     ), content = content)
+    }
 }
