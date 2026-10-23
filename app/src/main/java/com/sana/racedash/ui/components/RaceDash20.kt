@@ -68,9 +68,9 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = L
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(RD.top, RD.top.copy(alpha = .94f), RD.top.copy(alpha = 0f)))).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = if (onBack == null) "Home" else "Back", onClick = onBack ?: onHome), Alignment.Center) {
-            Box(Modifier.size(38.dp).background(RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) {
+            Box(Modifier.size(38.dp).background(if (onBack == null) Color(0xFFF6F6F7) else RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) {
                 if (onBack != null) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", Modifier.size(18.dp), tint = RD.ink)
-                else Row { Text("R", color = RD.Red, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold); Text("D", color = RD.ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
+                else Row { Text("R", color = RD.Red, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold); Text("D", color = Color(0xFF111113), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
             }
         }
         Text(title, Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -138,7 +138,7 @@ private object CircuitPaths {
 
 /** Real circuit centerline, cached once; all animated values are read during drawing, not composition. */
 @Composable
-fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = false) {
+fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = false, results: Boolean = false) {
     val context = LocalContext.current.applicationContext
     val points by produceState<List<Offset>?>(null, circuit) {
         value = withContext(Dispatchers.IO) { runCatching { CircuitPaths.load(context)[circuit].orEmpty() }.getOrDefault(emptyList()) }
@@ -150,8 +150,8 @@ fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = fa
     val geometry = points.orEmpty()
     val animated = hero && rememberMotionEnabled()
     val phase = if (animated) rememberInfiniteTransition(label = "track light").animateFloat(0f, 1f, infiniteRepeatable(tween(5500, easing = LinearEasing)), label = "highlight") else rememberUpdatedState(.35f)
-    val trackColor = if (RD.dark) Color(0xFFF5F5F6) else Color(0xFF1A1A1D)
-    Box(modifier.semantics { contentDescription = "$circuit circuit layout" }.drawWithCache {
+    val trackColor = if (results || RD.dark) Color(0xFFF5F5F6) else Color(0xFF1A1A1D)
+    Box(modifier.then(if (results) Modifier.background(Color(0xFF25262A), RD.Shape) else Modifier).semantics { contentDescription = "$circuit circuit layout" }.drawWithCache {
         val maxX = geometry.maxOf { it.x }; val maxY = geometry.maxOf { it.y }
         val w = size.width * (if (hero) .84f else .8f)
         val scale = minOf(w / maxX.coerceAtLeast(.01f), size.height * (if (hero) .9f else .8f) / maxY.coerceAtLeast(.01f))
@@ -176,6 +176,7 @@ fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = fa
             }
         }
 
+        if (results) for (width in listOf(9f, 5f)) drawPath(path, RD.Red.copy(alpha = .22f), style = Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         if (hero) for (width in listOf(18f, 12f, 7f)) drawPath(path, RD.Red.copy(alpha = .09f), style = Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawPath(path, if (hero) RD.RedHi else trackColor, style = Stroke((if (hero) 5f else 1.5f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         if (hero) {

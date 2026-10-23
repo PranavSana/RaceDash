@@ -74,7 +74,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
                     }
                     val t = constructors.firstOrNull()
                     if (t != null) HomeLeader("Constructors", t.teamName, "Season leader", t.points, constructors.getOrNull(1)?.let { "+${((t.points.toDoubleOrNull() ?: 0.0) - (it.points.toDoubleOrNull() ?: 0.0)).toInt()} over ${it.teamName}" }.orEmpty(), Modifier.weight(1f), onTeams) {
-                        Box(Modifier.size(40.dp).background(RD.Red.copy(alpha = .15f), RD.Shape), Alignment.Center) { Text(t.teamName.take(3).uppercase(), color = RD.ink, fontSize = 12.sp) }
+                        Box(Modifier.size(40.dp).background(getTeamColorById(teamNameToConstructorId(t.teamName)).copy(alpha = .15f), RD.Shape), Alignment.Center) { Text(t.teamName.take(3).uppercase(), color = RD.ink, fontSize = 12.sp) }
                     }
                 }
             }

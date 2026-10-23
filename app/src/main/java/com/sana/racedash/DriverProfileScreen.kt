@@ -174,10 +174,10 @@ fun DriverProfileScreen(
             }
             if (!showQualifying) {
                 if (raceEntries.isEmpty()) item { Caption("No race results yet", modifier = Modifier.padding(ScreenPadding)) }
-                items(raceEntries, key = { "race-${it.round}" }) { entry -> DriverRaceRow(entry) }
+                item { RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) { raceEntries.forEach { DriverRaceRow(it) } } }
             } else {
                 if (qualifyingEntries.isEmpty()) item { Caption("No qualifying results yet", modifier = Modifier.padding(ScreenPadding)) }
-                items(qualifyingEntries, key = { "quali-${it.round}" }) { entry -> DriverQualiRow(entry) }
+                item { RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) { qualifyingEntries.forEach { DriverQualiRow(it) } } }
             }
             item {
                 SectionHeader("About")

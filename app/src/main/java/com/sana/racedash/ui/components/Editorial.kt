@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -96,6 +98,8 @@ private fun Modifier.clip48(bg: Color) = this.then(
 fun ScrollablePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val state = rememberLazyListState()
     LaunchedEffect(selected, labels) {
+        if (selected !in labels.indices) return@LaunchedEffect
+        snapshotFlow { state.layoutInfo.totalItemsCount }.first { it > selected }
         val info = state.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.index == selected }
         val fullyVisible = item != null && item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset

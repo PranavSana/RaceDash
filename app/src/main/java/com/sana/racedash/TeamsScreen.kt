@@ -327,6 +327,14 @@ fun TeamDetailScreen(
                 }
                 SectionHeader("Points per race")
                 RDSeriesChart(raceHistory.map { it.points.toFloat() }, raceHistory.map { "R${it.round}" }, team.color, "Constructor points per round including sprints", bars = true)
+                Spacer(Modifier.height(8.dp))
+                RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) {
+                    Caption(if (raceHistory.isEmpty()) "No completed races yet" else "${raceHistory.size} races · ${"%.0f".format(raceHistory.sumOf { it.points })} pts incl. sprints", Modifier.padding(12.dp))
+                    raceHistory.forEach { rp ->
+                        TeamRacePointsRow(rp = rp, teamColor = team.color)
+                        HorizontalDivider(color = RD.hair)
+                    }
+                }
             }
 
             // Drivers (live standings, so never stale)
@@ -347,20 +355,6 @@ fun TeamDetailScreen(
                             Text("${formatTeamPoints(d.points)} pts", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding + 64.dp))
-                    }
-                }
-            }
-
-            // Points per race
-            item { Spacer(Modifier.height(24.dp)); SectionHeader("Points per race") }
-            if (raceHistory.isEmpty()) {
-                item { Caption("No completed races yet", modifier = Modifier.padding(horizontal = ScreenPadding)) }
-            } else {
-                item { Caption("${raceHistory.size} races · ${"%.0f".format(raceHistory.sumOf { it.points })} pts incl. sprints", modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)) }
-                items(raceHistory, key = { it.round }) { rp ->
-                    Column {
-                        TeamRacePointsRow(rp = rp, teamColor = team.color)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
                     }
                 }
             }

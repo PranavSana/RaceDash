@@ -64,7 +64,7 @@ fun SessionResultScreen(
                     if (practiceRows.isEmpty()) {
                         item { SessionEmptyState(raceIsCompleted) }
                     } else {
-                        itemsIndexed(practiceRows) { _, row -> PracticeResultRow(row) }
+                        item { RDCard(Modifier.fillMaxWidth()) { practiceRows.forEach { PracticeResultRow(it) } } }
                     }
                 }
                 isRace -> {

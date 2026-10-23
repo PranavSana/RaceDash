@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,18 +62,20 @@ fun HistoricalSeason(year: Int, onRaceClick: (HistMeeting) -> Unit) {
             Spacer(Modifier.height(8.dp))
             Loaded(year to teams, { if (teams) HistoricalRepository.teamStandings(year) else HistoricalRepository.driverStandings(year) }) { rows ->
                 if (rows.isEmpty()) Caption("Standings aren't available for $year", modifier = Modifier.padding(ScreenPadding))
-                rows.take(10).forEach { s ->
-                    Column {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${s.position}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                                color = if (s.position == 1) AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(s.name, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (s.code.isNotEmpty()) Caption(s.team)
+                RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) {
+                    rows.take(10).forEach { s ->
+                        Column {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("${s.position}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                    color = if (s.position == 1) AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(s.name, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (s.code.isNotEmpty()) Caption(s.team)
+                                }
+                                Text("%.0f pts".format(s.points), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
                             }
-                            Text("%.0f pts".format(s.points), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
                     }
                 }
             }
@@ -116,29 +119,30 @@ fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit) {
         RDDisplay(title, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), size = 28)
         Loaded(meetingKey, { HistoricalRepository.sessions(meetingKey) }) { sessions ->
             if (sessions.isEmpty()) { Caption("No sessions found", modifier = Modifier.padding(ScreenPadding)); return@Loaded }
-            var selected by remember(sessions) { mutableStateOf(sessions.firstOrNull { it.name == "Race" } ?: sessions.last()) }
-            LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(sessions, key = { it.key }) { s -> PillButton(s.name, { selected = s }, primary = s == selected) }
-            }
+            var selectedKey by rememberSaveable(meetingKey) { mutableIntStateOf((sessions.firstOrNull { it.name == "Race" } ?: sessions.last()).key) }
+            val selected = sessions.firstOrNull { it.key == selectedKey } ?: sessions.last()
+            ScrollablePills(sessions.map { it.name }, sessions.indexOf(selected), { selectedKey = sessions[it].key }, Modifier.padding(horizontal = ScreenPadding))
             Spacer(Modifier.height(8.dp))
             Loaded(selected.key, { HistoricalRepository.results(selected) }) { rows ->
-                LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-                    if (rows.isEmpty()) item { Caption("No results for this session", modifier = Modifier.padding(ScreenPadding)) }
-                    items(rows, key = { "${selected.key}-${it.position}-${it.code}" }) { r ->
-                        Column {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("${r.position}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                                    color = if (r.position == 1) AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text("${r.code}  ${r.name}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = readableTeamColor(getTeamColor(r.team)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Caption(listOf(r.team, r.note).filter { it.isNotBlank() }.joinToString(" · "))
+                RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) {
+                    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                        if (rows.isEmpty()) item { Caption("No results for this session", modifier = Modifier.padding(ScreenPadding)) }
+                        items(rows, key = { "${selected.key}-${it.position}-${it.code}" }) { r ->
+                            Column {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${r.position}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                        color = if (r.position == 1) AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("${r.code}  ${r.name}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = readableTeamColor(getTeamColor(r.team)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Caption(listOf(r.team, r.note).filter { it.isNotBlank() }.joinToString(" · "))
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(r.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
+                                        if (r.secondary.isNotBlank()) Caption(r.secondary)
+                                    }
                                 }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(r.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
-                                    if (r.secondary.isNotBlank()) Caption(r.secondary)
-                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }

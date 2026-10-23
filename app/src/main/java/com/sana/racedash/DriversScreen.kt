@@ -111,18 +111,23 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
         androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), modifier = Modifier.fillMaxSize()) {
             item { RDLabel("After round ${races.count { it.status == SessionStatus.COMPLETED }} of ${races.size}"); RDDisplay("Standings", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
             item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOfNotNull(live.getOrNull(1), live.getOrNull(0), live.getOrNull(2)).forEach { d ->
-                        val driver = identity(d)
-                        RDCard(Modifier.weight(if (d.position == 1) 1.15f else 1f).clickable { onDriverClick(driver) }) {
-                            Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box {
-                                    RDPortrait(if (spoilerFreeMode) emptyList() else profiles[d.driverCode]?.headshots.orEmpty(), if (spoilerFreeMode) "?" else d.driverCode, driver.teamColor, Modifier.fillMaxWidth().height(if (d.position == 1) 122.dp else 102.dp))
-                                    if (!spoilerFreeMode) StatusPill("P${d.position}", highlighted = d.position == 1, modifier = Modifier.padding(4.dp))
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val compact = maxWidth < 360.dp
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOfNotNull(live.getOrNull(1), live.getOrNull(0), live.getOrNull(2)).forEach { d ->
+                            val driver = identity(d)
+                            RDCard(Modifier.weight(if (d.position == 1) 1.15f else 1f).clickable { onDriverClick(driver) }) {
+                                Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    if (compact && !spoilerFreeMode) StatusPill("P${d.position}", highlighted = d.position == 1)
+                                    Box {
+                                        RDPortrait(if (spoilerFreeMode) emptyList() else profiles[d.driverCode]?.headshots.orEmpty(), if (spoilerFreeMode) "?" else d.driverCode, driver.teamColor, Modifier.fillMaxWidth().height(if (d.position == 1) 122.dp else 102.dp))
+                                        if (!compact && !spoilerFreeMode) StatusPill("P${d.position}", highlighted = d.position == 1, modifier = Modifier.padding(4.dp))
+                                    }
+                                    Text(if (spoilerFreeMode) "Hidden" else d.lastName, fontSize = 13.sp, color = RD.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Caption(if (spoilerFreeMode) "Spoiler-free" else d.constructorName, maxLines = 1)
+                                    Text(if (spoilerFreeMode) "—" else formatTeamPoints(d.points) + if (compact) "" else " pts", maxLines = 1, softWrap = false, fontSize = 22.sp, color = RD.ink, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                                    if (compact) Caption("PTS")
                                 }
-                                Text(if (spoilerFreeMode) "Hidden" else d.lastName, fontSize = 13.sp, color = RD.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Caption(if (spoilerFreeMode) "Spoiler-free" else d.constructorName, maxLines = 1)
-                                Text(if (spoilerFreeMode) "—" else "${formatTeamPoints(d.points)} pts", fontSize = 22.sp, color = RD.ink, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                             }
                         }
                     }
