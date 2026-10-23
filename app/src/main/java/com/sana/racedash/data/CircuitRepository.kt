@@ -15,6 +15,12 @@ data class CircuitDetails(
  * is reshuffled — e.g. the Bahrain GP rescheduled to Sepang as round 16.
  */
 object CircuitRepository {
+    /** OpenF1's renamed Barcelona asset is a 404; the CDN still calls this layout Spain. */
+    fun imageUrl(source: String): String {
+        val tracks = "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/"
+        return if (source == "${tracks}Barcelona-Catalunya%20carbon.png") "${tracks}Spain%20carbon.png" else source
+    }
+
     private val circuitDetails = mapOf(
         1279 to CircuitDetails(58, 5.278, 1996),   // Australia — Albert Park
         1280 to CircuitDetails(56, 5.451, 2004),   // China — Shanghai
@@ -44,8 +50,9 @@ object CircuitRepository {
     fun getDetails(meetingKey: Int): CircuitDetails? = circuitDetails[meetingKey]
 
     fun enrich(race: Race): Race {
-        val details = getDetails(race.meetingKey) ?: return race
-        return race.copy(
+        val withArtwork = race.copy(circuitImageUrl = imageUrl(race.circuitImageUrl))
+        val details = getDetails(race.meetingKey) ?: return withArtwork
+        return withArtwork.copy(
             laps = details.laps,
             circuitLengthKm = details.lengthKm,
             firstRaceYear = details.firstF1Year

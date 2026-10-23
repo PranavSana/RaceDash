@@ -64,7 +64,7 @@ object HistoricalRepository {
             .sortedBy { it.optString("date_start") }
             .mapIndexed { i, m ->
                 HistMeeting(m.getInt("meeting_key"), i + 1, m.optString("meeting_name"), m.optString("circuit_short_name"),
-                    m.optString("country_name"), m.optString("date_start").take(10), m.optString("circuit_image"))
+                    m.optString("country_name"), m.optString("date_start").take(10), CircuitRepository.imageUrl(m.optString("circuit_image")))
             }
 
     suspend fun sessions(meetingKey: Int): List<HistSession> =
