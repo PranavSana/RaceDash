@@ -34,7 +34,7 @@ fun ShareFrame(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(6.dp)
     Box(
         modifier.width(340.dp).height(425.dp).clip(shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape).background(Color.Black)
     ) {

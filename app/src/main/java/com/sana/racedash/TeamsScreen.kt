@@ -2,6 +2,7 @@ package com.sana.racedash
 
 import androidx.compose.foundation.shape.CircleShape
 import com.sana.racedash.ui.theme.AccentRed
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -201,68 +202,50 @@ The ambitions are long-term. General Motors is developing their own power unit f
    TEAMS LIST SCREEN  (instant load, sorted)
 ───────────────────────────────────────────── */
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun TeamsScreen(
-    onTeamClick: (Team) -> Unit,
-    viewModel: DashboardViewModel
-) {
-    val allTeams = remember { get2026Teams() }
-    val constructorStandingsResult by viewModel.constructorStandingsResult.collectAsStateWithLifecycle()
-    val firebaseStandings by viewModel.constructorStandings.collectAsStateWithLifecycle()
-    val standings = if (firebaseStandings.isNotEmpty()) firebaseStandings else FALLBACK_CONSTRUCTOR_STANDINGS
-
-    var shareTeam by remember { mutableStateOf<Team?>(null) }
-
-    val sortedTeams = remember(standings) {
-        allTeams.sortedBy { team ->
-            standings.find { s ->
-                s.teamName.contains(team.shortName, ignoreCase = true) ||
-                team.name.contains(s.teamName, ignoreCase = true)
-            }?.position ?: 99
-        }
-    }
-
+fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
+    val teams = remember { get2026Teams() }
+    val state by viewModel.constructorStandingsResult.collectAsStateWithLifecycle()
+    val standings by viewModel.constructorStandings.collectAsStateWithLifecycle()
+    val drivers by viewModel.driverStandings.collectAsStateWithLifecycle()
+    val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
+    val spoiler by viewModel.spoilerFreeMode.collectAsStateWithLifecycle()
+    var sharing by remember { mutableStateOf<Team?>(null) }
     Column(Modifier.fillMaxSize()) {
-        LargeTitle("Teams")
-        DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value)
-        LazyColumn(
-            contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item {
-                Caption("${sortedTeams.size} constructors · by championship points · hold a card to share", maxLines = 2)
-                if (constructorStandingsResult is com.sana.racedash.data.Result.Error && firebaseStandings.isEmpty()) {
-                    Caption("Showing preseason data — live sync unavailable")
+        RDTopBar("Constructors' championship")
+        LazyColumn(contentPadding = PaddingValues(16.dp), modifier = Modifier.fillMaxSize()) {
+            item { RDLabel("${standings.size} teams · ${java.time.LocalDate.now().year}"); RDDisplay("Teams", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
+            if (standings.isEmpty()) item {
+                when (val result = state) {
+                    is com.sana.racedash.data.Result.Error -> RDState("Constructors unavailable", result.message, viewModel::refresh)
+                    is com.sana.racedash.data.Result.Success -> RDState("Standings not published", "Constructor standings will appear after publication.")
+                    else -> RDState("Loading constructors", "Waiting for championship data.")
                 }
             }
-            itemsIndexed(sortedTeams) { _, team ->
-                val standing = standings.find { s ->
-                    s.teamName.contains(team.shortName, ignoreCase = true) ||
-                    team.name.contains(s.teamName, ignoreCase = true)
+            items(standings, key = { it.teamName }) { s ->
+                val team = teams.find { it.name.contains(s.teamName, true) || s.teamName.contains(it.shortName, true) }
+                if (team != null) RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = { onTeamClick(team) }, onLongClick = { if (!spoiler) sharing = team })) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 106.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(4.dp).height(84.dp).background(team.color))
+                        Column(Modifier.weight(1f).padding(14.dp)) {
+                            Text(if (spoiler) "Constructor hidden" else "${s.position}   ${team.shortName}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            val teamDrivers = drivers.filter { it.constructorName.contains(team.shortName, true) || team.name.contains(it.constructorName, true) }.take(2)
+                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (!spoiler) teamDrivers.forEach { d -> RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, team.color, Modifier.padding(end = 4.dp).size(24.dp)) }
+                                Caption(if (spoiler) "Spoiler-free mode" else teamDrivers.joinToString(" · ") { it.lastName }, Modifier.weight(1f), maxLines = 2)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Box(Modifier.fillMaxWidth().height(3.dp).background(RD.hair)) { Box(Modifier.fillMaxWidth(if (spoiler) 0f else ((s.points.toFloatOrNull() ?: 0f) / (standings.firstOrNull()?.points?.toFloatOrNull() ?: 1f).coerceAtLeast(1f)).coerceIn(0f, 1f)).fillMaxHeight().background(team.color)) }
+                        }
+                        Column(Modifier.padding(end = 14.dp), horizontalAlignment = Alignment.End) { Text(if (spoiler) "—" else s.points, color = RD.ink, fontSize = 20.sp); Caption(if (spoiler) "Hidden" else "${s.wins} wins") }
+                    }
                 }
-                TeamTile(
-                    teamId = team.id, name = team.shortName, position = standing?.position, movement = standing?.movement ?: 0,
-                    points = standing?.points ?: "0", teamColor = team.color,
-                    modifier = Modifier.fillMaxWidth().height(176.dp),
-                    onLongClick = { shareTeam = team }, onClick = { onTeamClick(team) }
-                )
             }
-        }
-
-        shareTeam?.let { team ->
-            val standing = standings.find { s ->
-                s.teamName.contains(team.shortName, ignoreCase = true) ||
-                team.name.contains(s.teamName, ignoreCase = true)
-            }
-            com.sana.racedash.ui.share.SharePreviewDialog(
-                fileLabel = "team_${team.shortName}_standing",
-                onDismiss = { shareTeam = null }
-            ) {
-                com.sana.racedash.ui.share.ConstructorShareCard(team = team, standing = standing)
-            }
+            item { DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value) }
         }
     }
+    sharing?.let { team -> com.sana.racedash.ui.share.SharePreviewDialog("team_${team.id}", { sharing = null }) { com.sana.racedash.ui.share.ConstructorShareCard(team, standings.find { team.name.contains(it.teamName, true) || it.teamName.contains(team.shortName, true) }) } }
 }
 
 /* ─────────────────────────────────────────────
@@ -306,7 +289,7 @@ fun TeamDetailScreen(
     }.sortedBy { it.position }
 
     // Build race history from Firebase resultsByRound
-    val raceHistory = remember(resultsByRound, team.id) {
+    val raceHistory = remember(resultsByRound, races, team.id) {
         races.filter { it.status == SessionStatus.COMPLETED }
             .mapNotNull { race ->
                 val roundData = resultsByRound[race.round] ?: return@mapNotNull null
@@ -328,30 +311,22 @@ fun TeamDetailScreen(
             }
     }
 
-    Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .background(Brush.verticalGradient(listOf(team.color.copy(alpha = 0.55f), MaterialTheme.colorScheme.background), endY = 1500f))
-    ) {
+    Column(Modifier.fillMaxSize()) {
+        RDTopBar("Back to teams", onBack)
         LazyColumn(contentPadding = PaddingValues(bottom = 40.dp), modifier = Modifier.fillMaxSize()) {
-            // Hero: the 2026 car, name, one line of context
             item {
-                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TeamCarImage(team.id, Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 24.dp))
-                    Spacer(Modifier.height(16.dp))
-                    Text(team.shortName, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                    Caption("${team.name} · ${team.base}")
-                    if (team.championships > 0) Caption("${team.championships}× constructors' champion")
+                Column(Modifier.fillMaxWidth().background(Brush.radialGradient(listOf(team.color.copy(alpha = .28f), Color.Transparent))).padding(horizontal = 16.dp, vertical = 28.dp)) {
+                    RDLabel("${standing?.position?.let { "P$it · " }.orEmpty()}Constructors · ${team.base}")
+                    RDDisplay(team.shortName, Modifier.padding(top = 12.dp), size = if (team.shortName.length > 10) 46 else 58)
+                    Caption(team.name, maxLines = 2)
                 }
-            }
-
-            // The numbers that matter
-            if (standing != null) item {
-                Spacer(Modifier.height(32.dp))
-                Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    TeamBigStat("P${standing.position}", "Position", highlight = standing.position == 1)
-                    TeamBigStat(standing.points, "Points")
-                    TeamBigStat(standing.wins, "Wins")
+                RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) { RDLabel("Season points"); RDDisplay(standing?.points ?: "—", size = 56) }
+                    HorizontalDivider(color = RD.hair)
+                    Caption("${standing?.wins ?: "—"} wins this season · ${team.championships} constructors' titles", Modifier.padding(14.dp), maxLines = 2)
                 }
+                SectionHeader("Points per race")
+                RDSeriesChart(raceHistory.map { it.points.toFloat() }, raceHistory.map { "R${it.round}" }, team.color, "Constructor points per round including sprints", bars = true)
             }
 
             // Drivers (live standings, so never stale)
@@ -363,13 +338,13 @@ fun TeamDetailScreen(
                             Modifier.fillMaxWidth().clickable { onDriverClick(d.driverCode) }.heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            DriverAvatar(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, team.color, 48.dp)
+                            RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, team.color, Modifier.size(42.dp))
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("${d.firstName} ${d.lastName}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                                Text("${d.firstName} ${d.lastName}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
                                 Caption("P${d.position}")
                             }
-                            Text("${formatTeamPoints(d.points)} pts", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                            Text("${formatTeamPoints(d.points)} pts", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding + 64.dp))
                     }
@@ -399,7 +374,7 @@ fun TeamDetailScreen(
                 ).forEach { (label, value) ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
                         Caption(label, modifier = Modifier.weight(1f))
-                        Text(value, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
+                        Text(value, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
                 }
@@ -408,7 +383,7 @@ fun TeamDetailScreen(
             // Story
             item {
                 Spacer(Modifier.height(24.dp)); SectionHeader("About")
-                Text(team.bio, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f), lineHeight = 24.sp, modifier = Modifier.padding(horizontal = ScreenPadding))
+                Text(team.bio, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f), lineHeight = 24.sp, modifier = Modifier.padding(horizontal = ScreenPadding))
                 Spacer(Modifier.height(16.dp))
                 team.history.trim().split("\n\n").forEach { paragraph ->
                     Text(paragraph.trim(), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp))
@@ -416,17 +391,14 @@ fun TeamDetailScreen(
             }
         }
 
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.statusBarsPadding().padding(8.dp).size(48.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape)
-        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+
     }
 }
 
 @Composable
 private fun TeamBigStat(value: String, label: String, highlight: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = if (highlight) AccentRed else MaterialTheme.colorScheme.onBackground)
+        Text(value, fontSize = 34.sp, fontWeight = FontWeight.Medium, color = if (highlight) AccentRed else MaterialTheme.colorScheme.onBackground)
         Caption(label)
     }
 }
@@ -440,11 +412,11 @@ fun TeamRacePointsRow(rp: TeamRacePoints, teamColor: Color) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(rp.flag, fontSize = 20.sp, modifier = Modifier.width(36.dp))
         Column(Modifier.weight(1f)) {
-            Text(rp.raceShort, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(rp.raceShort, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Caption("R${rp.round} · best ${rp.bestPosition?.let { "P$it" } ?: "—"}")
         }
-        Text(if (rp.points > 0) "+${"%.0f".format(rp.points)}" else "0", fontSize = 16.sp, fontWeight = FontWeight.Bold,
-            color = if (rp.points > 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (rp.points > 0) "+${"%.0f".format(rp.points)}" else "0", fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            color = if (rp.points > 0) RD.ink else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -454,7 +426,7 @@ fun TeamRacePointsRow(rp: TeamRacePoints, teamColor: Color) {
 
 @Composable fun TeamStatBox(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(2.dp))
         Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
     }
@@ -465,7 +437,7 @@ fun formatTeamPoints(points: Float): String {
 }
 
 @Composable fun TeamDetailSectionHeader(text: String) {
-    Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+    Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
         letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
 }

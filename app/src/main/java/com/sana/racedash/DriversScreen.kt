@@ -1,5 +1,7 @@
 package com.sana.racedash
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -86,84 +88,70 @@ fun get2026Drivers(): List<Driver> = listOf(
    DRIVERS LIST SCREEN  (instant load, sorted)
 ───────────────────────────────────────────── */
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun DriversScreen(
-    onDriverClick: (Driver) -> Unit,
-    onHeadToHeadClick: () -> Unit,
-    viewModel: DashboardViewModel,
-    spoilerFreeMode: Boolean
-) {
-    val allDrivers = remember { get2026Drivers() }
+fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit, viewModel: DashboardViewModel, spoilerFreeMode: Boolean) {
+    val live by viewModel.driverStandings.collectAsStateWithLifecycle()
+    val state by viewModel.standingsResult.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
-    val standingsResult by viewModel.standingsResult.collectAsStateWithLifecycle()
-    val firebaseStandings by viewModel.driverStandings.collectAsStateWithLifecycle()
-    val standings = if (firebaseStandings.isNotEmpty()) {
-        firebaseStandings.map { s ->
-            DriverStanding(
-                position = s.position,
-                driverCode = s.driverCode,
-                driverName = "${s.firstName} ${s.lastName}",
-                team = s.constructorName,
-                points = s.points.toInt().toString(),
-                wins = s.wins.toString(),
-                positionStart = s.positionStart
-            )
-        }
-    } else FALLBACK_DRIVER_STANDINGS
-
-    var shareDriver by remember { mutableStateOf<Driver?>(null) }
-
-    val sortedDrivers = remember(standings) {
-        allDrivers.sortedBy { driver ->
-            standings.find { it.driverCode == driver.code }?.position ?: 99
-        }
-    }
-
+    val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
+    val catalog = remember { get2026Drivers().associateBy { it.code } }
+    var sharing by remember { mutableStateOf<Driver?>(null) }
+    fun identity(s: DashboardStanding): Driver = catalog[s.driverCode] ?: Driver(s.driverCode, s.firstName, s.lastName, profiles[s.driverCode]?.number ?: 0, "", "", s.constructorName, com.sana.racedash.ui.theme.getTeamColorById(s.constructorId))
     Column(Modifier.fillMaxSize()) {
-        LargeTitle("Drivers")
-        DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value)
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item(span = { GridItemSpan(2) }) {
-                Column(Modifier.padding(top = 8.dp)) {
-                    Caption("${sortedDrivers.size} drivers · ${sortedDrivers.map { it.team }.distinct().size} teams · by championship points · hold a tile to share", maxLines = 2)
-                    if (standingsResult is com.sana.racedash.data.Result.Error && firebaseStandings.isEmpty()) {
-                        Spacer(Modifier.height(4.dp))
-                        Caption("Showing preseason data — live sync unavailable")
+        RDTopBar("Drivers' championship")
+        if (live.isEmpty()) {
+            when (val result = state) {
+                is com.sana.racedash.data.Result.Error -> RDState("Standings unavailable", result.message, viewModel::refresh)
+                is com.sana.racedash.data.Result.Success -> RDState("Standings not published", "Championship data will appear after it is published.")
+                else -> RDState("Loading standings", "Connecting to the championship standings.")
+            }
+            return@Column
+        }
+        androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), modifier = Modifier.fillMaxSize()) {
+            item { RDLabel("After round ${races.count { it.status == SessionStatus.COMPLETED }} of ${races.size}"); RDDisplay("Standings", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOfNotNull(live.getOrNull(1), live.getOrNull(0), live.getOrNull(2)).forEach { d ->
+                        val driver = identity(d)
+                        RDCard(Modifier.weight(if (d.position == 1) 1.15f else 1f).clickable { onDriverClick(driver) }) {
+                            Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box {
+                                    RDPortrait(if (spoilerFreeMode) emptyList() else profiles[d.driverCode]?.headshots.orEmpty(), if (spoilerFreeMode) "?" else d.driverCode, driver.teamColor, Modifier.fillMaxWidth().height(if (d.position == 1) 122.dp else 102.dp))
+                                    if (!spoilerFreeMode) StatusPill("P${d.position}", highlighted = d.position == 1, modifier = Modifier.padding(4.dp))
+                                }
+                                Text(if (spoilerFreeMode) "Hidden" else d.lastName, fontSize = 13.sp, color = RD.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Caption(if (spoilerFreeMode) "Spoiler-free" else d.constructorName, maxLines = 1)
+                                Text(if (spoilerFreeMode) "—" else "${formatTeamPoints(d.points)} pts", fontSize = 22.sp, color = RD.ink, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    PillButton("Compare drivers", onHeadToHeadClick, primary = false)
+                }
+                PillButton("⇄  Compare drivers", onHeadToHeadClick, Modifier.fillMaxWidth().padding(vertical = 12.dp), primary = false)
+            }
+            items(live.drop(3), key = { it.driverCode }) { d ->
+                val driver = identity(d)
+                RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = { onDriverClick(driver) }, onLongClick = { if (!spoilerFreeMode) sharing = driver })) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (spoilerFreeMode) "—" else "${d.position}", color = RD.tertiary, fontSize = 13.sp, modifier = Modifier.width(22.dp))
+                        RDPortrait(if (spoilerFreeMode) emptyList() else profiles[d.driverCode]?.headshots.orEmpty(), if (spoilerFreeMode) "?" else d.driverCode, driver.teamColor, Modifier.padding(start = 12.dp).size(42.dp))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(if (spoilerFreeMode) "Driver hidden" else "${d.firstName} ${d.lastName}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Caption(if (spoilerFreeMode) "Spoiler-free mode" else "▪ ${d.constructorName}", maxLines = 2)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(if (spoilerFreeMode) "—" else formatTeamPoints(d.points), fontSize = 17.sp, color = RD.ink)
+                            Caption(if (spoilerFreeMode) "" else "−${formatTeamPoints(live.first().points - d.points)}")
+                        }
+                    }
                 }
             }
-            items(sortedDrivers, key = { it.code }) { driver ->
-                val standing = standings.find { it.driverCode == driver.code }
-                val names = (standing?.driverName ?: "${driver.firstName} ${driver.lastName}").split(" ")
-                DriverTile(
-                    position = standing?.position ?: 0,
-                    movement = standing?.movement ?: 0,
-                    firstName = driver.firstName, lastName = driver.lastName,
-                    points = standing?.points ?: "0", code = driver.code, teamColor = driver.teamColor,
-                    headshots = profiles[driver.code]?.headshots.orEmpty(), showDetails = !spoilerFreeMode,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(0.78f),
-                    onLongClick = { shareDriver = driver },
-                    onClick = { onDriverClick(driver) }
-                )
-            }
+            item { DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value); Spacer(Modifier.height(24.dp)) }
         }
-
-        shareDriver?.let { driver ->
-            val standing = standings.find { it.driverCode == driver.code }
-            com.sana.racedash.ui.share.SharePreviewDialog(
-                fileLabel = "driver_${driver.code}_standing",
-                onDismiss = { shareDriver = null }
-            ) {
-                com.sana.racedash.ui.share.DriverStandingShareCard(driver = driver, standing = standing)
-            }
+    }
+    sharing?.let { driver ->
+        com.sana.racedash.ui.share.SharePreviewDialog("driver_${driver.code}_standing", { sharing = null }) {
+            com.sana.racedash.ui.share.DriverStandingShareCard(driver, live.find { it.driverCode == driver.code }?.let { DriverStanding(it.position, it.driverCode, "${it.firstName} ${it.lastName}", it.constructorName, formatTeamPoints(it.points), it.wins.toString()) })
         }
     }
 }

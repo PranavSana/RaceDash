@@ -1,0 +1,1 @@
+Circuit centerlines: https://github.com/bacinger/f1-circuits (GeoJSON, accessed 2026-10-23). Geographic coordinates normalized uniformly to unit space, latitude corrected. Map keyed by OpenF1 circuit_short_name. Source data is bundled; no runtime map polling.

@@ -27,9 +27,9 @@ import androidx.compose.ui.unit.sp
 import com.sana.racedash.ui.theme.AccentRed
 
 /*
- * RaceDash editorial design system (Apple-Music-style, F1 red).
- * Type: 4 sizes (34 / 22 / 16 / 13), 2 weights (Bold / Normal). Spacing on a 4/8 grid.
- * Color: black base 60% · grey surfaces 30% · red accent 10% (active, live, actionable only).
+ * RaceDash 2.0 shared compatibility primitives.
+ * HTML tokens govern type, compact card geometry and spacing.
+ * Existing callers retain their state/navigation behavior.
  */
 
 val ScreenPadding = 16.dp
@@ -37,13 +37,7 @@ val ScreenPadding = 16.dp
 /** Big bold screen title with a hairline underneath, optional trailing content (logo, button…). */
 @Composable
 fun LargeTitle(title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = { RaceDashLogo() }) {
-    Column(modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) {
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-            trailing()
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
+    RDTopBar(title)
 }
 
 /** The RaceDash wordmark ("RACE DASH", horizontal), top-right of every tab title. DASH flips to dark on light theme. */
@@ -60,13 +54,13 @@ fun RaceDashLogo(modifier: Modifier = Modifier) {
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     Row(
-        modifier.fillMaxWidth()
+        modifier.fillMaxWidth().padding(top = 14.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = 48.dp)
             .padding(horizontal = ScreenPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
         if (onClick != null) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "See all", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
         }
@@ -87,11 +81,11 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     Box(
         modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = onClick).padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, softWrap = false) }
+    ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg, maxLines = 1, softWrap = false) }
 }
 
 private fun Modifier.clip48(bg: Color) = this.then(
-    Modifier.background(bg, RoundedCornerShape(50))
+    Modifier.background(bg, RoundedCornerShape(4.dp))
 )
 
 /**
@@ -116,11 +110,11 @@ fun ScrollablePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
 @Composable
 fun StatusPill(text: String, modifier: Modifier = Modifier, highlighted: Boolean = false) {
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(4.dp),
         color = if (highlighted) AccentRed else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
         modifier = modifier
     ) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (highlighted) Color.White else MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+        Text(text, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = if (highlighted) Color.White else MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }
 

@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import com.sana.racedash.ui.components.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,6 +68,7 @@ fun HeadToHeadScreen(
     viewModel: DashboardViewModel,
     onBack: () -> Unit
 ) {
+    val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
     val standings by viewModel.driverStandings.collectAsStateWithLifecycle()
     val resultsByRound by viewModel.resultsByRound.collectAsStateWithLifecycle()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
@@ -120,20 +123,8 @@ fun HeadToHeadScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                title = { Text("Head to Head", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
+        topBar = { RDTopBar("Head to head", onBack) },
+        containerColor = Color.Transparent
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -170,12 +161,18 @@ fun HeadToHeadScreen(
                     HeadToHeadEmptyState("Driver standings aren't available yet — check your connection and try again")
                 }
             } else if (left != null && right != null) {
-                item { HeadToHeadVsDivider(left, right, leftColor, rightColor) }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        RDPortrait(profiles[left.driverCode]?.headshots.orEmpty(), left.driverCode, leftColor, Modifier.size(110.dp))
+                        RDPortrait(profiles[right.driverCode]?.headshots.orEmpty(), right.driverCode, rightColor, Modifier.size(110.dp))
+                    }
+                    HeadToHeadVsDivider(left, right, leftColor, rightColor)
+                }
 
                 item { HeadToHeadSectionHeader("Stats Comparison") }
                 item {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -233,7 +230,9 @@ private fun DriverSelectorDropdown(
             value = selected?.let { "${it.driverCode} - ${it.firstName} ${it.lastName}" } ?: "",
             onValueChange = {},
             readOnly = true,
-            label = { Text(label) },
+            label = { Text(label, fontSize = 10.sp) },
+            shape = RoundedCornerShape(6.dp),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .menuAnchor()
@@ -275,19 +274,19 @@ private fun HeadToHeadVsDivider(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Text(left.driverCode, fontSize = 28.sp, fontWeight = FontWeight.Black, color = leftColor)
+        Text(left.driverCode, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = leftColor)
         Spacer(Modifier.width(18.dp))
-        Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.surface) {
+        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surface) {
             Text(
                 "VS",
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
         Spacer(Modifier.width(18.dp))
-        Text(right.driverCode, fontSize = 28.sp, fontWeight = FontWeight.Black, color = rightColor)
+        Text(right.driverCode, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = rightColor)
     }
 }
 
@@ -295,7 +294,7 @@ private fun HeadToHeadVsDivider(
 private fun HeadToHeadSectionHeader(title: String) {
     Text(
         text = title.lowercase().replaceFirstChar { it.uppercase() },
-        fontSize = 22.sp,
+        fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(top = 16.dp)
@@ -319,7 +318,7 @@ private fun ComparisonStatRow(
         Text(
             text = leftValue,
             fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.SemiBold,
             color = if (leftWins) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
@@ -335,7 +334,7 @@ private fun ComparisonStatRow(
         Text(
             text = rightValue,
             fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.SemiBold,
             color = if (rightWins) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
             textAlign = androidx.compose.ui.text.style.TextAlign.End
@@ -365,7 +364,7 @@ private fun RoundComparisonRow(
     val rightLabel = comparison.rightResult?.let { raceChipLabel(it) }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -376,7 +375,7 @@ private fun RoundComparisonRow(
             Text(
                 text = "R${comparison.round}",
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(34.dp)
             )
@@ -414,13 +413,13 @@ private fun FinishPositionChip(position: Int?, label: String?, isWinner: Boolean
         else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
     }
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(6.dp),
         color = if (isWinner) teamColor.copy(alpha = 0.18f) else color.copy(alpha = 0.1f)
     ) {
         Text(
             text = label ?: "-",
             fontSize = 13.sp,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.SemiBold,
             color = if (isWinner) teamColor else color,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
         )
@@ -430,7 +429,7 @@ private fun FinishPositionChip(position: Int?, label: String?, isWinner: Boolean
 @Composable
 private fun HeadToHeadEmptyState(message: String) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {

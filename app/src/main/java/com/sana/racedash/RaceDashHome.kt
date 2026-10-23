@@ -1,0 +1,176 @@
+package com.sana.racedash
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sana.racedash.data.Result
+import com.sana.racedash.ui.components.*
+import com.sana.racedash.ui.theme.getTeamColorById
+import kotlinx.coroutines.delay
+import java.time.*
+import java.time.format.DateTimeFormatter
+
+internal fun nextHomeRace(races: List<Race>, now: LocalDateTime): Race? =
+    races.sortedBy { it.raceDateTime }.firstOrNull { it.status != SessionStatus.CANCELLED && it.status != SessionStatus.COMPLETED && it.raceDateTime.plusHours(3).isAfter(now) }
+        ?: races.filter { it.status != SessionStatus.CANCELLED }.maxByOrNull { it.raceDateTime }
+
+internal fun nextHomeSession(race: Race, now: LocalDateTime): Session? =
+    race.sessions.sortedBy { it.dateTime }.firstOrNull { it.statusAt(now) != SessionStatus.CANCELLED && it.statusAt(now) != SessionStatus.COMPLETED }
+
+@Composable
+fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers: () -> Unit, onTeams: () -> Unit,
+                 onDriver: (String) -> Unit, onTeam: (String) -> Unit, onCompare: () -> Unit, onAwards: () -> Unit) {
+    val online = rememberRDOnline()
+    val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
+    val calendar by viewModel.calendarResult.collectAsStateWithLifecycle()
+    val drivers by viewModel.driverStandings.collectAsStateWithLifecycle()
+    val constructors by viewModel.constructorStandings.collectAsStateWithLifecycle()
+    val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
+    val results by viewModel.resultsByRound.collectAsStateWithLifecycle()
+    val spoiler by viewModel.spoilerFreeMode.collectAsStateWithLifecycle()
+    val local by viewModel.useLocalTime.collectAsStateWithLifecycle()
+    val updated by viewModel.lastUpdated.collectAsStateWithLifecycle()
+    val race = nextHomeRace(races, LocalDateTime.now())
+    Column(Modifier.fillMaxSize()) {
+        RDTopBar(race?.let { "${it.name} ${it.raceDateTime.year}" } ?: "RaceDash")
+        if (race == null) {
+            when (val state = calendar) {
+                is Result.Error -> RDState("Couldn't load the calendar", state.message, viewModel::refresh)
+                is Result.Success -> RDState("Calendar not published", "The season calendar will appear when it is available.")
+                else -> RDState("Loading the season", "Connecting to RaceDash…")
+            }
+            return@Column
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
+            if (!online) item { RDState("Offline · saved data", "Showing the last available season data. Updates resume when connected.") }
+            item(key = "hero") { HomeHero(race) }
+            item(key = "countdown") { HomeCountdown(race, local, onRace) }
+            item(key = "weekend") {
+                SectionHeader("Weekend schedule", onClick = { onRace(race.id) })
+                RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                    HomeSchedule(race, local) { onRace(race.id) }
+                }
+            }
+            item(key = "leaders") {
+                SectionHeader("Championship", onClick = onDrivers)
+                if (spoiler) RDState("Spoiler-free mode", "Championship names, results and photographs are hidden.")
+                else Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val d = drivers.firstOrNull()
+                    if (d != null) HomeLeader("Drivers", d.lastName, "${d.firstName} · ${d.constructorName}", formatTeamPoints(d.points), drivers.getOrNull(1)?.let { "+${formatTeamPoints(d.points - it.points)} over ${it.lastName}" }.orEmpty(), Modifier.weight(1f), { onDriver(d.driverCode) }) {
+                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, getTeamColorById(d.constructorId), Modifier.size(40.dp))
+                    }
+                    val t = constructors.firstOrNull()
+                    if (t != null) HomeLeader("Constructors", t.teamName, "Season leader", t.points, constructors.getOrNull(1)?.let { "+${((t.points.toDoubleOrNull() ?: 0.0) - (it.points.toDoubleOrNull() ?: 0.0)).toInt()} over ${it.teamName}" }.orEmpty(), Modifier.weight(1f), onTeams) {
+                        Box(Modifier.size(40.dp).background(RD.Red.copy(alpha = .15f), RD.Shape), Alignment.Center) { Text(t.teamName.take(3).uppercase(), color = RD.ink, fontSize = 12.sp) }
+                    }
+                }
+            }
+            val last = races.filter { results[it.round]?.raceResults?.isNotEmpty() == true }.maxByOrNull { it.round }
+            if (last != null) item(key = "last") {
+                SectionHeader("Last race", onClick = { onRace(last.id) })
+                RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clickable { onRace(last.id) }) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RDCircuit(last.circuitName, Modifier.size(84.dp))
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            RDLabel("Round ${last.round} · ${last.city}")
+                            Text(if (spoiler) "Results hidden" else "${results[last.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverName ?: "Race complete"}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink, modifier = Modifier.padding(vertical = 6.dp))
+                            Caption(last.name, maxLines = 2)
+                        }
+                    }
+                    RDFooter("${last.shortName} · Full results  →")
+                }
+            }
+            item(key = "explore") {
+                SectionHeader("Explore")
+                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeShortcut("Head to head", "Compare any two drivers", "⇄", Modifier.weight(1f), onCompare)
+                    HomeShortcut("Season awards", "Wins, poles, movers", "☆", Modifier.weight(1f), onAwards)
+                }
+                DataFreshness(updated)
+            }
+        }
+    }
+}
+
+@Composable private fun HomeHero(race: Race) {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(race.id) { while (true) { now = LocalDateTime.now(); delay(30_000) } }
+    val next = nextHomeSession(race, now)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        RDLabel("Round ${race.round} · ${race.flagEmoji} ${race.city}, ${race.country}", Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        RDDisplay(race.shortName, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).then(Modifier), size = if (race.shortName.length > 17) 46 else 58, centered = true)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).background(RD.Red, RoundedCornerShape(50)))
+            Spacer(Modifier.width(7.dp))
+            Text((next?.let { "${if (it.statusAt(now) == SessionStatus.LIVE) "Live" else "Up next"} — ${it.name}" } ?: "Weekend complete") + if (race.isSprintWeekend) " · Sprint weekend" else "", color = RD.secondary, fontSize = 10.sp, letterSpacing = .6.sp, fontWeight = FontWeight.Medium)
+        }
+        RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(236.dp), hero = true)
+    }
+}
+
+@Composable private fun HomeCountdown(race: Race, local: Boolean, onRace: (Int) -> Unit) {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(race.id) { while (true) { now = LocalDateTime.now(); delay(30_000) } }
+    val unitColor = RD.secondary
+    val remaining = Duration.between(now, race.raceDateTime).toMinutes().coerceAtLeast(0)
+    val displayTime = if (local || race.gmtOffsetSeconds == null) race.raceDateTime else race.raceDateTime.toTrackTime(race.gmtOffsetSeconds)
+    RDCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { onRace(race.id) }) {
+        Column(Modifier.padding(16.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { RDLabel(if (remaining > 0) "Lights out in" else if (race.status == SessionStatus.COMPLETED) "Race complete" else "Race weekend"); Icon(Icons.Outlined.Flag, null, Modifier.size(24.dp), tint = RD.ink) }
+            Spacer(Modifier.height(10.dp))
+            BoxWithConstraints {
+            val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+            val valueSize = (maxWidth.value / (6.2f * scale)).coerceIn(28f, 58f)
+            Text(buildAnnotatedString {
+                fun part(value: Long, unit: String) { withStyle(SpanStyle(fontSize = valueSize.sp, fontWeight = FontWeight.Medium, letterSpacing = (-2.6).sp)) { append(value.toString()) }; withStyle(SpanStyle(fontSize = (valueSize * .4f).sp, color = unitColor)) { append(unit) }; append(" ") }
+                part(remaining / 1440, "d"); part(remaining / 60 % 24, "h"); part(remaining % 60, "m")
+            }, color = RD.ink, lineHeight = (valueSize * 1.1f).sp, fontSize = valueSize.sp)
+            }
+        }
+        RDFooter("Race · ${displayTime.format(DateTimeFormatter.ofPattern("EEE d MMM, HH:mm"))} ${if (local) "your time" else "track time"}${if (race.laps > 0) " · ${race.laps} laps" else ""}")
+    }
+}
+
+@Composable fun RDFooter(text: String) {
+    Column(Modifier.fillMaxWidth().background(RD.ink.copy(alpha = .035f))) { HorizontalDivider(color = RD.hair); Text(text, color = RD.secondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) }
+}
+
+@Composable fun HomeSchedule(race: Race, local: Boolean, onClick: () -> Unit) {
+    val now = LocalDateTime.now(); val next = nextHomeSession(race, now)
+    race.sessions.sortedBy { it.dateTime }.forEachIndexed { index, s ->
+        val date = if (local || race.gmtOffsetSeconds == null) s.dateTime else s.dateTime.toTrackTime(race.gmtOffsetSeconds)
+        if (index > 0) HorizontalDivider(color = RD.hair)
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).then(if (s == next) Modifier.drawBehind { drawLine(RD.Red, androidx.compose.ui.geometry.Offset(0f, 10.dp.toPx()), androidx.compose.ui.geometry.Offset(0f, size.height - 10.dp.toPx()), 2.dp.toPx()) } else Modifier).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(44.dp)) { Text(date.format(DateTimeFormatter.ofPattern("EEE")).uppercase(), fontSize = 10.sp, color = RD.tertiary); Text("${date.dayOfMonth}", fontSize = 19.sp, color = RD.ink) }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(s.name, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium); Caption("${date.format(DateTimeFormatter.ofPattern("HH:mm"))} · ${if (local) "your time" else "track time"}", maxLines = 2) }
+            StatusPill(when { s.statusAt(now) == SessionStatus.LIVE -> "Live"; s == next -> "Next"; s.statusAt(now) == SessionStatus.COMPLETED -> "Done"; s.statusAt(now) == SessionStatus.CANCELLED -> "Cancelled"; else -> date.format(DateTimeFormatter.ofPattern("d MMM")) }, highlighted = s == next)
+        }
+    }
+}
+
+@Composable private fun HomeLeader(label: String, name: String, sub: String, points: String, gap: String, modifier: Modifier, onClick: () -> Unit, avatar: @Composable () -> Unit) {
+    RDCard(modifier.clickable(onClick = onClick)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            RDLabel(label)
+            Row(verticalAlignment = Alignment.CenterVertically) { avatar(); Column(Modifier.weight(1f).padding(start = 10.dp)) { Text(name, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Caption(sub, maxLines = 2) } }
+            Text("$points pts", color = RD.ink, fontSize = 30.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
+            Text(gap, color = if (RD.dark) Color(0xFFA3E635) else Color(0xFF3F7A0A), fontSize = 11.sp)
+        }
+    }
+}
+@Composable private fun HomeShortcut(title: String, detail: String, symbol: String, modifier: Modifier, onClick: () -> Unit) {
+    RDCard(modifier.clickable(onClick = onClick)) { Column(Modifier.padding(14.dp)) { Text(symbol, color = RD.RedHi, fontSize = 22.sp); Spacer(Modifier.height(22.dp)); Text(title, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Caption(detail, maxLines = 2) } }
+}

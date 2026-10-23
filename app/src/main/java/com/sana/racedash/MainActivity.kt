@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import com.sana.racedash.ui.components.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -228,34 +233,31 @@ fun App(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: "home"
-    val showBottomNav = currentRoute == "home"
+    val highlightedTab = when {
+        currentRoute.startsWith("race_") || currentRoute.startsWith("session_") || currentRoute.startsWith("history_") -> BottomTab.RACES
+        currentRoute.startsWith("driver_") || currentRoute == "head_to_head" -> BottomTab.DRIVERS
+        currentRoute.startsWith("team_") -> BottomTab.TEAMS
+        else -> selectedTab
+    }
 
-    NavHost(navController = navController, startDestination = "home") {
+    CompositionLocalProvider(LocalRDHome provides { selectedTab = BottomTab.HOME; navController.popBackStack("home", false) }, LocalRDProfile provides { selectedTab = BottomTab.PROFILE; navController.popBackStack("home", false) }) {
+    Scaffold(bottomBar = { BottomNavBar(highlightedTab) { selectedTab = it; navController.popBackStack("home", false) } }, containerColor = Color.Transparent) { shellPadding ->
+    NavHost(navController = navController, startDestination = "home", modifier = Modifier.background(RD.background).padding(shellPadding).consumeWindowInsets(shellPadding)) {
 
         /* ── HOME ── */
         composable("home") {
-            Scaffold(
-                bottomBar = {
-                    if (showBottomNav) {
-                        Column {
-                            UpNextBar(races = races, onClick = { navController.navigate("race_detail/$it") })
-                            BottomNavBar(selectedTab = selectedTab) { selectedTab = it }
-                        }
-                    }
-                },
-                containerColor = MaterialTheme.colorScheme.background
-            ) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding)) {
+                Column(Modifier.fillMaxSize()) {
 
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (selectedTab) {
-                            BottomTab.HOME    -> DashboardScreen(
+                            BottomTab.HOME    -> RaceDashHome(
                                 viewModel = dashboardViewModel,
-                                onRaceClick = { raceEvent -> navController.navigate("race_detail/${raceEvent.id}") },
-                                onSeasonAwardsClick = { navController.navigate("season_awards") },
-                                onSeeMoreDriversClick = { selectedTab = BottomTab.DRIVERS },
-                                onSeeMoreTeamsClick = { selectedTab = BottomTab.TEAMS },
-                                onDriverClick = { navController.navigate("driver_detail/$it") }
+                                onRace = { navController.navigate("race_detail/$it") },
+                                onDrivers = { selectedTab = BottomTab.DRIVERS }, onTeams = { selectedTab = BottomTab.TEAMS },
+                                onDriver = { navController.navigate("driver_detail/$it") },
+                                onTeam = { navController.navigate("team_detail/$it") },
+                                onCompare = { navController.navigate("head_to_head") },
+                                onAwards = { navController.navigate("season_awards") }
                             )
                             BottomTab.RACES   -> RacesScreen(
                                 viewModel = dashboardViewModel,
@@ -279,7 +281,6 @@ fun App(
                         }
                     }
                 }
-            }
         }
 
         /* ── SEASON AWARDS ── */
@@ -308,6 +309,7 @@ fun App(
                         navController.navigate("session_result/${race.id}/$sessionName")
                     },
                     useLocalTime = useLocalTime,
+                    spoilerFree = spoilerFreeMode,
                     onBack = { navController.popBackStack() }
                 )
             } else {
@@ -342,6 +344,7 @@ fun App(
                 SessionResultScreen(
                     race        = race,
                     sessionName = sessionName,
+                    spoilerFree = spoilerFreeMode,
                     roundResults = resultsByRound[race.round],
                     onBack      = { navController.popBackStack() }
                 )
@@ -411,6 +414,8 @@ fun App(
             }
         }
     }
+    }
+    }
 }
 
 /* ─────────────────────────────────────────────
@@ -420,25 +425,25 @@ fun App(
 @Composable
 fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
     val items = listOf(
-        Triple(BottomTab.HOME, Icons.Filled.Home, "Home"),
-        Triple(BottomTab.RACES, Icons.Filled.CalendarMonth, "Races"),
-        Triple(BottomTab.DRIVERS, Icons.Filled.Person, "Drivers"),
-        Triple(BottomTab.TEAMS, Icons.Filled.Groups, "Teams"),
-        Triple(BottomTab.PROFILE, Icons.Filled.Settings, "Settings")
+        Triple(BottomTab.HOME, Icons.Outlined.Home, "Home"),
+        Triple(BottomTab.RACES, Icons.Outlined.Flag, "Races"),
+        Triple(BottomTab.DRIVERS, Icons.Outlined.SportsMotorsports, "Drivers"),
+        Triple(BottomTab.TEAMS, Icons.Outlined.Shield, "Teams"),
+        Triple(BottomTab.PROFILE, Icons.Outlined.PersonOutline, "Profile")
     )
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-        items.forEach { (tab, icon, label) ->
-            NavigationBarItem(
-                selected = selectedTab == tab,
-                onClick = { onTabSelected(tab) },
-                icon = { Icon(icon, label) },
-                label = { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = AccentRed, selectedTextColor = AccentRed,
-                    indicatorColor = Color.Transparent,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            )
+    val ink = RD.ink
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = .94f)).navigationBarsPadding()) {
+        HorizontalDivider(color = RD.hair)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            items.forEach { (tab, icon, label) ->
+                val active = selectedTab == tab
+                Column(Modifier.weight(1f).heightIn(min = 58.dp).semantics { selected = active }.clickable(role = Role.Tab) { onTabSelected(tab) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.width(18.dp).height(2.dp).background(if (active) RD.Red else Color.Transparent))
+                    Spacer(Modifier.height(10.dp))
+                    Icon(icon, null, Modifier.size(21.dp), tint = if (active) ink else ink.copy(alpha = .44f))
+                    Text(label, color = if (active) ink else ink.copy(alpha = .55f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                }
+            }
         }
     }
 }

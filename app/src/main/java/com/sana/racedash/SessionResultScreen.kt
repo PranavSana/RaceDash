@@ -1,5 +1,7 @@
 package com.sana.racedash
 
+import com.sana.racedash.ui.components.*
+import androidx.compose.ui.graphics.Color
 import com.sana.racedash.ui.components.readableTeamColor
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +26,7 @@ fun SessionResultScreen(
     race: Race,
     sessionName: String,
     roundResults: RoundResults?,
+    spoilerFree: Boolean = false,
     onBack: () -> Unit
 ) {
     val raceResults        = roundResults?.raceResults ?: emptyList()
@@ -38,40 +41,13 @@ fun SessionResultScreen(
     val isSprint          = sessionName.equals("Sprint", ignoreCase = true)
     val isSprintQualifying= sessionName.equals("Sprint Qualifying", ignoreCase = true)
 
-    val raceIsCompleted = race.status == SessionStatus.COMPLETED
+    val raceIsCompleted = race.status == SessionStatus.COMPLETED || race.sessions.firstOrNull { it.name.equals(sessionName, true) }?.statusAt(java.time.LocalDateTime.now()) == SessionStatus.COMPLETED
 
     var shareResult by remember { mutableStateOf<RaceResult?>(null) }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                    }
-                },
-                title = {
-                    Column {
-                        Text(
-                            text = sessionName,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${race.flagEmoji} ${race.name}",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
+        topBar = { RDTopBar("${race.shortName} · $sessionName", onBack) },
+        containerColor = Color.Transparent
     ) { padding ->
 
         LazyColumn(
@@ -80,9 +56,10 @@ fun SessionResultScreen(
                 .padding(padding)
                 .padding(horizontal = 12.dp),
             contentPadding = PaddingValues(bottom = 40.dp, top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             when {
+                spoilerFree -> item { RDState("Spoiler-free mode", "Session results are hidden. Change this in Profile to reveal them.") }
                 practiceKey != null -> {
                     if (practiceRows.isEmpty()) {
                         item { SessionEmptyState(raceIsCompleted) }
@@ -161,19 +138,7 @@ fun SessionResultScreen(
 
 @Composable
 fun SessionEmptyState(raceIsCompleted: Boolean) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 64.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = if (raceIsCompleted) "Results not yet available"
-                   else "Session hasn't happened yet",
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-        )
-    }
+    RDState(if (raceIsCompleted) "Results not published" else "Future session", if (raceIsCompleted) "The session has ended; classification has not been published yet." else "Results appear after this session takes place.")
 }
 
 /** Flat practice row: position, driver, best lap and gap to the fastest. */

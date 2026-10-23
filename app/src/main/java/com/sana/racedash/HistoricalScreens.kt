@@ -64,13 +64,13 @@ fun HistoricalSeason(year: Int, onRaceClick: (HistMeeting) -> Unit) {
                 rows.take(10).forEach { s ->
                     Column {
                         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${s.position}", fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                            Text("${s.position}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
                                 color = if (s.position == 1) AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(s.name, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(s.name, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (s.code.isNotEmpty()) Caption(s.team)
                             }
-                            Text("%.0f pts".format(s.points), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                            Text("%.0f pts".format(s.points), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
                     }
@@ -92,7 +92,7 @@ fun HistoricalSeason(year: Int, onRaceClick: (HistMeeting) -> Unit) {
 private fun HistMeetingRow(m: HistMeeting, onClick: () -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
                 SubcomposeAsyncImage(
                     model = m.circuitImage.ifBlank { null }, contentDescription = "${m.circuit} layout", contentScale = ContentScale.Fit,
                     loading = {}, error = { Text("🏁", fontSize = 24.sp) }, modifier = Modifier.fillMaxSize()
@@ -100,7 +100,7 @@ private fun HistMeetingRow(m: HistMeeting, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(m.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(m.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Caption("R${m.round} · ${m.circuit} · ${m.date}")
             }
         }
@@ -111,14 +111,9 @@ private fun HistMeetingRow(m: HistMeeting, onClick: () -> Unit) {
 /** A past race weekend: session pills (practice, qualifying, sprint, race) and the classification for the chosen one. */
 @Composable
 fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onBack), Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
-            }
-        }
-        Text(title, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = ScreenPadding), lineHeight = 38.sp)
-        Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxSize()) {
+        RDTopBar("Historical results", onBack)
+        RDDisplay(title, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), size = 28)
         Loaded(meetingKey, { HistoricalRepository.sessions(meetingKey) }) { sessions ->
             if (sessions.isEmpty()) { Caption("No sessions found", modifier = Modifier.padding(ScreenPadding)); return@Loaded }
             var selected by remember(sessions) { mutableStateOf(sessions.firstOrNull { it.name == "Race" } ?: sessions.last()) }
@@ -132,14 +127,14 @@ fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit) {
                     items(rows, key = { "${selected.key}-${it.position}-${it.code}" }) { r ->
                         Column {
                             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("${r.position}", fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                                Text("${r.position}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
                                     color = if (r.position == 1) AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("${r.code}  ${r.name}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = readableTeamColor(getTeamColor(r.team)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${r.code}  ${r.name}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = readableTeamColor(getTeamColor(r.team)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Caption(listOf(r.team, r.note).filter { it.isNotBlank() }.joinToString(" · "))
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(r.primary, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                                    Text(r.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
                                     if (r.secondary.isNotBlank()) Caption(r.secondary)
                                 }
                             }
