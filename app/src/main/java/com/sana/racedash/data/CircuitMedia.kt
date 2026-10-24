@@ -11,6 +11,19 @@ enum class CircuitMediaState { IMAGE, OUTLINE }
 fun circuitMediaState(url: String?, failed: Boolean = false): CircuitMediaState =
     if (!failed && url?.startsWith("https://") == true) CircuitMediaState.IMAGE else CircuitMediaState.OUTLINE
 
+enum class CircuitMapPhase { LOADING, IMAGE, UNAVAILABLE }
+
+/**
+ * Source index still resolving or remote image still loading is LOADING; only a missing/invalid source
+ * or an actual load failure is UNAVAILABLE, so error copy never shows while a map is merely on its way.
+ */
+fun circuitMapPhase(media: CircuitMedia?, imageSucceeded: Boolean = false, imageFailed: Boolean = false): CircuitMapPhase = when {
+    media == null -> CircuitMapPhase.LOADING
+    circuitMediaState(media.imageUrl, imageFailed) == CircuitMediaState.OUTLINE -> CircuitMapPhase.UNAVAILABLE
+    imageSucceeded -> CircuitMapPhase.IMAGE
+    else -> CircuitMapPhase.LOADING
+}
+
 object CircuitMediaRepository {
     private var cached: Map<String, CircuitMedia>? = null
 

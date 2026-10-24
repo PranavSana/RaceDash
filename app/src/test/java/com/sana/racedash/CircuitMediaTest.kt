@@ -28,4 +28,19 @@ class CircuitMediaTest {
         }
         assertEquals(CircuitMediaState.OUTLINE, circuitMediaState("https://media.formula1.com/map.webp", failed = true))
     }
+
+    @Test fun loadingIsNeverReportedAsUnavailable() {
+        val media = CircuitMedia("https://media.formula1.com/map.webp")
+        // Source index still resolving, and remote image still in flight: both LOADING.
+        assertEquals(CircuitMapPhase.LOADING, circuitMapPhase(null))
+        assertEquals(CircuitMapPhase.LOADING, circuitMapPhase(media))
+    }
+
+    @Test fun successShowsImageAndOnlyRealFailureOrMissingSourceIsUnavailable() {
+        val media = CircuitMedia("https://media.formula1.com/map.webp")
+        assertEquals(CircuitMapPhase.IMAGE, circuitMapPhase(media, imageSucceeded = true))
+        assertEquals(CircuitMapPhase.UNAVAILABLE, circuitMapPhase(media, imageFailed = true))
+        assertEquals(CircuitMapPhase.UNAVAILABLE, circuitMapPhase(CircuitMedia(null)))
+        assertEquals(CircuitMapPhase.UNAVAILABLE, circuitMapPhase(CircuitMedia("http://example.com/map.png")))
+    }
 }

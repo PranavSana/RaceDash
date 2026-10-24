@@ -15,6 +15,7 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,13 +70,13 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             item(key = "leaders") {
                 SectionHeader("Championship", onClick = onDrivers)
                 if (spoiler) RDState("Spoiler-free mode", "Championship names, results and photographs are hidden.")
-                else Row(Modifier.padding(horizontal = 16.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                else HomeLeadersRow { label ->
                     val d = drivers.firstOrNull()
-                    if (d != null) HomeLeader("Drivers", d.lastName, "${d.firstName} · ${d.constructorName}", formatTeamPoints(d.points), drivers.getOrNull(1)?.let { "+${formatTeamPoints(d.points - it.points)} over ${it.lastName}" }.orEmpty(), Modifier.weight(1f).fillMaxHeight(), { onDriver(d.driverCode) }) {
+                    if (d != null) HomeLeader("Drivers", d.lastName, "${d.firstName} · ${d.constructorName}", formatTeamPoints(d.points), drivers.getOrNull(1)?.let { homeDriverGap(d.points, it.points, it.lastName) }.orEmpty(), label, Modifier.weight(1f), { onDriver(d.driverCode) }) {
                         RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, getTeamColorById(d.constructorId), Modifier.size(48.dp))
                     }
                     val t = constructors.firstOrNull()
-                    if (t != null) HomeLeader("Constructors", homeConstructorBrand(t.teamName).displayName, "Season leader", t.points, constructors.getOrNull(1)?.let { homeConstructorGap(t.points, it.points, it.teamName) }.orEmpty(), Modifier.weight(1f).fillMaxHeight(), onTeams) {
+                    if (t != null) HomeLeader("Constructors", homeConstructorBrand(t.teamName).displayName, "Season leader", t.points, constructors.getOrNull(1)?.let { homeConstructorGap(t.points, it.points, it.teamName) }.orEmpty(), label, Modifier.weight(1f), onTeams) {
                         ConstructorLogo(homeConstructorBrand(t.teamName), Modifier.size(48.dp), decorative = true)
                     }
                 }
@@ -165,28 +166,62 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
 
 internal fun homeConstructorBrand(teamName: String): ConstructorBrand = ConstructorBrand.resolve(teamName)
 
-internal fun homeConstructorGap(leaderPoints: String, runnerPoints: String, runnerName: String): String {
+/** Decimal-string subtraction keeps "340.3 - 238.1" exact and never invents a gap from missing/invalid points. */
+internal fun homeGap(leaderPoints: String, runnerPoints: String, runnerName: String): String {
     val leader = leaderPoints.replace(",", "").trim().toBigDecimalOrNull() ?: return "Gap unavailable"
     val runner = runnerPoints.replace(",", "").trim().toBigDecimalOrNull() ?: return "Gap unavailable"
     val gap = leader - runner
-    val name = homeConstructorBrand(runnerName).displayName
     return when {
         gap.signum() < 0 -> "Gap unavailable"
-        gap.signum() == 0 -> "Level with $name"
-        else -> "+${gap.stripTrailingZeros().toPlainString()} over $name"
+        gap.signum() == 0 -> "Level with $runnerName"
+        else -> "+${gap.stripTrailingZeros().toPlainString()} over $runnerName"
     }
 }
 
-@Composable private fun HomeLeader(label: String, name: String, sub: String, points: String, gap: String, modifier: Modifier, onClick: () -> Unit, avatar: @Composable () -> Unit) {
+internal fun homeConstructorGap(leaderPoints: String, runnerPoints: String, runnerName: String): String =
+    homeGap(leaderPoints, runnerPoints, homeConstructorBrand(runnerName).displayName)
+
+internal fun homeDriverGap(leaderPoints: Float, runnerPoints: Float, runnerLastName: String): String =
+    homeGap(formatTeamPoints(leaderPoints), formatTeamPoints(runnerPoints), runnerLastName)
+
+/** Largest label that stays on one line: tighten tracking first, then shrink toward [floor]. */
+internal fun fitHomeLabel(widthOf: (sizeSp: Float, spacingSp: Float) -> Float, available: Float, nominal: Float = 10f, floor: Float = 8f): Pair<Float, Float> {
+    var size = nominal
+    while (size >= floor) {
+        for (spacing in listOf(1f, .4f)) if (widthOf(size, spacing) <= available) return size to spacing
+        size -= .5f
+    }
+    return floor to .4f
+}
+
+internal class HomeLabelFit(val size: TextUnit, val spacing: TextUnit)
+
+/** Both cards share one label size so "DRIVERS" and "CONSTRUCTORS" always match. */
+@Composable internal fun HomeLeadersRow(content: @Composable RowScope.(HomeLabelFit) -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        val innerPx = with(density) { ((maxWidth - 10.dp) / 2 - 24.dp).toPx() }
+        val fit = remember(innerPx, density.density, density.fontScale) {
+            fitHomeLabel({ size, spacing ->
+                measurer.measure("CONSTRUCTORS", TextStyle(fontSize = size.sp, letterSpacing = spacing.sp, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false).size.width.toFloat()
+            }, innerPx)
+        }
+        // Cards have identical fixed-line structure, so equal height needs no intrinsic measurement.
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { content(HomeLabelFit(fit.first.sp, fit.second.sp)) }
+    }
+}
+
+@Composable internal fun HomeLeader(label: String, name: String, sub: String, points: String, gap: String, labelFit: HomeLabelFit, modifier: Modifier, onClick: () -> Unit, avatar: @Composable () -> Unit) {
     RDCard(modifier.semantics(mergeDescendants = true) {}.clickable(onClick = onClick)) {
-        Column(Modifier.fillMaxHeight().padding(12.dp)) {
-            RDLabel(label)
+        Column(Modifier.padding(12.dp)) {
+            Text(label.uppercase(), color = RD.secondary, fontSize = labelFit.size, fontWeight = FontWeight.Medium, letterSpacing = labelFit.spacing, maxLines = 1, softWrap = false)
             Spacer(Modifier.height(12.dp))
             avatar()
             Spacer(Modifier.height(10.dp))
             Text(name, color = RD.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(sub, color = RD.secondary, fontSize = 11.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
+            Spacer(Modifier.height(12.dp))
             Text("$points pts", color = RD.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
             Text(gap, color = if (RD.dark) Color(0xFFA3E635) else Color(0xFF3F7A0A), fontSize = 11.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
