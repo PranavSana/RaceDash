@@ -60,7 +60,7 @@ data class Team(
 
 fun get2026Teams(): List<Team> = listOf(
     Team("mclaren","McLaren F1 Team","McLaren","Woking, UK","Andrea Stella",
-        1966,8,183,156,Color(0xFFFF8000),Color(0xFF000000),"British","🇬🇧",
+        1966,8,183,156,ConstructorBrand.resolve("mclaren").color,Color(0xFF000000),"British","🇬🇧",
         listOf("Lando Norris","Oscar Piastri"),"Mercedes",
         "Back-to-back Constructors' Champions 2024 and 2025. The sport's most exciting pairing.",
         """McLaren was founded by New Zealand racing driver Bruce McLaren in 1963, built on an obsession with innovation from day one. Bruce McLaren died testing one of his own cars at Goodwood in 1970, aged just 32, but the team he built survived and eventually thrived beyond anything he might have imagined.
@@ -72,7 +72,7 @@ The years that followed brought mixed fortunes. Lewis Hamilton delivered a champ
 The resurgence was gradual and then sudden. Under Andrea Stella's technical leadership and with the papaya car becoming the fastest on the grid through 2024, McLaren reclaimed the Constructors' title — their first since 1998, ending a 26-year wait. They defended it in 2025 with Piastri winning the Drivers' crown. In 2026, as defending champions, they carry the weight of expectation into a new technical era."""),
 
     Team("mercedes","Mercedes-AMG Petronas","Mercedes","Brackley, UK","Toto Wolff",
-        1954,8,125,128,Color(0xFF27F4D2),Color(0xFF000000),"German","🇩🇪",
+        1954,8,125,128,ConstructorBrand.resolve("mercedes").color,Color(0xFF000000),"German","🇩🇪",
         listOf("Kimi Antonelli","George Russell"),"Mercedes",
         "Eight consecutive titles 2014–2021. Resurgent in 2026 with Antonelli leading the championship.",
         """Mercedes-Benz has one of the longest and most storied histories in motorsport, stretching back to the 1930s when their Silver Arrows dominated Grand Prix racing in an era defined by political tension and raw engineering ambition. The W125 and W154 were machines of another age — brutal, powerful, and virtually unbeatable.
@@ -84,7 +84,7 @@ Toto Wolff built a team culture that was simultaneously ruthless and human — a
 The 2022 ground-effect regulations ended the dynasty. Mercedes misjudged the concept of porpoising and spent two years fighting the midfield while Red Bull dominated. The departure of Hamilton to Ferrari and the arrival of teenage prodigy Kimi Antonelli marks the beginning of a deliberate new chapter. In 2026, with Antonelli leading the championship through eight rounds, the Silver Arrows appear to be back."""),
 
     Team("ferrari","Scuderia Ferrari","Ferrari","Maranello, Italy","Frédéric Vasseur",
-        1950,16,243,243,Color(0xFFE8002D),Color(0xFFFFD700),"Italian","🇮🇹",
+        1950,16,243,243,ConstructorBrand.resolve("ferrari").color,Color(0xFFFFD700),"Italian","🇮🇹",
         listOf("Charles Leclerc","Lewis Hamilton"),"Ferrari",
         "The most storied name in Formula 1. Sixteen championships. Leclerc and Hamilton chase history in 2026.",
         """Scuderia Ferrari is not merely a Formula 1 team. It is an institution, a religion, a piece of Italian national identity wrapped in red paint. No other team carries the same weight, the same passion, or the same relentless expectation. From the day Enzo Ferrari founded the team in 1950 to compete in the inaugural World Championship, Ferrari has been present at every single season — the only constructor to achieve that distinction.
@@ -96,7 +96,7 @@ The Schumacher era — five consecutive Drivers' and Constructors' Championships
 The last championship came in 2008. The years since have been a long, agonising cycle of near misses, strategy errors, mechanical failures, and internal instability that has kept the Tifosi in perpetual heartbreak. The arrival of Lewis Hamilton in 2025 — the greatest driver of his generation joining the most famous team in the sport — is perhaps the most significant moment in Ferrari's recent history. In 2026, Leclerc and Hamilton represent the most expensive and celebrated pairing on the grid. The pressure is immense. So is the potential."""),
 
     Team("red_bull","Red Bull Racing","Red Bull","Milton Keynes, UK","Laurent Mekies",
-        2005,6,120,101,Color(0xFF3671C6),Color(0xFFCC1E4A),"Austrian","🇦🇹",
+        2005,6,120,101,ConstructorBrand.resolve("red_bull").color,Color(0xFFCC1E4A),"Austrian","🇦🇹",
         listOf("Max Verstappen","Isack Hadjar"),"Honda RBPT",
         "Six constructor titles. Verstappen and new signing Hadjar face a challenging 2026 regulation reset.",
         """Red Bull Racing was founded in 2005 when the energy drink company purchased the Jaguar Racing team from Ford for a reported one dollar. Few in the paddock took them seriously. Within five years, they were World Champions — and what followed rewrote everything the paddock thought it knew about newcomers.
@@ -108,7 +108,7 @@ After a difficult transition through the early hybrid era, Red Bull regrouped ar
 The 2026 regulations have temporarily disrupted the hierarchy, leaving Verstappen and new partner Isack Hadjar — promoted from the junior programme — fighting through the midfield in the opening rounds. Christian Horner's departure and Laurent Mekies' arrival as team principal adds another layer of change to a team navigating a genuine period of transition. History, however, has a habit of underestimating Red Bull."""),
 
     Team("aston_martin","Aston Martin Aramco","Aston Martin","Silverstone, UK","Adrian Newey",
-        2021,0,0,0,Color(0xFF358C75),Color(0xFFCEDC00),"British","🇬🇧",
+        2021,0,0,0,ConstructorBrand.resolve("aston_martin").color,Color(0xFFCEDC00),"British","🇬🇧",
         listOf("Fernando Alonso","Lance Stroll"),"Honda RBPT",
         "Massive investment. Adrian Newey leads technical direction. A genuine future championship contender.",
         """The team currently known as Aston Martin has existed under many names across three decades — Jordan, Midland, Spyker, Force India, Racing Point — each chapter marked by financial drama and the brilliance of engineers who produced competitive cars on minimal budgets.
@@ -120,7 +120,7 @@ Force India under Vijay Mallya was perhaps the peak of the underdog era. Using a
 Lawrence Stroll's takeover in 2020, the rebranding to Aston Martin, and subsequent investment in an entirely new factory complex represents the most significant transformation in the team's history. The signing of Fernando Alonso in 2023 delivered immediate results — podiums and a genuine fight with the frontrunners. Most significantly for 2026, the capture of Adrian Newey — the most celebrated aerodynamicist in the sport's history, who departed Red Bull after 19 years — as technical director has sent a signal of intent across the paddock. Few believe Aston Martin will be fighting for championships immediately. Most believe they eventually will."""),
 
     Team("alpine","BWT Alpine F1 Team","Alpine","Enstone, UK","Oliver Oakes",
-        2021,2,1,0,Color(0xFF0093CC),Color(0xFFFF87BC),"French","🇫🇷",
+        2021,2,1,0,ConstructorBrand.resolve("alpine").color,Color(0xFFFF87BC),"French","🇫🇷",
         listOf("Pierre Gasly","Franco Colapinto"),"Renault",
         "Gasly and Colapinto revamp Alpine's lineup. The Enstone factory has a championship-winning history.",
         """The factory in Enstone has housed some of Formula 1's most important chapters across four decades. Built originally as Benetton — the team that gave Michael Schumacher his first two championships in 1994 and 1995 — it was purchased by Renault in 2000 and transformed into a works operation.
@@ -132,7 +132,7 @@ The team was sold, became Lotus — a particularly painful chapter that ended in
 The instability of the modern Alpine era has been its defining feature. Technical directors, team principals, and drivers have rotated with unsettling frequency. The decision to replace Jack Doohan with Franco Colapinto mid-process, bringing in Gasly as senior driver, represents the latest attempt to find a stable foundation. The potential of the Enstone facility is undeniable. Converting it into consistent results has proved elusive."""),
 
     Team("williams","Williams Racing","Williams","Grove, UK","James Vowles",
-        1977,9,114,128,Color(0xFF64C4FF),Color(0xFF002F5F),"British","🇬🇧",
+        1977,9,114,128,ConstructorBrand.resolve("williams").color,Color(0xFF002F5F),"British","🇬🇧",
         listOf("Carlos Sainz","Alexander Albon"),"Mercedes",
         "Nine constructor titles. Sainz and Albon lead a genuine revival under James Vowles.",
         """Williams is arguably the greatest constructor in Formula 1 history to have fallen from grace so completely. Nine Constructors' Championships. One hundred and fourteen race wins. The names Mansell, Piquet, Prost, Senna, Hill, Villeneuve — all wore Williams overalls at the peak of their powers.
@@ -146,7 +146,7 @@ The decline was long, painful, and hard to watch for anyone who remembered what 
 Under James Vowles — headhunted from Mercedes where he was Chief Strategist — and with Carlos Sainz alongside the exceptional Alex Albon, Williams in 2026 is its most competitive iteration in over a decade. The foundation is being rebuilt correctly. The history demands they get there eventually."""),
 
     Team("haas","MoneyGram Haas F1 Team","Haas","Kannapolis, USA","Ayao Komatsu",
-        2016,0,0,0,Color(0xFFB6BABD),Color(0xFFE8002D),"American","🇺🇸",
+        2016,0,0,0,ConstructorBrand.resolve("haas").color,Color(0xFFE8002D),"American","🇺🇸",
         listOf("Esteban Ocon","Oliver Bearman"),"Ferrari",
         "America's F1 team. Bearman and Ocon form a competitive midfield lineup in 2026.",
         """Haas F1 Team represents something genuinely rare in Formula 1 — a new constructor that arrived in the modern era and immediately competed. Gene Haas, an American businessman and co-owner of the NASCAR Stewart-Haas Racing team, founded the F1 team in 2016 with a calculated approach: partner closely with Ferrari for components, avoid the enormous cost of full in-house development, and focus resources on the areas where teams can genuinely differentiate.
@@ -158,7 +158,7 @@ The years that followed were more difficult. The VF-21 was widely regarded as on
 The recovery was real. By 2022 the car was competitive again, and Magnussen's return produced strong results. Ayao Komatsu's technical leadership has brought greater stability and focus. In 2026, with Esteban Ocon's experience and the electrifying talent of Oliver Bearman, Haas has their most promising lineup since the early years. America's Formula 1 team is growing up."""),
 
     Team("racing_bulls","Visa Cash App Racing Bulls","Racing Bulls","Faenza, Italy","Alan Permane",
-        2006,0,1,0,Color(0xFF6692FF),Color(0xFFFFFFFF),"Italian","🇮🇹",
+        2006,0,1,0,ConstructorBrand.resolve("racing_bulls").color,Color(0xFFFFFFFF),"Italian","🇮🇹",
         listOf("Liam Lawson","Arvid Lindblad"),"Honda RBPT",
         "Red Bull's talent factory. Lawson and rookie Lindblad carry the next generation.",
         """The team based in Faenza, Italy has operated under more names than almost any other in the sport — Minardi, Toro Rosso when Red Bull purchased it in 2006, AlphaTauri as a fashion brand vehicle, and most recently Racing Bulls following another rebrand. Through all these iterations, the purpose has remained consistent: serve as Red Bull's driver development programme and prepare talents for the main team.
@@ -172,7 +172,7 @@ The one Grand Prix victory — Gasly at Monza 2020 — came in circumstances tha
 In 2026, Liam Lawson leads the lineup with rookie Arvid Lindblad alongside him. The programme continues exactly as designed."""),
 
     Team("audi","Audi F1 Team","Audi","Hinwil, Switzerland","Mattia Binotto",
-        2026,0,0,1,Color(0xFF52E252),Color(0xFFBB0A30),"German","🇩🇪",
+        2026,0,0,1,ConstructorBrand.resolve("audi").color,Color(0xFFBB0A30),"German","🇩🇪",
         listOf("Nico Hulkenberg","Gabriel Bortoleto"),"Audi",
         "Brand new works team in 2026. Audi's F1 debut. Binotto leads a multi-year championship project.",
         """Audi's arrival in Formula 1 represents one of the most significant manufacturer entries the sport has seen since Toyota and BMW joined in the early 2000s. The decision by Volkswagen Group to use the Audi brand — rather than Porsche, which had been the earlier frontrunner — was announced in 2022 after years of speculation about VAG's intentions.
@@ -186,7 +186,7 @@ The 2026 regulations — requiring hybrid power units with a 50/50 split between
 Whether Audi can translate their automotive engineering heritage and significant financial commitment into Formula 1 success within a reasonable timeframe remains the defining question of their project. The sport has seen many manufacturer entries come and go. Audi intend to stay."""),
 
     Team("cadillac","Cadillac F1 Team","Cadillac","Silverstone, UK","Graeme Lowdon",
-        2026,0,0,0,Color(0xFF00A651),Color(0xFFA71930),"American","🇺🇸",
+        2026,0,0,0,ConstructorBrand.resolve("cadillac").color,Color(0xFFA71930),"American","🇺🇸",
         listOf("Valtteri Bottas","Sergio Perez"),"Ferrari",
         "F1's newest team. America's second entry. Perez and Bottas bring 527 combined race starts.",
         """Cadillac's entry into Formula 1 in 2026 is the culmination of one of the most protracted approval battles in the sport's history. The Andretti Global project — which eventually became Cadillac — faced years of resistance from the existing teams, who were reluctant to share the commercial pie with a new entrant, before the FIA and eventually Formula 1's commercial rights holder approved the application.
@@ -224,13 +224,13 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
                 }
             }
             items(standings, key = { it.teamName }) { s ->
-                val team = teams.find { it.name.contains(s.teamName, true) || s.teamName.contains(it.shortName, true) }
+                val team = teams.find { ConstructorBrand.resolve(it.id).id == ConstructorBrand.resolve(s.teamName).id }
                 if (team != null) RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = { onTeamClick(team) }, onLongClick = { if (!spoiler) sharing = team })) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 106.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(4.dp).height(84.dp).background(team.color))
                         Column(Modifier.weight(1f).padding(14.dp)) {
                             Text(if (spoiler) "Constructor hidden" else "${s.position}   ${team.shortName}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            val teamDrivers = drivers.filter { it.constructorName.contains(team.shortName, true) || team.name.contains(it.constructorName, true) }.take(2)
+                            val teamDrivers = drivers.filter { ConstructorBrand.resolve(it.constructorId).id == ConstructorBrand.resolve(team.id).id }.take(2)
                             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (!spoiler) teamDrivers.forEach { d -> RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, team.color, Modifier.padding(end = 4.dp).size(24.dp)) }
                                 Caption(if (spoiler) "Spoiler-free mode" else teamDrivers.joinToString(" · ") { it.lastName }, Modifier.weight(1f), maxLines = 2)
@@ -238,14 +238,26 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
                             Spacer(Modifier.height(10.dp))
                             Box(Modifier.fillMaxWidth().height(3.dp).background(RD.hair)) { Box(Modifier.fillMaxWidth(if (spoiler) 0f else ((s.points.toFloatOrNull() ?: 0f) / (standings.firstOrNull()?.points?.toFloatOrNull() ?: 1f).coerceAtLeast(1f)).coerceIn(0f, 1f)).fillMaxHeight().background(team.color)) }
                         }
-                        Column(Modifier.padding(end = 14.dp), horizontalAlignment = Alignment.End) { Text(if (spoiler) "—" else s.points, color = RD.ink, fontSize = 20.sp); Caption(if (spoiler) "Hidden" else "${s.wins} wins") }
+                        Column(Modifier.padding(end = 14.dp).widthIn(min = 52.dp), horizontalAlignment = Alignment.End) {
+                            if (!spoiler) ConstructorLogo(ConstructorBrand.resolve(team.id), Modifier.padding(bottom = 6.dp).size(48.dp), decorative = true)
+                            Text(if (spoiler) "—" else s.points, color = RD.ink, fontSize = 20.sp)
+                            Caption(if (spoiler) "Hidden" else "${s.wins} wins")
+                        }
+                    }
+                } else RDCard(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (spoiler) "Constructor hidden" else "${s.position}   ${s.teamName}", color = RD.ink, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Caption(if (spoiler) "Hidden" else "${s.points} pts · ${s.wins} wins", Modifier.padding(top = 8.dp))
+                        }
+                        if (!spoiler) ConstructorLogo(ConstructorBrand.resolve(s.teamName), Modifier.size(48.dp), decorative = true)
                     }
                 }
             }
             item { DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value) }
         }
     }
-    sharing?.let { team -> com.sana.racedash.ui.share.SharePreviewDialog("team_${team.id}", { sharing = null }) { com.sana.racedash.ui.share.ConstructorShareCard(team, standings.find { team.name.contains(it.teamName, true) || it.teamName.contains(team.shortName, true) }) } }
+    sharing?.let { team -> com.sana.racedash.ui.share.SharePreviewDialog("team_${team.id}", { sharing = null }) { com.sana.racedash.ui.share.ConstructorShareCard(team, standings.find { ConstructorBrand.resolve(it.teamName).id == ConstructorBrand.resolve(team.id).id }) } }
 }
 
 /* ─────────────────────────────────────────────
@@ -276,17 +288,9 @@ fun TeamDetailScreen(
     onBack: () -> Unit
 ) {
     // Get standing from Firebase constructor standings
-    val standing = constructorStandings.find { s ->
-        s.teamName.contains(team.shortName, ignoreCase = true) ||
-        team.name.contains(s.teamName, ignoreCase = true) ||
-        s.teamName.lowercase().contains(team.id.lowercase())
-    }
-
-    // Get both drivers for this team from driver standings
-    val teamDrivers = driverStandings.filter { d ->
-        d.constructorName.contains(team.shortName, ignoreCase = true) ||
-        team.name.contains(d.constructorName, ignoreCase = true)
-    }.sortedBy { it.position }
+    val brand = ConstructorBrand.resolve(team.id)
+    val standing = constructorStandings.find { ConstructorBrand.resolve(it.teamName).id == brand.id }
+    val teamDrivers = driverStandings.filter { ConstructorBrand.resolve(it.constructorId).id == brand.id }.sortedBy { it.position }
 
     // Build race history from Firebase resultsByRound
     val raceHistory = remember(resultsByRound, races, team.id) {
@@ -315,10 +319,16 @@ fun TeamDetailScreen(
         RDTopBar("Back to teams", onBack)
         LazyColumn(contentPadding = PaddingValues(bottom = 40.dp), modifier = Modifier.fillMaxSize()) {
             item {
-                Column(Modifier.fillMaxWidth().background(Brush.radialGradient(listOf(team.color.copy(alpha = .28f), Color.Transparent))).padding(horizontal = 16.dp, vertical = 28.dp)) {
+                // The existing team-colour glow stays the header background; the logo sits on top of it.
+                Column(Modifier.fillMaxWidth().background(Brush.radialGradient(listOf(team.color.copy(alpha = .28f), Color.Transparent))).padding(horizontal = 16.dp, vertical = 24.dp)) {
                     RDLabel("${standing?.position?.let { "P$it · " }.orEmpty()}Constructors · ${team.base}")
-                    RDDisplay(team.shortName, Modifier.padding(top = 12.dp), size = if (team.shortName.length > 10) 46 else 58)
-                    Caption(team.name, maxLines = 2)
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            RDDisplay(brand.displayName, size = 36)
+                            Caption(team.name, Modifier.padding(top = 8.dp), maxLines = 2)
+                        }
+                        ConstructorLogo(brand, Modifier.size(88.dp), decorative = true)
+                    }
                 }
                 RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) { RDLabel("Season points"); RDDisplay(standing?.points ?: "—", size = 56) }
@@ -326,7 +336,12 @@ fun TeamDetailScreen(
                     Caption("${standing?.wins ?: "—"} wins this season · ${team.championships} constructors' titles", Modifier.padding(14.dp), maxLines = 2)
                 }
                 SectionHeader("Points per race")
-                RDSeriesChart(raceHistory.map { it.points.toFloat() }, raceHistory.map { "R${it.round}" }, team.color, "Constructor points per round including sprints", bars = true)
+                RDSeriesChart(
+                    points = orderedSeriesPoints(
+                        raceHistory.map { teamSeriesPoint(it.round, it.raceShort, it.points) },
+                        races.filter { it.status == SessionStatus.COMPLETED }.associate { it.round to it.shortName }
+                    ), color = team.color, description = "Constructor points per round including sprints", bars = true
+                )
                 Spacer(Modifier.height(8.dp))
                 RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) {
                     Caption(if (raceHistory.isEmpty()) "No completed races yet" else "${raceHistory.size} races · ${"%.0f".format(raceHistory.sumOf { it.points })} pts incl. sprints", Modifier.padding(12.dp))

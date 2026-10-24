@@ -1266,30 +1266,8 @@ fun AboutRaceCard(race: Race, weather: WeatherSummary? = null) {
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
             )
-            if (race.circuitImageUrl.isNotBlank()) {
-                Spacer(Modifier.height(12.dp))
-                // The F1 track icons are dark outlines on a transparent background,
-                // so they sit on a light panel to stay visible in the dark theme.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White)
-                        .padding(12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(race.circuitImageUrl)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = "${race.circuitName} track layout",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().height(130.dp)
-                    )
-                }
-            }
+            Spacer(Modifier.height(12.dp))
+            com.sana.racedash.ui.components.CircuitInfoMap(race.circuitName, race.raceDateTime.year)
             if (race.laps > 0 && race.circuitLengthKm > 0.0) {
                 Spacer(Modifier.height(14.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
@@ -1526,38 +1504,9 @@ fun getSessionIcon(name: String): ImageVector = when {
     else                          -> Icons.Filled.Event
 }
 
-fun getTeamColor(team: String): Color = when {
-    team.contains("Ferrari",    ignoreCase = true) -> Color(0xFFE8002D)
-    team.contains("McLaren",    ignoreCase = true) -> Color(0xFFFF8000)
-    team.contains("Mercedes",   ignoreCase = true) -> Color(0xFF27F4D2)
-    team.contains("Red Bull",   ignoreCase = true) -> Color(0xFF3671C6)
-    team.contains("Alpine",     ignoreCase = true) -> Color(0xFF0093CC)
-    team.contains("Aston",      ignoreCase = true) -> Color(0xFF358C75)
-    team.contains("Williams",   ignoreCase = true) -> Color(0xFF64C4FF)
-    team.contains("Haas",       ignoreCase = true) -> Color(0xFFB6BABD)
-    team.contains("Sauber",     ignoreCase = true) -> Color(0xFF52E252)
-    team.contains("Racing Bulls", ignoreCase = true) || team.contains("RB", ignoreCase = true) -> Color(0xFF6692FF)
-    team.contains("Audi",       ignoreCase = true) -> Color(0xFFF50537)
-    team.contains("Cadillac",   ignoreCase = true) -> Color(0xFFB9BCC0)
-    else                                            -> Color(0xFF9BA1A6)
-}
+fun getTeamColor(team: String): Color = ConstructorBrand.resolve(team).color
 
-fun teamNameToConstructorId(team: String): String = when {
-    team.contains("McLaren", ignoreCase = true) -> "mclaren"
-    team.contains("Red Bull", ignoreCase = true) -> "red_bull_racing"
-    team.contains("Ferrari", ignoreCase = true) -> "ferrari"
-    team.contains("Mercedes", ignoreCase = true) -> "mercedes"
-    team.contains("Aston", ignoreCase = true) -> "aston_martin"
-    team.contains("Alpine", ignoreCase = true) -> "alpine"
-    team.contains("Haas", ignoreCase = true) -> "haas"
-    team.contains("Williams", ignoreCase = true) -> "williams"
-    team.contains("Sauber", ignoreCase = true) -> "kick_sauber"
-    team.contains("Cadillac", ignoreCase = true) -> "cadillac"
-    team.contains("Audi", ignoreCase = true) -> "audi"
-    team.equals("RB", ignoreCase = true) ||
-        team.contains("Racing Bulls", ignoreCase = true) -> "rb"
-    else -> team.lowercase().replace(" ", "_")
-}
+fun teamNameToConstructorId(team: String): String = ConstructorBrand.resolve(team).id
 
 fun formatSessionTime(dt: LocalDateTime): String =
     dt.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE, dd MMM • HH:mm"))

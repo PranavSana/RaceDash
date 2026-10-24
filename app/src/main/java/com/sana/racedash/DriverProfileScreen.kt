@@ -161,7 +161,12 @@ fun DriverProfileScreen(
                 }
                 RDStatGrid(listOf("Wins" to "$wins", "Podiums" to "$podiums", "Poles" to "$poles", "Best" to (bestFinish?.let { "P$it" } ?: "—"), "DNFs" to "$retirements", "Starts" to "$raceStarts"))
                 SectionHeader("Finishing position")
-                RDSeriesChart(raceEntries.map { it.result.takeIf { r -> r.isClassifiedFinish }?.position?.toFloat() }, raceEntries.map { "R${it.round}" }, teamColor, "Finishing position by round", inverted = true)
+                RDSeriesChart(
+                    points = orderedSeriesPoints(
+                        raceEntries.map { driverSeriesPoint(it.round, it.raceShortName, it.result) },
+                        races.filter { it.status == SessionStatus.COMPLETED }.associate { it.round to it.shortName }
+                    ), color = teamColor, description = "Finishing position by round", inverted = true
+                )
                 SectionHeader("Season results")
             }
             // Race / Qualifying toggle: one list at a time instead of two long ones

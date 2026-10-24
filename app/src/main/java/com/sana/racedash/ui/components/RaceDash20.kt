@@ -223,35 +223,6 @@ fun RDStatGrid(stats: List<Pair<String, String>>) {
     }
 }
 
-/** Small static charts share the exact data with the accessible result rows below them. */
-@Composable
-fun RDSeriesChart(values: List<Float?>, labels: List<String>, color: Color, description: String, inverted: Boolean = false, bars: Boolean = false) {
-    val ink = RD.secondary
-    val line = RD.hair
-    RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
-        if (values.none { it != null }) { Caption("No results published yet", Modifier.padding(16.dp)); return@RDCard }
-        Canvas(Modifier.fillMaxWidth().height(144.dp).padding(14.dp).semantics {
-            contentDescription = description + ". " + values.mapIndexed { i, v -> "${labels.getOrElse(i) { "${i + 1}" }}: ${v?.toString() ?: "not classified"}" }.joinToString(", ")
-        }) {
-            val max = (values.filterNotNull().maxOrNull() ?: 1f).coerceAtLeast(1f)
-            repeat(4) { i -> val y = size.height * i / 3; drawLine(line, Offset(0f, y), Offset(size.width, y)) }
-            val step = size.width / values.size.coerceAtLeast(1)
-            var previous: Offset? = null
-            values.forEachIndexed { i, v ->
-                if (v == null) { previous = null; return@forEachIndexed }
-                val y = if (inverted) (v - 1f) / max * size.height else (1f - v / max) * size.height
-                val point = Offset(step * (i + .5f), y)
-                if (bars) drawRect(color, Offset(step * i + step * .2f, y), androidx.compose.ui.geometry.Size(step * .6f, (size.height - y).coerceAtLeast(1f)))
-                else { previous?.let { drawLine(color, it, point, 2.dp.toPx()) }; drawCircle(color, 3.dp.toPx(), point); previous = point }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(labels.firstOrNull().orEmpty(), color = ink, fontSize = 10.sp)
-            Text(labels.lastOrNull().orEmpty(), color = ink, fontSize = 10.sp)
-        }
-    }
-}
-
 @Composable
 fun RDTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val state = androidx.compose.foundation.lazy.rememberLazyListState()

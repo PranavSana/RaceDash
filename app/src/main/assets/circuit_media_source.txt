@@ -1,0 +1,46 @@
+Circuit media provenance — audited 2026-10-24
+
+circuit_media.json is keyed by OpenF1 year:circuit_short_name. The 96 entries
+cover every distinct circuit in https://api.openf1.org/v1/meetings?year=2023
+through year=2026, including testing/cancelled meeting records.
+
+imageUrl is the actual circuit map URL embedded in imageSourceUrl, an official
+Formula 1 race page for that season. Every selected URL returned HTTP 200.
+94 entries have detailed maps: 23 (2023), 24 (2024), 24 (2025), 23 (2026).
+2026:Sakhir and 2026:Jeddah retain the OpenF1 outline images. In particular,
+the 2026 Bahrain race page now describes Kuala Lumpur; that map must NOT be
+used for the Sakhir pre-season testing meeting. Madring and Kuala Lumpur have
+verified detailed official 2026 maps despite missing MultiViewer geometry.
+
+imageYear identifies the source page season, NOT immutable image publication
+year. The 2023–2025 official archive pages use shared legacy Circuit maps 16x9
+assets. These URLs can change and may include later DRS annotation updates.
+Present these as official reference maps, not independently verified historic
+DRS/sector specifications. 2026 pages embed explicit common/f1/2026/track assets.
+No annotations were fabricated or overlaid. Mexico 2026, Singapore legacy and
+Catalunya legacy were visually inspected for detail and recognizable layout.
+
+fallbackImageUrl preserves OpenF1's circuit_image except percent-encoding
+spaces and replacing the verified 404 Barcelona-Catalunya carbon asset with
+the verified 200 Spain carbon asset. All 26 distinct normalized source image
+URLs were checked. Mexico carbon.png is valid (HTTP 200); Mexico City carbon.png
+is NOT the actual source. These Track icons assets are plain circuit outlines.
+
+sourceUrl preserves OpenF1's documented circuit_info_url. sourceYear is the
+actual MultiViewer response year, or null for HTTP 404. The endpoint returned
+HTTP 200 for 94/96 requests, but only 6 response years matched the requested
+season: 2023 Catalunya, Singapore, Lusail, Interlagos, Las Vegas; 2025 Suzuka.
+For example Singapore/2026 returns year=2023; Suzuka/2023 returns year=2025.
+Madring/2026 and Kuala Lumpur/2026 returned 404. Geometry is intentionally not
+bundled: the official image handles detailed maps without falsely relabeling
+MultiViewer's different-year coordinates/corner numbering.
+
+To refresh: fetch each OpenF1 meetings season, deduplicate year:circuit_short_name,
+visit its matching official Formula 1 season race page, extract the actual
+circuit map img src (do not construct asset names), check HTTP status and layout,
+and preserve imageSourceUrl provenance. Recheck circuit identity when a race
+moves venue. Never apply the current-season map to a historical season merely
+because its circuit name matches.
+
+Images remain hosted by Formula 1 and belong to their respective rights holders;
+this asset bundles URL references and provenance, not copies of those images.

@@ -219,19 +219,4 @@ private fun <T> Flow<Result<T>>.stickySuccess(): Flow<Result<T>> = flow {
     }
 }
 
-internal fun mapConstructorId(team: String): String {
-    return when {
-        team.contains("McLaren", ignoreCase = true) -> "mclaren"
-        team.contains("Red Bull", ignoreCase = true) -> "red_bull_racing"
-        team.contains("Ferrari", ignoreCase = true) -> "ferrari"
-        team.contains("Mercedes", ignoreCase = true) -> "mercedes"
-        team.contains("Audi", ignoreCase = true)     -> "audi"
-        team.contains("Cadillac", ignoreCase = true) -> "cadillac"
-        team.contains("Racing Bulls", ignoreCase = true) -> "rb"
-        team.contains("Alpine", ignoreCase = true)   -> "alpine"
-        team.contains("Haas", ignoreCase = true)     -> "haas"
-        team.contains("Williams", ignoreCase = true) -> "williams"
-        team.contains("Aston Martin", ignoreCase = true) -> "aston_martin"
-        else -> team.lowercase().replace(" ", "_")
-    }
-}
+internal fun mapConstructorId(team: String): String = ConstructorBrand.resolve(team).id

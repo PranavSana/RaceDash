@@ -1,0 +1,866 @@
+{
+  "2023:Sakhir": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Bahrain_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/bahrain",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Bahrain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/63/2023",
+    "sourceYear": 2022
+  },
+  "2023:Jeddah": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Saudi_Arabia_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/saudi-arabia",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Saudi%20Arabia%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/149/2023",
+    "sourceYear": 2022
+  },
+  "2023:Melbourne": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Australia_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/australia",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Australia%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/10/2023",
+    "sourceYear": 2022
+  },
+  "2023:Baku": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Baku_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/azerbaijan",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Azerbaijan%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/144/2023",
+    "sourceYear": 2022
+  },
+  "2023:Miami": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Miami_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/miami",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Miami%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/151/2023",
+    "sourceYear": 2022
+  },
+  "2023:Imola": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Emilia_Romagna_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/emiliaromagna",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Emilia-Romagna%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/6/2023",
+    "sourceYear": 2022
+  },
+  "2023:Monte Carlo": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Monaco_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/monaco",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Monaco%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/22/2023",
+    "sourceYear": 2022
+  },
+  "2023:Catalunya": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Spain_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/spain",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Spain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/15/2023",
+    "sourceYear": 2023
+  },
+  "2023:Montreal": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Canada_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/canada",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Canada%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/23/2023",
+    "sourceYear": 2022
+  },
+  "2023:Spielberg": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Austria_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/austria",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Austria%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/19/2023",
+    "sourceYear": 2022
+  },
+  "2023:Silverstone": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Great_Britain_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/great-britain",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Great%20Britain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/2/2023",
+    "sourceYear": 2022
+  },
+  "2023:Hungaroring": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Hungary_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/hungary",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Hungary%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/4/2023",
+    "sourceYear": 2021
+  },
+  "2023:Spa-Francorchamps": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Belgium_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/belgium",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Belgium%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/7/2023",
+    "sourceYear": 2021
+  },
+  "2023:Zandvoort": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Netherlands_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/netherlands",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Netherlands%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/55/2023",
+    "sourceYear": 2021
+  },
+  "2023:Monza": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Italy_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/italy",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Italy%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/39/2023",
+    "sourceYear": 2021
+  },
+  "2023:Singapore": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Singapore_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/singapore",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Singapore%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/61/2023",
+    "sourceYear": 2023
+  },
+  "2023:Suzuka": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Japan_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/japan",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Japan%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/46/2023",
+    "sourceYear": 2025
+  },
+  "2023:Lusail": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Qatar_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/qatar",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Qatar%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/150/2023",
+    "sourceYear": 2023
+  },
+  "2023:Austin": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/USA_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/united-states",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/United%20States%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/9/2023",
+    "sourceYear": 2021
+  },
+  "2023:Mexico City": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Mexico_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/mexico",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Mexico%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/65/2023",
+    "sourceYear": 2021
+  },
+  "2023:Interlagos": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Brazil_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/brazil",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Brazil%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/14/2023",
+    "sourceYear": 2023
+  },
+  "2023:Las Vegas": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Las_Vegas_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/las-vegas",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Las%20Vegas%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/152/2023",
+    "sourceYear": 2023
+  },
+  "2023:Yas Marina Circuit": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Abu_Dhabi_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2023/united-arab-emirates",
+    "imageYear": 2023,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Abu%20Dhabi%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/70/2023",
+    "sourceYear": 2021
+  },
+  "2024:Sakhir": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Bahrain_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/bahrain",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Bahrain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/63/2024",
+    "sourceYear": 2022
+  },
+  "2024:Jeddah": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Saudi_Arabia_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/saudi-arabia",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Saudi%20Arabia%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/149/2024",
+    "sourceYear": 2022
+  },
+  "2024:Melbourne": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Australia_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/australia",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Australia%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/10/2024",
+    "sourceYear": 2022
+  },
+  "2024:Suzuka": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Japan_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/japan",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Japan%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/46/2024",
+    "sourceYear": 2025
+  },
+  "2024:Shanghai": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/China_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/china",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/China%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/49/2024",
+    "sourceYear": 2019
+  },
+  "2024:Miami": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Miami_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/miami",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Miami%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/151/2024",
+    "sourceYear": 2022
+  },
+  "2024:Imola": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Emilia_Romagna_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/emiliaromagna",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Emilia-Romagna%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/6/2024",
+    "sourceYear": 2022
+  },
+  "2024:Monte Carlo": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Monaco_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/monaco",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Monaco%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/22/2024",
+    "sourceYear": 2022
+  },
+  "2024:Montreal": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Canada_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/canada",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Canada%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/23/2024",
+    "sourceYear": 2022
+  },
+  "2024:Catalunya": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Spain_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/spain",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Spain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/15/2024",
+    "sourceYear": 2023
+  },
+  "2024:Spielberg": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Austria_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/austria",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Austria%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/19/2024",
+    "sourceYear": 2022
+  },
+  "2024:Silverstone": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Great_Britain_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/great-britain",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Great%20Britain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/2/2024",
+    "sourceYear": 2022
+  },
+  "2024:Hungaroring": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Hungary_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/hungary",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Hungary%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/4/2024",
+    "sourceYear": 2021
+  },
+  "2024:Spa-Francorchamps": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Belgium_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/belgium",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Belgium%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/7/2024",
+    "sourceYear": 2021
+  },
+  "2024:Zandvoort": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Netherlands_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/netherlands",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Netherlands%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/55/2024",
+    "sourceYear": 2021
+  },
+  "2024:Monza": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Italy_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/italy",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Italy%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/39/2024",
+    "sourceYear": 2021
+  },
+  "2024:Baku": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Baku_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/azerbaijan",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Azerbaijan%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/144/2024",
+    "sourceYear": 2022
+  },
+  "2024:Singapore": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Singapore_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/singapore",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Singapore%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/61/2024",
+    "sourceYear": 2023
+  },
+  "2024:Austin": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/USA_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/united-states",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/United%20States%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/9/2024",
+    "sourceYear": 2021
+  },
+  "2024:Mexico City": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Mexico_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/mexico",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Mexico%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/65/2024",
+    "sourceYear": 2021
+  },
+  "2024:Interlagos": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Brazil_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/brazil",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Brazil%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/14/2024",
+    "sourceYear": 2023
+  },
+  "2024:Las Vegas": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Las_Vegas_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/las-vegas",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Las%20Vegas%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/152/2024",
+    "sourceYear": 2023
+  },
+  "2024:Lusail": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Qatar_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/qatar",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Qatar%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/150/2024",
+    "sourceYear": 2023
+  },
+  "2024:Yas Marina Circuit": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Abu_Dhabi_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2024/united-arab-emirates",
+    "imageYear": 2024,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Abu%20Dhabi%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/70/2024",
+    "sourceYear": 2021
+  },
+  "2025:Sakhir": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Bahrain_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/bahrain",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Bahrain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/63/2025",
+    "sourceYear": 2022
+  },
+  "2025:Melbourne": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Australia_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/australia",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Australia%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/10/2025",
+    "sourceYear": 2022
+  },
+  "2025:Shanghai": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/China_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/china",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/China%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/49/2025",
+    "sourceYear": 2019
+  },
+  "2025:Suzuka": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Japan_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/japan",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Japan%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/46/2025",
+    "sourceYear": 2025
+  },
+  "2025:Jeddah": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Saudi_Arabia_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/saudi-arabia",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Saudi%20Arabia%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/149/2025",
+    "sourceYear": 2022
+  },
+  "2025:Miami": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Miami_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/miami",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Miami%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/151/2025",
+    "sourceYear": 2022
+  },
+  "2025:Imola": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Emilia_Romagna_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/emiliaromagna",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Emilia-Romagna%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/6/2025",
+    "sourceYear": 2022
+  },
+  "2025:Monte Carlo": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Monaco_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/monaco",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Monaco%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/22/2025",
+    "sourceYear": 2022
+  },
+  "2025:Catalunya": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Spain_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/spain",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Spain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/15/2025",
+    "sourceYear": 2023
+  },
+  "2025:Montreal": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Canada_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/canada",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Canada%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/23/2025",
+    "sourceYear": 2022
+  },
+  "2025:Spielberg": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Austria_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/austria",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Austria%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/19/2025",
+    "sourceYear": 2022
+  },
+  "2025:Silverstone": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Great_Britain_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/great-britain",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Great%20Britain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/2/2025",
+    "sourceYear": 2022
+  },
+  "2025:Spa-Francorchamps": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Belgium_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/belgium",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Belgium%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/7/2025",
+    "sourceYear": 2021
+  },
+  "2025:Hungaroring": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Hungary_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/hungary",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Hungary%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/4/2025",
+    "sourceYear": 2021
+  },
+  "2025:Zandvoort": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Netherlands_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/netherlands",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Netherlands%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/55/2025",
+    "sourceYear": 2021
+  },
+  "2025:Monza": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Italy_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/italy",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Italy%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/39/2025",
+    "sourceYear": 2021
+  },
+  "2025:Baku": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Baku_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/azerbaijan",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Azerbaijan%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/144/2025",
+    "sourceYear": 2022
+  },
+  "2025:Singapore": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Singapore_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/singapore",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Singapore%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/61/2025",
+    "sourceYear": 2023
+  },
+  "2025:Austin": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/USA_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/united-states",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/United%20States%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/9/2025",
+    "sourceYear": 2021
+  },
+  "2025:Mexico City": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Mexico_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/mexico",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Mexico%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/65/2025",
+    "sourceYear": 2021
+  },
+  "2025:Interlagos": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Brazil_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/brazil",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Brazil%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/14/2025",
+    "sourceYear": 2023
+  },
+  "2025:Las Vegas": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Las_Vegas_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/las-vegas",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Las%20Vegas%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/152/2025",
+    "sourceYear": 2023
+  },
+  "2025:Lusail": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Qatar_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/qatar",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Qatar%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/150/2025",
+    "sourceYear": 2023
+  },
+  "2025:Yas Marina Circuit": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/content/dam/fom-website/2018-redesign-assets/Circuit%20maps%2016x9/Abu_Dhabi_Circuit.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2025/united-arab-emirates",
+    "imageYear": 2025,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Abu%20Dhabi%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/70/2025",
+    "sourceYear": 2021
+  },
+  "2026:Sakhir": {
+    "imageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Bahrain%20carbon.png",
+    "imageSourceUrl": "https://api.openf1.org/v1/meetings?year=2026",
+    "imageYear": 2026,
+    "detailed": false,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Bahrain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/63/2026",
+    "sourceYear": 2022
+  },
+  "2026:Melbourne": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackmelbournedetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/australia",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Australia%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/10/2026",
+    "sourceYear": 2022
+  },
+  "2026:Shanghai": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackshanghaidetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/china",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/China%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/49/2026",
+    "sourceYear": 2019
+  },
+  "2026:Suzuka": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026tracksuzukadetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/japan",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Japan%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/46/2026",
+    "sourceYear": 2025
+  },
+  "2026:Jeddah": {
+    "imageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Saudi%20Arabia%20carbon.png",
+    "imageSourceUrl": "https://api.openf1.org/v1/meetings?year=2026",
+    "imageYear": 2026,
+    "detailed": false,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Saudi%20Arabia%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/149/2026",
+    "sourceYear": 2022
+  },
+  "2026:Miami": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackmiamidetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/miami",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Miami%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/151/2026",
+    "sourceYear": 2022
+  },
+  "2026:Montreal": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackmontrealdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/canada",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Canada%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/23/2026",
+    "sourceYear": 2022
+  },
+  "2026:Monte Carlo": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackmontecarlodetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/monaco",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Monaco%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/22/2026",
+    "sourceYear": 2022
+  },
+  "2026:Catalunya": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackcatalunyadetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/barcelona-catalunya",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Spain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/15/2026",
+    "sourceYear": 2023
+  },
+  "2026:Spielberg": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackspielbergdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/austria",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Austria%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/19/2026",
+    "sourceYear": 2022
+  },
+  "2026:Silverstone": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026tracksilverstonedetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/great-britain",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Great%20Britain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/2/2026",
+    "sourceYear": 2022
+  },
+  "2026:Spa-Francorchamps": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackspafrancorchampsdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/belgium",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Belgium%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/7/2026",
+    "sourceYear": 2021
+  },
+  "2026:Hungaroring": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackhungaroringdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/hungary",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Hungary%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/4/2026",
+    "sourceYear": 2021
+  },
+  "2026:Zandvoort": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackzandvoortdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/netherlands",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Netherlands%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/55/2026",
+    "sourceYear": 2021
+  },
+  "2026:Monza": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackmonzadetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/italy",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Italy%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/39/2026",
+    "sourceYear": 2021
+  },
+  "2026:Madring": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackmadringdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/spain",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Spain%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/153/2026",
+    "sourceYear": null
+  },
+  "2026:Baku": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackbakudetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/azerbaijan",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Azerbaijan%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/144/2026",
+    "sourceYear": 2022
+  },
+  "2026:Kuala Lumpur": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackkualalumpurdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/bahrain",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackkualalumpurdetailed.webp",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/12/2026",
+    "sourceYear": null
+  },
+  "2026:Singapore": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026tracksingaporedetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/singapore",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Singapore%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/61/2026",
+    "sourceYear": 2023
+  },
+  "2026:Austin": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackaustindetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/united-states",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/United%20States%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/9/2026",
+    "sourceYear": 2021
+  },
+  "2026:Mexico City": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackmexicocitydetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/mexico",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Mexico%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/65/2026",
+    "sourceYear": 2021
+  },
+  "2026:Interlagos": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackinterlagosdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/brazil",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Brazil%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/14/2026",
+    "sourceYear": 2023
+  },
+  "2026:Las Vegas": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026tracklasvegasdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/las-vegas",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Las%20Vegas%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/152/2026",
+    "sourceYear": 2023
+  },
+  "2026:Lusail": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026tracklusaildetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/qatar",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Qatar%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/150/2026",
+    "sourceYear": 2023
+  },
+  "2026:Yas Marina Circuit": {
+    "imageUrl": "https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026trackyasmarinacircuitdetailed.webp",
+    "imageSourceUrl": "https://www.formula1.com/en/racing/2026/united-arab-emirates",
+    "imageYear": 2026,
+    "detailed": true,
+    "fallbackImageUrl": "https://media.formula1.com/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Abu%20Dhabi%20carbon.png",
+    "sourceUrl": "https://api.multiviewer.app/api/v1/circuits/70/2026",
+    "sourceYear": 2021
+  }
+}

@@ -14,6 +14,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.data.Result
@@ -67,14 +69,14 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             item(key = "leaders") {
                 SectionHeader("Championship", onClick = onDrivers)
                 if (spoiler) RDState("Spoiler-free mode", "Championship names, results and photographs are hidden.")
-                else Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                else Row(Modifier.padding(horizontal = 16.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val d = drivers.firstOrNull()
-                    if (d != null) HomeLeader("Drivers", d.lastName, "${d.firstName} · ${d.constructorName}", formatTeamPoints(d.points), drivers.getOrNull(1)?.let { "+${formatTeamPoints(d.points - it.points)} over ${it.lastName}" }.orEmpty(), Modifier.weight(1f), { onDriver(d.driverCode) }) {
-                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, getTeamColorById(d.constructorId), Modifier.size(40.dp))
+                    if (d != null) HomeLeader("Drivers", d.lastName, "${d.firstName} · ${d.constructorName}", formatTeamPoints(d.points), drivers.getOrNull(1)?.let { "+${formatTeamPoints(d.points - it.points)} over ${it.lastName}" }.orEmpty(), Modifier.weight(1f).fillMaxHeight(), { onDriver(d.driverCode) }) {
+                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, getTeamColorById(d.constructorId), Modifier.size(48.dp))
                     }
                     val t = constructors.firstOrNull()
-                    if (t != null) HomeLeader("Constructors", t.teamName, "Season leader", t.points, constructors.getOrNull(1)?.let { "+${((t.points.toDoubleOrNull() ?: 0.0) - (it.points.toDoubleOrNull() ?: 0.0)).toInt()} over ${it.teamName}" }.orEmpty(), Modifier.weight(1f), onTeams) {
-                        Box(Modifier.size(40.dp).background(getTeamColorById(teamNameToConstructorId(t.teamName)).copy(alpha = .15f), RD.Shape), Alignment.Center) { Text(t.teamName.take(3).uppercase(), color = RD.ink, fontSize = 12.sp) }
+                    if (t != null) HomeLeader("Constructors", homeConstructorBrand(t.teamName).displayName, "Season leader", t.points, constructors.getOrNull(1)?.let { homeConstructorGap(t.points, it.points, it.teamName) }.orEmpty(), Modifier.weight(1f).fillMaxHeight(), onTeams) {
+                        ConstructorLogo(homeConstructorBrand(t.teamName), Modifier.size(48.dp), decorative = true)
                     }
                 }
             }
@@ -161,13 +163,33 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     }
 }
 
+internal fun homeConstructorBrand(teamName: String): ConstructorBrand = ConstructorBrand.resolve(teamName)
+
+internal fun homeConstructorGap(leaderPoints: String, runnerPoints: String, runnerName: String): String {
+    val leader = leaderPoints.replace(",", "").trim().toBigDecimalOrNull() ?: return "Gap unavailable"
+    val runner = runnerPoints.replace(",", "").trim().toBigDecimalOrNull() ?: return "Gap unavailable"
+    val gap = leader - runner
+    val name = homeConstructorBrand(runnerName).displayName
+    return when {
+        gap.signum() < 0 -> "Gap unavailable"
+        gap.signum() == 0 -> "Level with $name"
+        else -> "+${gap.stripTrailingZeros().toPlainString()} over $name"
+    }
+}
+
 @Composable private fun HomeLeader(label: String, name: String, sub: String, points: String, gap: String, modifier: Modifier, onClick: () -> Unit, avatar: @Composable () -> Unit) {
-    RDCard(modifier.clickable(onClick = onClick)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    RDCard(modifier.semantics(mergeDescendants = true) {}.clickable(onClick = onClick)) {
+        Column(Modifier.fillMaxHeight().padding(12.dp)) {
             RDLabel(label)
-            Row(verticalAlignment = Alignment.CenterVertically) { avatar(); Column(Modifier.weight(1f).padding(start = 10.dp)) { Text(name, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Caption(sub, maxLines = 2) } }
-            Text("$points pts", color = RD.ink, fontSize = 30.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
-            Text(gap, color = if (RD.dark) Color(0xFFA3E635) else Color(0xFF3F7A0A), fontSize = 11.sp)
+            Spacer(Modifier.height(12.dp))
+            avatar()
+            Spacer(Modifier.height(10.dp))
+            Text(name, color = RD.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = RD.secondary, fontSize = 11.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
+            Text("$points pts", color = RD.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(6.dp))
+            Text(gap, color = if (RD.dark) Color(0xFFA3E635) else Color(0xFF3F7A0A), fontSize = 11.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
