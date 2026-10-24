@@ -1,5 +1,7 @@
 package com.sana.racedash.ui.awards
 
+import com.sana.racedash.ui.components.RDHaptic
+import com.sana.racedash.ui.components.rememberHapticClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +48,7 @@ fun SeasonAwardsScreen(awards: SeasonAwardsData, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = rememberHapticClick(RDHaptic.Tick, onBack)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },

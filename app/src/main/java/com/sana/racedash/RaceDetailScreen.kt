@@ -229,7 +229,7 @@ fun RaceDetailScreen(
                 item { RDState("Spoiler-free mode", "Results and telemetry are hidden. Change this in Profile to reveal them.") }
             } else when (selectedTab) {
                 RaceDetailTab.Results -> {
-                    item { ScrollablePills(listOf("Race", "Qualifying") + if (race.isSprintWeekend) listOf("Sprint", "Sprint Qualifying") else emptyList(), 0, { index -> onSessionClick(listOf("Race", "Qualifying", "Sprint", "Sprint Qualifying")[index]) }) }
+                    item { ScrollablePills(listOf("Race", "Qualifying") + if (race.isSprintWeekend) listOf("Sprint", "Sprint Qualifying") else emptyList(), 0, { index -> onSessionClick(listOf("Race", "Qualifying", "Sprint", "Sprint Qualifying")[index]) }, navigates = true) }
                     if (roundResults?.raceResults.isNullOrEmpty()) item { RDState(if (raceIsCompleted) "Results not published" else "Race yet to start", "Classification will appear when the session results are available.") }
                     else items(roundResults!!.raceResults.size) { index -> RaceResultRow(roundResults.raceResults[index], index, fastestLapDriverCode = telemetry.fastestLaps.firstOrNull()?.driverCode.orEmpty()) }
                 }
@@ -252,9 +252,7 @@ fun RaceDetailScreen(
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
                                 .then(
-                                    if (canExpand) Modifier.clickable {
-                                        onSessionClick(session.name)
-                                    } else Modifier
+                                    if (canExpand) Modifier.clickable(onClick = rememberHapticClick { onSessionClick(session.name) }) else Modifier
                                 )
                         ) {
                             Row(
@@ -697,7 +695,7 @@ fun RaceResultRow(
             }
             if (onShareClick != null) {
                 Spacer(Modifier.width(4.dp))
-                IconButton(onClick = onShareClick) {
+                IconButton(onClick = rememberHapticClick(onClick = onShareClick)) {
                     Icon(
                         imageVector = Icons.Filled.Share,
                         contentDescription = "Share result",

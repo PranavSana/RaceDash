@@ -171,6 +171,10 @@ class DashboardViewModel(
         .map { it.themeMode }
         .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.themeMode)
 
+    val hapticsEnabled: StateFlow<Boolean> = settingsPreferences.settings
+        .map { it.haptics }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.haptics)
+
     val notificationPrefs: StateFlow<NotificationPrefs> = notificationPreferences.prefs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPrefs())
 
@@ -179,6 +183,9 @@ class DashboardViewModel(
     }
     fun toggleLocalTime() {
         viewModelScope.launch { settingsPreferences.setUseLocalTime(!useLocalTime.value) }
+    }
+    fun toggleHaptics() {
+        viewModelScope.launch { settingsPreferences.setHaptics(!hapticsEnabled.value) }
     }
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settingsPreferences.setThemeMode(mode) }

@@ -64,18 +64,21 @@ class MainActivity : ComponentActivity() {
             )
 
             val themeMode by dashboardViewModel.themeMode.collectAsStateWithLifecycle()
+            val hapticsEnabled by dashboardViewModel.hapticsEnabled.collectAsStateWithLifecycle()
 
             RaceDashTheme(themeMode = themeMode) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    App(
-                        repository = repository,
-                        dashboardViewModel = dashboardViewModel,
-                        pendingWidgetIntent = pendingWidgetIntent,
-                        onWidgetIntentConsumed = { pendingWidgetIntent = null }
-                    )
+                ProvideRDHaptics(hapticsEnabled) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        App(
+                            repository = repository,
+                            dashboardViewModel = dashboardViewModel,
+                            pendingWidgetIntent = pendingWidgetIntent,
+                            onWidgetIntentConsumed = { pendingWidgetIntent = null }
+                        )
+                    }
                 }
             }
         }
@@ -102,7 +105,7 @@ fun RouteFallbackState(
             @OptIn(ExperimentalMaterial3Api::class)
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = rememberHapticClick(RDHaptic.Tick, onBack)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },
@@ -437,7 +440,8 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             items.forEach { (tab, icon, label) ->
                 val active = selectedTab == tab
-                Column(Modifier.weight(1f).heightIn(min = 58.dp).semantics { selected = active }.clickable(role = Role.Tab) { onTabSelected(tab) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                val select = rememberHapticSelect(active) { onTabSelected(tab) }
+                Column(Modifier.weight(1f).heightIn(min = 58.dp).semantics { selected = active }.clickable(role = Role.Tab, onClick = select), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.width(18.dp).height(2.dp).background(if (active) RD.Red else Color.Transparent))
                     Spacer(Modifier.height(10.dp))
                     Icon(icon, null, Modifier.size(21.dp), tint = if (active) ink else ink.copy(alpha = .44f))

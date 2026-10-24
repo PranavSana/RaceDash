@@ -29,7 +29,7 @@ fun RacesScreen(viewModel: DashboardViewModel, onRaceClick: (Int) -> Unit, spoil
     Column(Modifier.fillMaxSize()) {
         RDTopBar("$season Calendar")
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(HistoricalRepository.seasons(year)) { y -> PillButton("$y", { season = y }, primary = season == y) }
+            items(HistoricalRepository.seasons(year)) { y -> PillButton("$y", { season = y }, primary = season == y, selected = season == y) }
         }
         if (season != year) { HistoricalSeason(season) { onHistoricalRaceClick(it, season) }; return@Column }
         if (races.isEmpty()) {
@@ -53,7 +53,7 @@ fun RacesScreen(viewModel: DashboardViewModel, onRaceClick: (Int) -> Unit, spoil
             val visible = races.filter { filter == 0 || if (filter == 1) it.status != SessionStatus.COMPLETED else it.status == SessionStatus.COMPLETED }
             items(visible, key = { it.id }) { r ->
                 val winner = results[r.round]?.raceResults?.firstOrNull { it.position == 1 }
-                RDCard(Modifier.fillMaxWidth().clickable { onRaceClick(r.id) }) {
+                RDCard(Modifier.fillMaxWidth().clickable(onClick = rememberHapticClick { onRaceClick(r.id) })) {
                     Row(Modifier.fillMaxWidth().background(if (r.id == next?.id) RD.Red.copy(alpha = .08f) else androidx.compose.ui.graphics.Color.Transparent).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         RDCircuit(r.circuitName, Modifier.size(46.dp))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

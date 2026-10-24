@@ -172,8 +172,8 @@ fun DriverProfileScreen(
             // Race / Qualifying toggle: one list at a time instead of two long ones
             item {
                 Row(Modifier.padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Races", { showQualifying = false }, primary = !showQualifying)
-                    PillButton("Qualifying", { showQualifying = true }, primary = showQualifying)
+                    PillButton("Races", { showQualifying = false }, primary = !showQualifying, selected = !showQualifying)
+                    PillButton("Qualifying", { showQualifying = true }, primary = showQualifying, selected = showQualifying)
                 }
                 Spacer(Modifier.height(8.dp))
             }

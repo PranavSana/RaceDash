@@ -136,7 +136,7 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
             }
             items(live.drop(3), key = { it.driverCode }) { d ->
                 val driver = identity(d)
-                RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = { onDriverClick(driver) }, onLongClick = { if (!spoilerFreeMode) sharing = driver })) {
+                RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = rememberHapticClick { onDriverClick(driver) }, onLongClick = { if (!spoilerFreeMode) sharing = driver })) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (spoilerFreeMode) "—" else "${d.position}", color = RD.tertiary, fontSize = 13.sp, modifier = Modifier.width(22.dp))
                         RDPortrait(if (spoilerFreeMode) emptyList() else profiles[d.driverCode]?.headshots.orEmpty(), if (spoilerFreeMode) "?" else d.driverCode, driver.teamColor, Modifier.padding(start = 12.dp).size(42.dp))

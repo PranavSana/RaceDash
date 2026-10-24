@@ -20,6 +20,7 @@ fun SettingsScreen(viewModel: DashboardViewModel) {
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val updated by viewModel.lastUpdated.collectAsStateWithLifecycle()
     val prefs by viewModel.notificationPrefs.collectAsStateWithLifecycle()
+    val haptics by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "—" }
@@ -34,10 +35,10 @@ fun SettingsScreen(viewModel: DashboardViewModel) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(ThemeMode.LIGHT, ThemeMode.GREY, ThemeMode.AMOLED).forEach { mode ->
-                            PillButton(mode.label, { viewModel.setThemeMode(mode) }, Modifier.weight(1f), primary = theme == mode, horizontalPadding = 8.dp)
+                            PillButton(mode.label, { viewModel.setThemeMode(mode) }, Modifier.weight(1f), primary = theme == mode, horizontalPadding = 8.dp, selected = theme == mode)
                         }
                     }
-                    PillButton("System", { viewModel.setThemeMode(ThemeMode.SYSTEM) }, Modifier.fillMaxWidth(), primary = theme == ThemeMode.SYSTEM)
+                    PillButton("System", { viewModel.setThemeMode(ThemeMode.SYSTEM) }, Modifier.fillMaxWidth(), primary = theme == ThemeMode.SYSTEM, selected = theme == ThemeMode.SYSTEM)
                     Caption("System follows device appearance.", maxLines = 2)
                 }
             }
@@ -45,6 +46,11 @@ fun SettingsScreen(viewModel: DashboardViewModel) {
             RDCard(Modifier.padding(horizontal = 16.dp)) {
                 SettingToggle("Spoiler-free mode", if (spoiler) "Results, names and photos are hidden" else "Standings shown normally", spoiler) { viewModel.toggleSpoilerFree() }
                 SettingToggle("Session times", if (local) "Showing your local time" else "Showing the track's local time", local) { viewModel.toggleLocalTime() }
+            }
+            SectionHeader("Feedback")
+            RDCard(Modifier.padding(horizontal = 16.dp)) {
+                // Turning Haptics back on confirms itself; the Android touch-feedback setting still decides the result.
+                SettingToggle("Haptics", if (haptics) "Subtle feedback on taps and switches" else "Off", haptics, confirmsWhenEnabled = true) { viewModel.toggleHaptics() }
             }
             SectionHeader("Notifications")
             RDCard(Modifier.padding(horizontal = 16.dp)) {
@@ -66,8 +72,14 @@ fun SettingsScreen(viewModel: DashboardViewModel) {
     }
 }
 
-@Composable private fun SettingToggle(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).heightIn(min = 68.dp).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable private fun SettingToggle(title: String, description: String, checked: Boolean, confirmsWhenEnabled: Boolean = false, onChange: (Boolean) -> Unit) {
+    val haptics = rememberRDHaptics()
+    val change: (Boolean) -> Unit = { on ->
+        // One Snap per switch; the Haptics row itself may confirm ON even though it is still off at tap time.
+        haptics.snap(on, ignoreAppSetting = confirmsWhenEnabled && on)
+        onChange(on)
+    }
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = change).heightIn(min = 68.dp).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = RD.ink); Caption(description, Modifier.padding(top = 3.dp), maxLines = 3) }
         Spacer(Modifier.width(14.dp))
         Box(Modifier.width(36.dp).height(21.dp).background(if (checked) RD.Red else RD.ink.copy(alpha = .15f), RoundedCornerShape(12.dp)).padding(3.dp)) { Box(Modifier.size(15.dp).align(if (checked) Alignment.CenterEnd else Alignment.CenterStart).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(50))) }

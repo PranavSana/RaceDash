@@ -156,7 +156,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     race.sessions.sortedBy { it.dateTime }.forEachIndexed { index, s ->
         val date = if (local || race.gmtOffsetSeconds == null) s.dateTime else s.dateTime.toTrackTime(race.gmtOffsetSeconds)
         if (index > 0) HorizontalDivider(color = RD.hair)
-        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).then(if (s == next) Modifier.drawBehind { drawLine(RD.Red, androidx.compose.ui.geometry.Offset(0f, 10.dp.toPx()), androidx.compose.ui.geometry.Offset(0f, size.height - 10.dp.toPx()), 2.dp.toPx()) } else Modifier).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = rememberHapticClick(onClick = onClick)).heightIn(min = 64.dp).then(if (s == next) Modifier.drawBehind { drawLine(RD.Red, androidx.compose.ui.geometry.Offset(0f, 10.dp.toPx()), androidx.compose.ui.geometry.Offset(0f, size.height - 10.dp.toPx()), 2.dp.toPx()) } else Modifier).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(44.dp)) { Text(date.format(DateTimeFormatter.ofPattern("EEE")).uppercase(), fontSize = 10.sp, color = RD.tertiary); Text("${date.dayOfMonth}", fontSize = 19.sp, color = RD.ink) }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(s.name, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium); Caption("${date.format(DateTimeFormatter.ofPattern("HH:mm"))} · ${if (local) "your time" else "track time"}", maxLines = 2) }
             StatusPill(when { s.statusAt(now) == SessionStatus.LIVE -> "Live"; s == next -> "Next"; s.statusAt(now) == SessionStatus.COMPLETED -> "Done"; s.statusAt(now) == SessionStatus.CANCELLED -> "Cancelled"; else -> date.format(DateTimeFormatter.ofPattern("d MMM")) }, highlighted = s == next)
@@ -213,7 +213,7 @@ internal class HomeLabelFit(val size: TextUnit, val spacing: TextUnit)
 }
 
 @Composable internal fun HomeLeader(label: String, name: String, sub: String, points: String, gap: String, labelFit: HomeLabelFit, modifier: Modifier, onClick: () -> Unit, avatar: @Composable () -> Unit) {
-    RDCard(modifier.semantics(mergeDescendants = true) {}.clickable(onClick = onClick)) {
+    RDCard(modifier.semantics(mergeDescendants = true) {}.clickable(onClick = rememberHapticClick(onClick = onClick))) {
         Column(Modifier.padding(12.dp)) {
             Text(label.uppercase(), color = RD.secondary, fontSize = labelFit.size, fontWeight = FontWeight.Medium, letterSpacing = labelFit.spacing, maxLines = 1, softWrap = false)
             Spacer(Modifier.height(12.dp))
@@ -229,5 +229,5 @@ internal class HomeLabelFit(val size: TextUnit, val spacing: TextUnit)
     }
 }
 @Composable private fun HomeShortcut(title: String, detail: String, symbol: String, modifier: Modifier, onClick: () -> Unit) {
-    RDCard(modifier.clickable(onClick = onClick)) { Column(Modifier.padding(14.dp)) { Text(symbol, color = RD.RedHi, fontSize = 22.sp); Spacer(Modifier.height(22.dp)); Text(title, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Caption(detail, maxLines = 2) } }
+    RDCard(modifier.clickable(onClick = rememberHapticClick(onClick = onClick))) { Column(Modifier.padding(14.dp)) { Text(symbol, color = RD.RedHi, fontSize = 22.sp); Spacer(Modifier.height(22.dp)); Text(title, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Caption(detail, maxLines = 2) } }
 }

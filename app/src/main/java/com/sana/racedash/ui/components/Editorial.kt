@@ -58,7 +58,7 @@ fun RaceDashLogo(modifier: Modifier = Modifier) {
 fun SectionHeader(title: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().padding(top = 14.dp)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClick = rememberHapticClick(onClick = onClick)) else Modifier)
             .heightIn(min = 48.dp)
             .padding(horizontal = ScreenPadding),
         verticalAlignment = Alignment.CenterVertically
@@ -76,13 +76,17 @@ fun Caption(text: String, modifier: Modifier = Modifier, color: Color = Material
     Text(text, fontSize = 13.sp, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier)
 }
 
-/** Primary pill action (white fill, black label) or secondary (grey fill). Min 48dp tall = comfortable tap target. */
+/**
+ * Primary pill action (white fill, black label) or secondary (grey fill). Min 48dp tall = comfortable tap target.
+ * [selected] == null is a plain action (Click); non-null makes it a selector (Tick, silent when already selected).
+ */
 @Composable
-fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, accent: Boolean = false, horizontalPadding: Dp = 20.dp) {
+fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, accent: Boolean = false, horizontalPadding: Dp = 20.dp, selected: Boolean? = null) {
+    val tap = if (selected == null) rememberHapticClick(onClick = onClick) else rememberHapticSelect(selected, onClick)
     val bg = when { accent -> AccentRed; primary -> MaterialTheme.colorScheme.onBackground; else -> MaterialTheme.colorScheme.surfaceVariant }
     val fg = when { accent -> Color.White; primary -> MaterialTheme.colorScheme.background; else -> MaterialTheme.colorScheme.onSurface }
     Box(
-        modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = onClick).padding(horizontal = horizontalPadding),
+        modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = tap).padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
     ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg, maxLines = 1, softWrap = false) }
 }
@@ -96,7 +100,7 @@ private fun Modifier.clip48(bg: Color) = this.then(
  * selected pill fully on screen (scrolling it into view only when it is partly or fully hidden).
  */
 @Composable
-fun ScrollablePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun ScrollablePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, navigates: Boolean = false) {
     val state = rememberLazyListState()
     LaunchedEffect(selected, labels) {
         if (selected !in labels.indices) return@LaunchedEffect
@@ -107,7 +111,8 @@ fun ScrollablePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
         if (!fullyVisible) state.animateScrollToItem(selected)
     }
     LazyRow(state = state, modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(labels) { i, label -> PillButton(label, { onSelect(i) }, primary = i == selected) }
+        // Pills that open another screen are actions (Click) even though one looks highlighted.
+        itemsIndexed(labels) { i, label -> PillButton(label, { onSelect(i) }, primary = i == selected, selected = if (navigates) null else i == selected) }
     }
 }
 

@@ -250,7 +250,7 @@ private fun DriverSelectorDropdown(
                             overflow = TextOverflow.Ellipsis
                         )
                     },
-                    onClick = {
+                    onClick = rememberHapticClick(RDHaptic.Tick) {
                         onSelected(driver)
                         expanded = false
                     }

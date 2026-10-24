@@ -66,8 +66,10 @@ fun RDDisplay(text: String, modifier: Modifier = Modifier, size: Int = 58, cente
 @Composable
 fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = LocalRDHome.current, onProfile: () -> Unit = LocalRDProfile.current) {
     var menu by remember { mutableStateOf(false) }
+    val leading = rememberHapticClick(RDHaptic.Tick, onBack ?: onHome)
+    val openMenu = rememberHapticClick(RDHaptic.Tick) { menu = true }
     Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(RD.top, RD.top.copy(alpha = .94f), RD.top.copy(alpha = 0f)))).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = if (onBack == null) "Home" else "Back", onClick = onBack ?: onHome), Alignment.Center) {
+        Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = if (onBack == null) "Home" else "Back", onClick = leading), Alignment.Center) {
             Box(Modifier.size(38.dp).background(if (onBack == null) Color(0xFFF6F6F7) else RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) {
                 if (onBack != null) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", Modifier.size(18.dp), tint = RD.ink)
                 else Row { Text("R", color = RD.Red, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold); Text("D", color = Color(0xFF111113), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
@@ -75,7 +77,7 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = L
         }
         Text(title, Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box {
-            Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Open menu") { menu = true }, Alignment.Center) {
+            Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Open menu", onClick = openMenu), Alignment.Center) {
                 Box(Modifier.size(38.dp).background(RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) { Icon(Icons.Outlined.Menu, "Open menu", Modifier.size(18.dp), tint = RD.ink) }
             }
 
@@ -232,7 +234,8 @@ fun RDTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifie
     }
     androidx.compose.foundation.lazy.LazyRow(state = state, modifier = modifier.fillMaxWidth()) {
         items(labels.size) { index ->
-            Column(Modifier.heightIn(min = 48.dp).clickable(role = Role.Tab) { onSelect(index) }.semantics { this.selected = index == selected }, horizontalAlignment = Alignment.CenterHorizontally) {
+            val select = rememberHapticSelect(index == selected) { onSelect(index) }
+            Column(Modifier.heightIn(min = 48.dp).clickable(role = Role.Tab, onClick = select).semantics { this.selected = index == selected }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(labels[index], Modifier.padding(horizontal = 16.dp, vertical = 14.dp), color = if (index == selected) RD.ink else RD.secondary, fontSize = 13.sp, maxLines = 1)
                 Box(Modifier.width(40.dp).height(2.dp).background(if (index == selected) RD.Red else Color.Transparent))
             }

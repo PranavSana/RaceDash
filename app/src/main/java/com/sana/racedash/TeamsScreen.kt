@@ -225,7 +225,7 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
             }
             items(standings, key = { it.teamName }) { s ->
                 val team = teams.find { ConstructorBrand.resolve(it.id).id == ConstructorBrand.resolve(s.teamName).id }
-                if (team != null) RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = { onTeamClick(team) }, onLongClick = { if (!spoiler) sharing = team })) {
+                if (team != null) RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = rememberHapticClick { onTeamClick(team) }, onLongClick = { if (!spoiler) sharing = team })) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 106.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(4.dp).height(84.dp).background(team.color))
                         Column(Modifier.weight(1f).padding(14.dp)) {

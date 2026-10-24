@@ -1,5 +1,7 @@
 package com.sana.racedash
 
+import com.sana.racedash.ui.components.RDHaptic
+import com.sana.racedash.ui.components.rememberHapticClick
 import com.sana.racedash.ui.components.readableTeamColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -60,7 +62,7 @@ private fun DriverChipRow(order: List<String>, teamOf: (String) -> String, selec
             val color = getTeamColor(teamOf(code))
             FilterChip(
                 selected = code in selected.value,
-                onClick = { selected.value = if (code in selected.value) selected.value - code else selected.value + code },
+                onClick = rememberHapticClick(RDHaptic.Tick) { selected.value = if (code in selected.value) selected.value - code else selected.value + code },
                 label = { Text(code, fontWeight = FontWeight.Bold, fontSize = 13.sp) },
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.25f), selectedLabelColor = color)
             )

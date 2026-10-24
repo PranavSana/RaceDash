@@ -56,8 +56,8 @@ fun HistoricalSeason(year: Int, onRaceClick: (HistMeeting) -> Unit) {
         item {
             SectionHeader("$year standings")
             Row(Modifier.padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Drivers", { teams = false }, primary = !teams)
-                PillButton("Teams", { teams = true }, primary = teams)
+                PillButton("Drivers", { teams = false }, primary = !teams, selected = !teams)
+                PillButton("Teams", { teams = true }, primary = teams, selected = teams)
             }
             Spacer(Modifier.height(8.dp))
             Loaded(year to teams, { if (teams) HistoricalRepository.teamStandings(year) else HistoricalRepository.driverStandings(year) }) { rows ->
@@ -94,7 +94,7 @@ fun HistoricalSeason(year: Int, onRaceClick: (HistMeeting) -> Unit) {
 @Composable
 private fun HistMeetingRow(m: HistMeeting, onClick: () -> Unit) {
     Column {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = rememberHapticClick(onClick = onClick)).heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
                 SubcomposeAsyncImage(
                     model = m.circuitImage.ifBlank { null }, contentDescription = "${m.circuit} layout", contentScale = ContentScale.Fit,

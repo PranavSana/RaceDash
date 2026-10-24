@@ -44,10 +44,11 @@ fun DriverTile(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
+    val tap = rememberHapticClick(onClick = onClick)
     Box(
         modifier.clip(TileShape).border(1.dp, Hairline, TileShape)
             .background(Brush.verticalGradient(listOf(teamColor.copy(alpha = 0.85f), teamColor.copy(alpha = 0.25f), Color(0xFF111111))))
-            .combinedClickable(onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(onLongClick = onLongClick, onClick = tap)
     ) {
         val badge: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
@@ -86,10 +87,11 @@ fun TeamTile(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
+    val tap = rememberHapticClick(onClick = onClick)
     Box(
         modifier.clip(TileShape).border(1.dp, Hairline, TileShape)
             .background(Brush.linearGradient(listOf(teamColor.copy(alpha = 0.8f), teamColor.copy(alpha = 0.2f), Color(0xFF111111))))
-            .combinedClickable(onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(onLongClick = onLongClick, onClick = tap)
     ) {
         TeamCarImage(teamId, Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.82f).fillMaxHeight(0.62f).padding(end = 8.dp))
         Column(Modifier.align(Alignment.TopStart).padding(16.dp)) {
