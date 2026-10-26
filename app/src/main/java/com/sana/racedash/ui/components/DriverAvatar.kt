@@ -46,7 +46,7 @@ fun HeadshotImage(
 
 /**
  * Circular driver headshot. Falls back to the driver code on the team colour when no image loads,
- * while loading, or when [showPhoto] is false.
+ * including while loading.
  */
 @Composable
 fun DriverAvatar(
@@ -54,13 +54,12 @@ fun DriverAvatar(
     code: String,
     teamColor: Color,
     size: Dp,
-    modifier: Modifier = Modifier,
-    showPhoto: Boolean = true
+    modifier: Modifier = Modifier
 ) {
     val fallback: @Composable () -> Unit = {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Text(
-                text = if (showPhoto) code else "?",
+                text = code,
                 fontSize = (size.value * 0.28f).sp,
                 fontWeight = FontWeight.Bold,
                 color = teamColor
@@ -73,7 +72,7 @@ fun DriverAvatar(
         border = BorderStroke(1.5.dp, teamColor.copy(alpha = 0.6f)),
         modifier = modifier.size(size)
     ) {
-        if (showPhoto && headshots.isNotEmpty()) {
+        if (headshots.isNotEmpty()) {
             HeadshotImage(headshots, code, Modifier.size(size), fallback = fallback)
         } else fallback()
     }

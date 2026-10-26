@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import com.sana.racedash.legal.LegalDocuments
+import com.sana.racedash.legal.LocalRDLegal
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.semantics.Role
@@ -15,6 +19,7 @@ import com.sana.racedash.ui.components.*
 
 @Composable
 fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountViewModel: com.sana.racedash.community.AccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
+    val onLegal = LocalRDLegal.current
     val local by viewModel.useLocalTime.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val updated by viewModel.lastUpdated.collectAsStateWithLifecycle()
@@ -57,6 +62,18 @@ fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountVie
                 SettingToggle("Qualifying", "1 hour before qualifying", prefs.notifyQualifying) { viewModel.setNotifyQualifying(it); reschedule(prefs.copy(notifyQualifying = it)) }
                 SettingToggle("Sprint", "1 hour before the sprint", prefs.notifySprint) { viewModel.setNotifySprint(it); reschedule(prefs.copy(notifySprint = it)) }
                 SettingToggle("Sprint qualifying", "1 hour before sprint qualifying", prefs.notifySprintQualifying) { viewModel.setNotifySprintQualifying(it); reschedule(prefs.copy(notifySprintQualifying = it)) }
+            }
+            SectionHeader("Privacy & Legal")
+            RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                LegalDocuments.documents.forEachIndexed { index, document ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button,
+                        onClick = rememberHapticClick { onLegal(document.route) }).padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(document.title, Modifier.weight(1f), color = RD.ink, fontSize = 13.sp)
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.padding(start = 8.dp).size(18.dp), tint = RD.secondary)
+                    }
+                    if (index < LegalDocuments.documents.lastIndex) HorizontalDivider(color = RD.hair)
+                }
             }
             SectionHeader("About")
             RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {

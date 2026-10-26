@@ -1,4 +1,49 @@
 {
-  "functions": [{"source": "functions", "codebase": "community", "runtime": "python312", "ignore": ["venv", ".venv", "__pycache__", "*.pyc"]}],
-  "firestore": {"rules": "firestore.rules", "indexes": "firestore.indexes.json"}
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "community",
+      "runtime": "python312",
+      "ignore": [
+        "venv",
+        ".venv",
+        "__pycache__",
+        "*.pyc"
+      ]
+    }
+  ],
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "hosting": {
+    "public": "legal-site/public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "predeploy": [
+      "python3 tools/generate_legal_site.py --release"
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'none'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -33,15 +33,15 @@ data class CommunityRace(
 }
 
 data class CommunityReview(
-    val uid: String, val username: String, val halfSteps: Int, val text: String,
+    val id: String, val authorUid: String, val username: String, val halfSteps: Int, val text: String,
     val createdMillis: Long, val updatedMillis: Long, val deleted: Boolean,
-    val commentCount: Long, val rootCommentCount: Long
+    val commentCount: Long, val rootCommentCount: Long, val hidden: Boolean = false
 )
 
 data class CommunityComment(
     val id: String, val authorUid: String, val username: String, val parentId: String,
     val text: String, val createdMillis: Long, val updatedMillis: Long,
-    val deleted: Boolean, val childCount: Long
+    val deleted: Boolean, val childCount: Long, val hidden: Boolean = false
 )
 
 enum class RatingSort(val label: String, val field: String, val ascending: Boolean = false) {

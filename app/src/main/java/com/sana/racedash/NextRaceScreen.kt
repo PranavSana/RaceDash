@@ -224,7 +224,7 @@ fun DashboardScreen(
                         DriverTile(
                             position = s.position, movement = s.movement, firstName = s.firstName, lastName = s.lastName,
                             points = s.points.toInt().toString(), code = s.driverCode, teamColor = getTeamColorById(s.constructorId),
-                            headshots = profiles[s.driverCode]?.headshots.orEmpty(), showDetails = true,
+                            headshots = profiles[s.driverCode]?.headshots.orEmpty(),
                             modifier = Modifier.width(168.dp).height(232.dp)
                         ) { onDriverClick(s.driverCode) }
                     }

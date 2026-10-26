@@ -15,7 +15,7 @@ import com.sana.racedash.ui.components.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountSheet(viewModel: AccountViewModel, onDismiss: () -> Unit) {
+fun AccountSheet(viewModel: AccountViewModel, dismissWhenReady: Boolean = true, onDismiss: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var email by remember { mutableStateOf("") }
@@ -24,7 +24,7 @@ fun AccountSheet(viewModel: AccountViewModel, onDismiss: () -> Unit) {
     var create by remember { mutableStateOf(false) }
     var reset by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.clearMessage() }
-    LaunchedEffect(state.canParticipate) { if (state.canParticipate) onDismiss() }
+    LaunchedEffect(state.canParticipate) { if (dismissWhenReady && state.canParticipate) onDismiss() }
     ModalBottomSheet(
         onDismissRequest = { if (!state.busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)
@@ -35,7 +35,7 @@ fun AccountSheet(viewModel: AccountViewModel, onDismiss: () -> Unit) {
             RDDisplay(if (state.uid != null) "Choose your username" else if (reset) "Reset password" else if (create) "Create account" else "Sign in", size = 28)
             if (state.loading) CommunityLoading()
             else if (state.uid != null) {
-                Caption("Your only public identity. 1–12 letters, numbers or underscores. You can’t change it later.", maxLines = 4)
+                Caption("Your public display name. 1–12 letters, numbers or underscores. You can’t change it later.", maxLines = 4)
                 CommunityField(username, { if (it.trim().length <= 12) username = it; viewModel.clearMessage() }, "Username", enabled = !state.busy)
                 AccountAction("Use username", state.busy || username.isBlank()) { viewModel.claim(username) }
             } else {
@@ -63,7 +63,10 @@ fun AccountSheet(viewModel: AccountViewModel, onDismiss: () -> Unit) {
             }
             state.message?.let { Text(it, color = RD.ink) }
             TextButton(onClick = onDismiss, enabled = !state.busy) { Text("Continue browsing") }
-            Caption("Your email stays private. Only your RaceDash username appears with community posts.", maxLines = 3)
+            val onLegal = com.sana.racedash.legal.LocalRDLegal.current
+            TextButton(onClick = { onLegal("privacy") }) { Text("Privacy Policy") }
+            TextButton(onClick = { onLegal("terms") }) { Text("Terms of Use") }
+            Caption("Your email stays private. Your RaceDash username is displayed with Community posts.", maxLines = 3)
         }
     }
 }
@@ -107,8 +110,10 @@ fun CommunityAccountSection(viewModel: AccountViewModel) {
                 Text(state.username?.let { "@$it" } ?: "Choose a username to participate", color = RD.ink)
                 if (state.username == null) PillButton("Choose username", { show = true }, primary = false)
                 TextButton(onClick = { viewModel.signOut(context) }, enabled = !state.busy) { Text("Sign out") }
+                DeleteAccountAction(viewModel)
             }
             state.error?.let { Caption(it, maxLines = 3) }
+            state.message?.let { Caption(it, maxLines = 5) }
         }
     }
     if (show) AccountSheet(viewModel) { show = false }

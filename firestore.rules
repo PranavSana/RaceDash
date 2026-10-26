@@ -3,12 +3,26 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Only the authenticated callable service and trusted catalog sync may write.
     match /communityUsers/{uid} { allow read: if true; allow write: if false; }
+    // Consent, moderation state, uniqueness and block relationships are owner-private.
+    match /communityAccounts/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+      match /ratings/{raceId} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
+      match /blocks/{targetUid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+    // Reports, archives, audit events and deletion jobs use the deny-all fallback.
     match /communityUsernames/{name} { allow read, write: if false; }
     match /communityCatalog/{id} { allow read: if true; allow write: if false; }
     match /communityRaces/{raceId} {
       allow read: if resource.data.completed == true;
       allow write: if false;
-      match /reviews/{uid} {
+      match /reviews/{reviewId} {
         allow read: if get(/databases/$(database)/documents/communityRaces/$(raceId)).data.completed == true;
         allow write: if false;
         match /comments/{commentId} {

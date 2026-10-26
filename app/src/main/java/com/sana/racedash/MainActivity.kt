@@ -42,6 +42,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.sana.racedash.community.*
+import com.sana.racedash.legal.*
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.data.RaceIdentity
 import com.sana.racedash.ui.theme.RaceDashTheme
@@ -247,8 +248,10 @@ fun App(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: "home"
-    val sectionRoute = if (currentRoute == "settings") navController.previousBackStackEntry?.destination?.route.orEmpty() else currentRoute
+    var settingsSection by remember { mutableStateOf(BottomTab.HOME) }
+    val sectionRoute = currentRoute
     val highlightedTab = when {
+        currentRoute == "settings" || currentRoute.startsWith("legal/") -> settingsSection
         sectionRoute.startsWith("community_") -> BottomTab.COMMUNITY
         sectionRoute.startsWith("race_") || sectionRoute.startsWith("session_") || sectionRoute.startsWith("history_") || sectionRoute.startsWith("catalog_race") -> BottomTab.RACES
         sectionRoute.startsWith("driver_") || sectionRoute == "head_to_head" -> BottomTab.DRIVERS
@@ -256,7 +259,13 @@ fun App(
         else -> selectedTab
     }
 
-    CompositionLocalProvider(LocalRDSettings provides { navController.navigate("settings") { launchSingleTop = true } }) {
+    CompositionLocalProvider(
+        LocalRDSettings provides { settingsSection = highlightedTab; navController.navigate("settings") { launchSingleTop = true } },
+        LocalRDLegal provides { document ->
+            if (!currentRoute.startsWith("legal/") && currentRoute != "settings") settingsSection = highlightedTab
+            navController.navigate("legal/$document") { launchSingleTop = true }
+        }
+    ) {
     Scaffold(bottomBar = { BottomNavBar(highlightedTab) { selectedTab = it; navController.popBackStack("home", false) } }, containerColor = Color.Transparent) { shellPadding ->
     NavHost(navController = navController, startDestination = "home", modifier = Modifier.background(RD.background).padding(shellPadding).consumeWindowInsets(shellPadding)) {
 
@@ -301,20 +310,23 @@ fun App(
             SettingsScreen(viewModel = dashboardViewModel, accountViewModel = accountViewModel,
                 onBack = { navController.popBackStack() })
         }
+        composable("legal/{document}", arguments = listOf(navArgument("document") { type = NavType.StringType })) { back ->
+            LegalDocumentScreen(back.arguments?.getString("document").orEmpty(), accountViewModel) { navController.popBackStack() }
+        }
         composable("community_race/{communityId}", arguments = listOf(navArgument("communityId") { type = NavType.StringType })) { back ->
             val raceId = back.arguments?.getString("communityId") ?: return@composable
             val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
             RaceCommunityScreen(communityViewModel, accountViewModel,
-                onDiscussion = { uid -> navController.navigate("community_discussion/$raceId/$uid") },
+                onDiscussion = { reviewId -> navController.navigate("community_discussion/$raceId/$reviewId") },
                 onRaceDetails = { openCatalogRace(raceId) },
                 onBack = { navController.popBackStack() })
         }
-        composable("community_discussion/{communityId}/{reviewUid}", arguments = listOf(
-            navArgument("communityId") { type = NavType.StringType }, navArgument("reviewUid") { type = NavType.StringType }
+        composable("community_discussion/{communityId}/{reviewId}", arguments = listOf(
+            navArgument("communityId") { type = NavType.StringType }, navArgument("reviewId") { type = NavType.StringType }
         )) { back ->
             val raceId = back.arguments?.getString("communityId") ?: return@composable
-            val reviewUid = back.arguments?.getString("reviewUid") ?: return@composable
-            val discussionViewModel: DiscussionViewModel = viewModel(factory = communityFactory { DiscussionViewModel(raceId, reviewUid) })
+            val reviewId = back.arguments?.getString("reviewId") ?: return@composable
+            val discussionViewModel: DiscussionViewModel = viewModel(factory = communityFactory { DiscussionViewModel(raceId, reviewId) })
             ReviewDiscussionScreen(discussionViewModel, accountViewModel) { navController.popBackStack() }
         }
 

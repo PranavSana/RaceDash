@@ -7,6 +7,9 @@ import com.sana.racedash.community.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
@@ -21,7 +24,12 @@ internal suspend fun <T> communityResult(block: suspend () -> T): kotlin.Result<
 fun communityError(error: Throwable): String = when ((error as? FirebaseFunctionsException)?.code) {
     FirebaseFunctionsException.Code.ALREADY_EXISTS -> "That username is taken. Try another."
     FirebaseFunctionsException.Code.UNAUTHENTICATED -> "Please sign in again to participate."
-    FirebaseFunctionsException.Code.FAILED_PRECONDITION -> "This action is unavailable. Refresh the race and check your username."
+    FirebaseFunctionsException.Code.FAILED_PRECONDITION -> when (((error as? FirebaseFunctionsException)?.details as? Map<*, *>)?.get("reason")) {
+        "recent-login-required" -> "Sign out and sign in again, then retry account deletion within five minutes."
+        "terms-required" -> "Accept the current Terms of Use and Community Guidelines before posting. Update RaceDash if newer documents are required."
+        "posting-restricted" -> "Community posting is restricted for this account."
+        else -> "This action is unavailable. Refresh the race and check your account."
+    }
     FirebaseFunctionsException.Code.PERMISSION_DENIED -> "You can only change your own content."
     FirebaseFunctionsException.Code.INVALID_ARGUMENT -> "Check your rating and text. The limit is 500 characters."
     else -> "Couldn’t connect to Community. Check your connection and try again."
@@ -58,7 +66,15 @@ class CommunityRepository {
         .whereEqualTo("sourceMeetingKey", meetingKey).limit(1).get(Source.SERVER).await().documents.firstOrNull()?.id
 
     fun raceFlow(raceId: String) = documentFlow(races.document(raceId), ::race)
-    fun reviewFlow(raceId: String, uid: String) = documentFlow(reviews(raceId).document(uid), ::review)
+    fun reviewFlow(raceId: String, id: String) = documentFlow(reviews(raceId).document(id), ::review)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun ownReviewFlow(raceId: String, uid: String): Flow<CommunityLoad<CommunityReview?>> =
+        documentFlow(store.collection("communityAccounts").document(uid).collection("ratings").document(raceId)) { it.getString("reviewId") }
+            .flatMapLatest { value -> when (value) {
+                CommunityLoad.Loading -> flowOf(CommunityLoad.Loading)
+                is CommunityLoad.Failed -> flowOf(value)
+                is CommunityLoad.Ready -> value.value?.let { reviewFlow(raceId, it) } ?: flowOf(CommunityLoad.Ready(null))
+            } }
 
     suspend fun reviewPage(raceId: String, cursor: DocumentSnapshot?) = page(
         reviews(raceId).whereEqualTo("feedVisible", true)
@@ -120,14 +136,14 @@ class CommunityRepository {
             d.getLong("ratingCount") ?: 0, d.getLong("writtenReviewCount") ?: 0)
     }
     private fun review(d: DocumentSnapshot) = CommunityReview(
-        d.id, d.getString("username").orEmpty(), d.getLong("ratingHalfSteps")?.toInt() ?: 0,
+        d.id, d.getString("authorUid").orEmpty(), d.getString("username").orEmpty(), d.getLong("ratingHalfSteps")?.toInt() ?: 0,
         d.getString("reviewText").orEmpty(), d.getTimestamp("createdAt")?.toDate()?.time ?: 0,
         d.getTimestamp("updatedAt")?.toDate()?.time ?: 0, d.getBoolean("deleted") == true,
-        d.getLong("commentCount") ?: 0, d.getLong("rootCommentCount") ?: 0
+        d.getLong("commentCount") ?: 0, d.getLong("rootCommentCount") ?: 0, d.getBoolean("hidden") == true
     )
     private fun comment(d: DocumentSnapshot) = CommunityComment(
         d.id, d.getString("authorUid").orEmpty(), d.getString("username").orEmpty(), d.getString("parentId").orEmpty(),
         d.getString("text").orEmpty(), d.getTimestamp("createdAt")?.toDate()?.time ?: 0,
-        d.getTimestamp("updatedAt")?.toDate()?.time ?: 0, d.getBoolean("deleted") == true, d.getLong("childCount") ?: 0
+        d.getTimestamp("updatedAt")?.toDate()?.time ?: 0, d.getBoolean("deleted") == true, d.getLong("childCount") ?: 0, d.getBoolean("hidden") == true
     )
 }

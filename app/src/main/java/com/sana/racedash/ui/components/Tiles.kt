@@ -39,7 +39,6 @@ fun DriverTile(
     code: String,
     teamColor: Color,
     headshots: List<String>,
-    showDetails: Boolean,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
@@ -52,10 +51,10 @@ fun DriverTile(
     ) {
         val badge: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                Text(if (showDetails) code else "?", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.25f))
+                Text(code, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.25f))
             }
         }
-        if (showDetails && headshots.isNotEmpty()) {
+        if (headshots.isNotEmpty()) {
             HeadshotImage(headshots, code, Modifier.fillMaxSize().padding(top = 28.dp), fallback = badge)
         } else badge()
         // black fade so text stays legible on any photo
@@ -63,12 +62,12 @@ fun DriverTile(
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))))
         Column(Modifier.align(Alignment.TopStart).padding(12.dp)) {
             Text("$position", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            if (showDetails) MoveChip(movement)
+            MoveChip(movement)
         }
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
             Text(firstName, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
-            Text(if (showDetails) lastName else "??????", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (showDetails) "$points pts" else "— pts", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+            Text(lastName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$points pts", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
         }
     }
 }

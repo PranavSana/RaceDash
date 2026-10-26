@@ -81,6 +81,8 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
             state.race is CommunityLoad.Loading -> CommunityLoading()
             state.race is CommunityLoad.Failed -> CommunityError((state.race as CommunityLoad.Failed).message, viewModel::start)
             race == null || !race.completed -> RDState("Discussion unavailable", "This Grand Prix has no community page available.")
+            account.uid != null && account.safetyLoading -> CommunityLoading()
+            account.uid != null && account.safetyError != null -> CommunityError(account.safetyError)
             else -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
@@ -97,9 +99,14 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
                             val review = result.value
                             if (review == null) item { RDState("Review unavailable", "This discussion could not be found.") }
                             else {
-                                item { CommunityReviewCard(review); CacheNotice(result.fromCache) }
+                                item {
+                                    CommunityReviewCard(review, blocked = review.authorUid in account.blocked,
+                                        actions = { CommunitySafetyMenu(accountViewModel, CommunityTarget(viewModel.raceId, review.id, review.authorUid)) })
+                                    CacheNotice(result.fromCache)
+                                }
                                 if (review.text.isNotBlank() || review.commentCount > 0) item {
-                                    PillButton("Add a comment", { reply("") }, Modifier.fillMaxWidth(), primary = false)
+                                    if (review.authorUid !in account.blocked && !review.hidden)
+                                        PillButton("Add a comment", { reply("") }, Modifier.fillMaxWidth(), primary = false)
                                 }
                                 if (state.error != null && composerId == null && deleteId == null) item { CommunityError(state.error) }
                                 items(rows, key = { it.key }) { row ->
@@ -116,22 +123,26 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
                                         is DiscussionRow.Comment -> {
                                             val comment = row.comment
                                             val collapsed = comment.id in state.collapsed
+                                            val blocked = comment.authorUid in account.blocked
                                             Row(Modifier.fillMaxWidth().padding(start = (row.depth.coerceAtMost(3) * 12).dp)) {
                                                 if (row.depth > 0) Box(Modifier.width(2.dp).height(48.dp).background(RD.hair))
                                                 Column(Modifier.weight(1f).padding(start = if (row.depth > 0) 8.dp else 0.dp)) {
                                                     RDCard(Modifier.fillMaxWidth()) {
                                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                            RDLabel("@${comment.username}")
+                                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                                RDLabel(if (blocked) "Blocked user" else if (comment.deleted || comment.hidden) "Community comment" else "@${comment.username}", Modifier.weight(1f))
+                                                                if (!comment.deleted && !comment.hidden) CommunitySafetyMenu(accountViewModel, CommunityTarget(viewModel.raceId, review.id, comment.authorUid, comment.id))
+                                                            }
                                                             Caption(communityDate(comment.createdMillis) + if (comment.updatedMillis > comment.createdMillis && !comment.deleted) " · edited" else "", maxLines = 2)
                                                             if (row.depth > 3) Caption("Reply in this thread · level ${row.depth + 1}", maxLines = 2)
-                                                            if (!collapsed) Text(if (comment.deleted) "Comment deleted" else comment.text, color = if (comment.deleted) RD.secondary else RD.ink)
+                                                            if (!collapsed) Text(when { blocked -> "Content from a blocked user is hidden."; comment.hidden -> "Comment removed by moderation"; comment.deleted -> "Comment deleted"; else -> comment.text }, color = if (blocked || comment.hidden || comment.deleted) RD.secondary else RD.ink)
                                                             // Actions wrap into two rows rather than squeezing deeply nested text.
-                                                            if (!collapsed) TextButton(onClick = { reply(comment.id) }) { Text("Reply") }
+                                                            if (!collapsed && !blocked && !comment.hidden && !review.hidden && review.authorUid !in account.blocked) TextButton(onClick = { reply(comment.id) }) { Text("Reply") }
                                                             if (!collapsed && account.uid == comment.authorUid && !comment.deleted) Row {
                                                                 TextButton(onClick = {
                                                                     viewModel.clearError(); parentId = comment.parentId; initialText = comment.text
                                                                     editing = true; composerId = comment.id
-                                                                }, enabled = !state.busy) { Text("Edit") }
+                                                                }, enabled = !state.busy && !comment.hidden) { Text("Edit") }
                                                                 TextButton(onClick = { viewModel.clearError(); deleteId = comment.id }, enabled = !state.busy) { Text("Delete") }
                                                             }
                                                             if (comment.childCount > 0) {
@@ -158,9 +169,10 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
         }
     }
     if (race?.completed == true && composerId != null) {
-        if (!account.canParticipate) AccountSheet(accountViewModel) { composerId = null }
-        else CommentComposer(composerId.orEmpty(), initialText, editing, state.busy, state.error,
-            onSave = { viewModel.save(composerId.orEmpty(), parentId, it, editing) }, onDismiss = { composerId = null })
+        ParticipationGate(accountViewModel, onDismiss = { composerId = null }) {
+            CommentComposer(composerId.orEmpty(), initialText, editing, state.busy, state.error,
+                onSave = { viewModel.save(composerId.orEmpty(), parentId, it, editing) }, onDismiss = { composerId = null })
+        }
     }
     if (deleteId != null) CommunityDeleteDialog("Delete this comment?", state.busy, state.error, { viewModel.delete(deleteId.orEmpty()) }) { deleteId = null }
 }

@@ -17,7 +17,7 @@ data class RaceCommunityState(
     val saved: Int = 0
 )
 
-class RaceCommunityViewModel(private val raceId: String) : ViewModel() {
+class RaceCommunityViewModel(val raceId: String) : ViewModel() {
     private val repository = CommunityRepository()
     private val mutable = MutableStateFlow(RaceCommunityState())
     val state = mutable.asStateFlow()
@@ -37,7 +37,7 @@ class RaceCommunityViewModel(private val raceId: String) : ViewModel() {
         ownJob?.cancel()
         mutable.update { it.copy(ownUid = userId, own = if (userId == null) CommunityLoad.Ready(null) else CommunityLoad.Loading) }
         if (userId != null) ownJob = viewModelScope.launch {
-            repository.reviewFlow(raceId, userId).collect { value -> mutable.update { it.copy(own = value) } }
+            repository.ownReviewFlow(raceId, userId).collect { value -> mutable.update { it.copy(own = value) } }
         }
     }
     fun refresh() {
@@ -51,7 +51,7 @@ class RaceCommunityViewModel(private val raceId: String) : ViewModel() {
         feedJob = viewModelScope.launch {
             communityResult { repository.reviewPage(raceId, cursor) }.onSuccess { page ->
                 cursor = page.cursor
-                mutable.update { it.copy(reviews = ((if (append) it.reviews else emptyList()) + page.items).distinctBy { r -> r.uid }, reviewsLoading = false, more = page.more) }
+                mutable.update { it.copy(reviews = ((if (append) it.reviews else emptyList()) + page.items).distinctBy { r -> r.id }, reviewsLoading = false, more = page.more) }
             }.onFailure { error -> mutable.update { it.copy(reviewsLoading = false, error = communityError(error)) } }
         }
     }

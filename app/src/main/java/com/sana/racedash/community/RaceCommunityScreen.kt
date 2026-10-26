@@ -59,11 +59,14 @@ fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: Acc
                                     RDCard(Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             if (own != null) {
-                                                RDLabel("Your rating · @${own.username}")
-                                                RatingStars(own.halfSteps / 2.0)
-                                                if (own.text.isNotBlank()) Text(own.text, color = RD.ink)
+                                                if (own.hidden) Caption("This contribution was removed by moderation.", maxLines = 3)
+                                                RDLabel("Your rating")
+                                                if (!own.hidden) {
+                                                    RatingStars(own.halfSteps / 2.0)
+                                                    if (own.text.isNotBlank()) Text(own.text, color = RD.ink)
+                                                }
                                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                    TextButton(onClick = { viewModel.clearError(); compose = true }, enabled = !state.busy) { Text("Edit") }
+                                                    TextButton(onClick = { viewModel.clearError(); compose = true }, enabled = !state.busy && !own.hidden) { Text("Edit") }
                                                     TextButton(onClick = { viewModel.clearError(); delete = true }, enabled = !state.busy) { Text("Delete") }
                                                 }
                                                 CacheNotice(ownResult.fromCache)
@@ -84,17 +87,22 @@ fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: Acc
                         if (!state.reviewsLoading && state.reviews.isEmpty() && state.error == null) item {
                             Caption("No written reviews yet. A rating can be posted without a review.", maxLines = 3)
                         }
-                        items(state.reviews, key = { it.uid }) { review ->
-                            CommunityReviewCard(review) { onDiscussion(review.uid) }
+                        if (account.uid != null && (account.safetyLoading || account.safetyError != null)) item {
+                            if (account.safetyLoading) CommunityLoading() else CommunityError(account.safetyError)
+                        } else items(state.reviews, key = { it.id }) { review ->
+                            CommunityReviewCard(review, blocked = review.authorUid in account.blocked,
+                                actions = { CommunitySafetyMenu(accountViewModel, CommunityTarget(viewModel.raceId, review.id, review.authorUid)) },
+                                onDiscussion = { onDiscussion(review.id) })
                         }
                         if (state.more) item { AccountAction(if (state.reviewsLoading) "Loading…" else "Load more reviews", state.reviewsLoading, viewModel::more) }
                     }
                 }
                 if (race != null && race.completed && compose) {
-                    if (!account.canParticipate) AccountSheet(accountViewModel) { compose = false }
-                    else if (state.ownUid == account.uid && state.own is CommunityLoad.Ready)
-                        ReviewComposer((state.own as CommunityLoad.Ready).value?.takeUnless { it.deleted }, state.busy, state.error, viewModel::save) { compose = false }
-                    else CommunityLoading()
+                    ParticipationGate(accountViewModel, onDismiss = { compose = false }) {
+                        if (state.ownUid == account.uid && state.own is CommunityLoad.Ready)
+                            ReviewComposer((state.own as CommunityLoad.Ready).value?.takeUnless { it.deleted }, state.busy, state.error, viewModel::save) { compose = false }
+                        else CommunityLoading()
+                    }
                 }
                 if (race != null && race.completed && delete) CommunityDeleteDialog("Delete your rating and review?", state.busy, state.error, viewModel::delete) { delete = false }
             }
@@ -103,13 +111,16 @@ fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: Acc
 }
 
 @Composable
-internal fun CommunityReviewCard(review: CommunityReview, onDiscussion: (() -> Unit)? = null) {
+internal fun CommunityReviewCard(review: CommunityReview, blocked: Boolean = false, actions: @Composable () -> Unit = {}, onDiscussion: (() -> Unit)? = null) {
     RDCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            RDLabel("@${review.username}")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                RDLabel(if (blocked) "Blocked user" else if (review.deleted || review.hidden) "Community contribution" else "@${review.username}", Modifier.weight(1f))
+                if (!review.deleted && !review.hidden) actions()
+            }
             Caption(communityDate(review.createdMillis) + if (review.updatedMillis > review.createdMillis) " · edited" else "", maxLines = 2)
-            if (!review.deleted && review.halfSteps > 0) RatingStars(review.halfSteps / 2.0)
-            Text(if (review.deleted || review.text.isBlank()) "Review deleted" else review.text, color = if (review.deleted || review.text.isBlank()) RD.secondary else RD.ink)
+            if (!blocked && !review.hidden && !review.deleted && review.halfSteps > 0) RatingStars(review.halfSteps / 2.0)
+            Text(when { blocked -> "Content from a blocked user is hidden."; review.hidden -> "Review removed by moderation"; review.deleted || review.text.isBlank() -> "Review deleted"; else -> review.text }, color = if (blocked || review.hidden || review.deleted || review.text.isBlank()) RD.secondary else RD.ink)
             if (onDiscussion != null) TextButton(onClick = onDiscussion) { Text("Discussion · ${review.commentCount} comments") }
         }
     }

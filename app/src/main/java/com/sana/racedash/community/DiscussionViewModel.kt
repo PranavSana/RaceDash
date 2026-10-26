@@ -20,7 +20,7 @@ data class DiscussionState(
     val busy: Boolean = false, val error: String? = null, val saved: Int = 0
 )
 
-class DiscussionViewModel(private val raceId: String, private val reviewUid: String) : ViewModel() {
+class DiscussionViewModel(val raceId: String, val reviewId: String) : ViewModel() {
     private val repository = CommunityRepository()
     private val mutable = MutableStateFlow(DiscussionState())
     val state = mutable.asStateFlow()
@@ -37,7 +37,7 @@ class DiscussionViewModel(private val raceId: String, private val reviewUid: Str
         stop()
         olderPages.clear(); cursors.clear()
         summaryJob = viewModelScope.launch { repository.raceFlow(raceId).collect { value -> mutable.update { it.copy(race = value) } } }
-        reviewJob = viewModelScope.launch { repository.reviewFlow(raceId, reviewUid).collect { value -> mutable.update { it.copy(review = value) } } }
+        reviewJob = viewModelScope.launch { repository.reviewFlow(raceId, reviewId).collect { value -> mutable.update { it.copy(review = value) } } }
         val expanded = state.value.branches.keys - state.value.collapsed
         (expanded + "").forEach(::expand)
     }
@@ -51,7 +51,7 @@ class DiscussionViewModel(private val raceId: String, private val reviewUid: Str
         if (listeners[parent]?.isActive == true && state.value.branches[parent]?.error == null) return
         listeners.remove(parent)?.cancel()
         listeners[parent] = viewModelScope.launch {
-            repository.branchFlow(raceId, reviewUid, parent).collect { result ->
+            repository.branchFlow(raceId, reviewId, parent).collect { result ->
                 when (result) {
                     CommunityLoad.Loading -> branch(parent) { it.copy(loading = true, error = null) }
                     is CommunityLoad.Failed -> branch(parent) { it.copy(loading = false, error = result.message) }
@@ -84,7 +84,7 @@ class DiscussionViewModel(private val raceId: String, private val reviewUid: Str
         if (current.loading || !current.more || pageJobs[parent]?.isActive == true) return
         branch(parent) { it.copy(loading = true, error = null) }
         pageJobs[parent] = viewModelScope.launch {
-            communityResult { repository.branchPage(raceId, reviewUid, parent, cursors[parent]) }.onSuccess { page ->
+            communityResult { repository.branchPage(raceId, reviewId, parent, cursors[parent]) }.onSuccess { page ->
                 cursors[parent] = page.cursor
                 olderPages[parent] = (olderPages[parent].orEmpty() + page.items).distinctBy { it.id }
                 branch(parent) { it.copy(comments = merge(parent), loading = false, more = page.more) }
@@ -106,7 +106,7 @@ class DiscussionViewModel(private val raceId: String, private val reviewUid: Str
         if (writeJob?.isActive == true) return
         writeJob = viewModelScope.launch {
             mutable.update { it.copy(busy = true, error = null) }
-            communityResult { repository.write(action, raceId, fields + ("reviewUid" to reviewUid)) }.onSuccess {
+            communityResult { repository.write(action, raceId, fields + ("reviewId" to reviewId)) }.onSuccess {
                 // Reload paged branches after edits/deletes so older pages cannot retain stale text.
                 val expanded = listeners.keys.toList()
                 listeners.values.forEach { it.cancel() }; listeners.clear()

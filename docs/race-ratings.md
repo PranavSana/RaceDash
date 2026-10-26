@@ -18,13 +18,13 @@ Feature branch: `feat/race-ratings-community`, isolated managed worktree. The or
 
 The navigation cleanup started from `76ecd39c7aed9e425c06ec729a44dc7f8ba1cc25`; GitHub connector access succeeded for that pass, and fetched local/remote feature refs matched before editing. Only source/Git inspection was performed; no tests were written or run, and no build, lint, emulator, screenshots, manual QA, Firebase deployment or catalog import was performed.
 
-Tools: GitHub connector (initially unavailable; navigation follow-up access succeeded), local Git/shell, Context7 (Firebase Android Auth, Credential Manager, Firestore cursors and Python callables/transactions), official Android/Firebase documentation, Codex managed worktree tools. Superpowers: using-superpowers, using-git-worktrees, writing-plans, executing-plans. Android architecture, Compose, adaptive UI, accessibility, Firebase, Kotlin, navigation, Material 3 and design-token guidance applied using the existing app's patterns. Scratch plan/ledger live outside the repository; no planning artifacts are committed. No subagents or review workflow were invoked.
+Tools: GitHub connector (initially unavailable; navigation follow-up access succeeded), local Git/shell, Context7 (Firebase Android Auth, Credential Manager, Firestore cursors and Python callables/transactions), official Android/Firebase documentation, Codex managed worktree tools. Superpowers: using-superpowers, using-git-worktrees, writing-plans, executing-plans. Android architecture, Compose, adaptive UI, accessibility, Firebase, Kotlin, navigation, Material 3 and design-token guidance applied using the existing app's patterns. Scratch plan/ledger live outside the repository; no planning artifacts are committed. The initial passes used no subagents. This legal/safety pass used isolated backend and documentation implementation tasks; no QA/review workflow was run.
 
 ## Implemented in repository
 
 ### Existing infrastructure and trust boundary
 
-The separate RaceDash-BFF Python updater uses Firebase Admin SDK and writes `/season_2026/live_data` in Realtime Database. Android `FirebaseRepository` parses that payload; `DashboardViewModel` owns the existing dashboard state. Historical results are fetched on demand from OpenF1. No existing Functions service, Firestore rules or authenticated HTTP server was found.
+The separate RaceDash-BFF Python updater uses Firebase Admin SDK and writes `/season_2026/live_data` in Realtime Database. Android `FirebaseRepository` parses that payload; `DashboardViewModel` owns the existing dashboard state. Historical results are fetched on demand from OpenF1. The original baseline had no Functions service, Firestore rules or authenticated HTTP server; the feature branch now includes the Community service described below.
 
 `functions/main.py` adds the smallest request-serving layer: Python Firebase callable functions and a scheduled catalog projection. The BFF checkout, updater and RTDB payload/parsing remain unchanged. Callables automatically receive Firebase-verified auth; ownership always comes from `req.auth.uid`. Android can read public community content but **cannot write Firestore directly**.
 
@@ -36,7 +36,7 @@ One App-scoped `AccountViewModel` observes Firebase Auth and the account's usern
 - Email: create account, sign in, sign out, and password-reset email through Firebase Auth.
 - Missing OAuth configuration produces a friendly error and leaves email authentication available.
 - Sign-out clears Firebase session and Credential Manager credential state.
-- Username is the only public identity; auth emails, real names and photos are never copied into community documents. Passwords are transient input state and are not saved in Android saved state.
+- The displayed public identity is the username; active content also exposes its author UID for ownership/safety actions. Auth emails, real names and photos are never copied into public community documents. Passwords are transient input state and are not saved in Android saved state.
 - Username: trim, ASCII letters/numbers/underscore, 1–12 characters, display casing preserved, lowercase normalized key. `RaceFan` collides with `racefan`.
 - `claimCommunityUsername` reads both UID and normalized-name documents before atomically creating both. Concurrent claims conflict/retry in Firestore; the existing username cannot be changed.
 - Anonymous browsing never opens authentication. Rate/reply/comment actions preserve the pending action through sign-in and username setup; dismissal returns to browsing.
@@ -53,7 +53,7 @@ The trusted scheduled `syncCommunityCatalog` runs every 30 minutes in `asia-sout
 2. Exactly one canonical `Race` session is `COMPLETED`.
 3. That round has published `raceResults`.
 
-The Android contextual entry uses raw backend session status and published GP results, never `Session.statusAt()` or the device clock. Every current-season write rechecks the RTDB race identity and completion. Calendar removals/revocations hide the projected page on the next sync. A changed round-to-meeting assignment stops sync with an operator-visible error instead of moving ratings to another race.
+The Android contextual entry uses raw backend session status and published GP results, never `Session.statusAt()` or the device clock. Every current-season content creation/edit rechecks the RTDB race identity and completion. Calendar removals/revocations hide the projected page on the next sync. A changed round-to-meeting assignment stops sync with an operator-visible error instead of moving ratings to another race.
 
 `communityRaces` is a ranking projection of the existing catalog, not another manually maintained current-season source. The follow-up below adds the generated 1950–2022 archive and explicit `kaggle_legacy`/`openf1` import provenance. No production catalog import or fabricated rating was performed. Normal historical routes now use canonical IDs; the older meeting-key route remains a compatibility entry.
 
@@ -65,14 +65,18 @@ The Android contextual entry uses raw backend session status and published GP re
 | `communityUsernames/{normalized}` | Private reservation `{uid}`; no client read/write |
 | `communityCatalog/{season}` | Public available-season/decade metadata |
 | `communityRaces/{YYYY-RR-gp}` | Public completed GP metadata plus aggregate fields |
-| `communityRaces/{id}/reviews/{uid}` | One active rating/review per account per GP; UID-keyed tombstone retained |
-| `…/reviews/{uid}/comments/{commentId}` | Flat comments with immutable author UID and parent ID inside that review |
+| `communityRaces/{id}/reviews/{reviewId}` | Opaque random ID; public active author UID; anonymous structural tombstone after deletion |
+| `communityAccounts/{uid}` | Owner-private accepted terms/guidelines versions, server acceptance time, suspension/deletion state |
+| `communityAccounts/{uid}/ratings/{raceId}` | Owner-private `{reviewId}` uniqueness index; callable-only writes |
+| `communityAccounts/{uid}/blocks/{targetUid}` | Owner-private blocked users; callable-only writes |
+| `communityReports`, `communityModerationArchive`, `communityModerationEvents`, `communityDeletionJobs` | Trusted service/operator only; all client access denied |
+| `…/reviews/{reviewId}/comments/{commentId}` | Opaque comment IDs, active author UID and immutable parent ID; deletion clears identity/body and preserves structure |
 
 Race metadata: `raceId`, `season`, `decade`, `round`, `sessionKind`, `raceName`, `circuitName`, `raceDate` (Firestore timestamp), `completed`, `catalogSource`, and BFF source calendar/meeting keys where applicable. Aggregates: `rated`, `ratingSumHalfSteps`, `ratingCount`, `averageRating`, `writtenReviewCount`, `commentCount`.
 
-Review: `uid`, public `username`, integer `ratingHalfSteps`, `reviewText`, `hasReview`, `feedVisible`, `deleted`, `createdAt`, `updatedAt`, `commentCount`, `rootCommentCount`. Active values are integers 1–10; tombstones use 0 and are excluded from aggregates.
+Review: `authorUid`, public `username`, integer `ratingHalfSteps`, `reviewText`, `hasReview`, `feedVisible`, `deleted`, `hidden`, `createdAt`, `updatedAt`, `commentCount`, `rootCommentCount`. Active values are integers 1–10; tombstones use 0 and are excluded from aggregates.
 
-Comment: `authorUid`, public `username`, `parentId` (empty string denotes root), `text`, `createdAt`, `updatedAt`, `deleted`, `childCount`. Review/race ownership is encoded by the path. Cross-thread parents are rejected. Parent IDs are immutable, so clients cannot move comments or construct cycles by updating them.
+Comment: `authorUid`, public `username`, `parentId` (empty string denotes root), `text`, `createdAt`, `updatedAt`, `deleted`, `hidden`, `childCount`. Review/race ownership is encoded by the path. Cross-thread parents are rejected. Parent IDs are immutable, so clients cannot move comments or construct cycles by updating them.
 
 ### Ratings, reviews, aggregates and queries
 
@@ -80,24 +84,24 @@ Comment: `authorUid`, public `username`, `parentId` (empty string denotes root),
 
 Rating creation/edit/deletion and race aggregate deltas commit in **one transaction**. Integer half-step sums avoid floating-point accumulation; displayed average is `sum / (2 * count)`. Rating-only entries affect counts/average but do not generate blank review cards. Written-review count tracks only active, nonempty reviews. No N-per-race review download or client-controlled global aggregate exists.
 
-Deleting a rating removes its aggregate contribution and text, but keeps the UID node and others' comments. Removing review text while keeping a rating also preserves an existing discussion. Deleted comments become textless tombstones; descendants survive. Re-rating uses the same race/UID node. `commentCount`, `rootCommentCount` and `childCount` count retained conversation nodes (including deleted nodes), so discussion/expansion counts remain structurally meaningful. Comment creation IDs are retained across request retries to avoid duplicate posts; repeated deletes are idempotent.
+Deleting a rating removes its aggregate contribution, author UID, username and text, while retaining its opaque structural node and others' comments. Removing review text while keeping a rating also preserves an existing discussion. Deleted comments become anonymous textless tombstones; descendants survive. Re-rating uses the private per-race index to reuse the same opaque review node. The UID-keyed review schema has been replaced before production; no legacy migration is supplied. `commentCount`, `rootCommentCount` and `childCount` count retained conversation nodes (including deleted nodes), so discussion/expansion counts remain structurally meaningful. Comment creation IDs are retained across request retries to avoid duplicate posts; repeated deletes are idempotent.
 
 Hub: all time, season and decade from 1950 onward. Only actual completed catalog documents produce rows. Empty/partial historical periods have deliberate empty states. Highest rated is default; Lowest rated, Most rated, Most reviewed, Newest race and Oldest race are implemented. No minimum count threshold. Ties: requested sort field → rating count descending (unless primary) → race date descending (unless primary) → document ID ascending. Highest/lowest put unrated races after rated races.
 
 Bounded retrieval:
 
 - Rankings: 25 per server read with cursor pagination; no hub-wide listener.
-- Reviews: 20 per server read, newest creation first with UID tie-break; refresh and cursor pagination.
+- Reviews: 20 per server read, newest creation first with opaque document-ID tie-break; refresh and cursor pagination.
 - Comments: oldest first within each parent, then ID ascending; first 20 in each expanded branch are live, further pages are 20 per server read. Children load only when expanded; indentation caps at three levels. Traversal is iterative, so storage depth does not recurse through Composables. Nodes/branches can collapse; deeper replies retain hierarchy and a depth label.
 - Open race summary, own rating and open discussion review use document listeners. Screen lifecycle stops detail/branch listeners in the background; collapsed descendants stop listening. Cache-backed snapshots are labelled as saved data; errors use app copy, never raw Firebase exception text.
 
-`firestore.rules` allows public reads only for completed GP community trees and public username/catalog documents. All direct writes are denied; unknown collections are denied. `firestore.indexes.json` contains only implemented query shapes: 18 ranking indexes (6 sorts × all/season/decade), review feed, parent/timestamp comments, and completed meeting lookup. Text bodies are exempted from indexing.
+`firestore.rules` allows public reads only for completed GP community trees and public username/catalog documents. Private account/index/block reads require ownership. All direct writes are denied; moderation/deletion collections and unknown collections are denied. `firestore.indexes.json` contains only implemented query shapes: 18 ranking indexes (6 sorts × all/season/decade), review feed, parent/timestamp comments, and completed meeting lookup. Text bodies are exempted from indexing. Collection-group authorUid indexes for reviews/comments and targetUid for blocks support bounded erasure.
 
 ### UI and existing-app integration
 
 Bottom navigation has exactly five items: **Home / Races / Drivers / Teams / Community** (`HOME`, `RACES`, `DRIVERS`, `TEAMS`, `COMMUNITY`). Community renders the existing `RaceRatingsScreen` in the same `home` tab shell as the other primary destinations, without a root Back arrow or a separate `community_ratings` landing route. Its ViewModel belongs to that shared root back-stack entry. Tab switching and Android Back follow the existing primary-tab conventions; `DashboardViewModel` remains unchanged.
 
-Nested routes remain `community_race/{communityId}` and `community_discussion/{communityId}/{reviewUid}`. Both retain Back navigation and highlight Community, including entry from a race’s contextual action. Race/catalog/history/session routes highlight Races, driver/comparison routes Drivers, and team routes Teams. Existing Home/Drivers/Teams/race widget routing is retained.
+Nested routes remain `community_race/{communityId}` and `community_discussion/{communityId}/{reviewId}`. Both retain Back navigation and highlight Community, including entry from a race’s contextual action. Race/catalog/history/session routes highlight Races, driver/comparison routes Drivers, and team routes Teams. Existing Home/Drivers/Teams/race widget routing is retained.
 
 The shared top-right outlined **Settings** gear directly pushes the standalone `settings` route. Back returns to the exact previous screen, and the bottom bar preserves that screen’s primary section. Settings retains account/sign-in/username/sign-out, theme, data, notifications and haptics controls; its own header has Back and no redundant gear.
 
@@ -107,7 +111,7 @@ The primary tab, landing header/heading and nested race-community header use **C
 
 Screens reuse RDTopBar, RDCard, RD typography, thin borders, theme colors, red accent, existing haptics and sheet geometry. Content is constrained for wider screens, inputs respect IME/navigation insets, and labels can wrap. RatingStars draws fractional stars with 48dp star touch targets (tap a selected star to select its half step) and a discrete Material slider with half-star increments and explicit `x out of 5` semantics. No Unicode-only interactive star selector.
 
-No News code, placeholders or routes were added. No launcher/theme/chart/circuit/constructor-branding assets were modified.
+No News code, placeholders or routes were added. This legal pass leaves launcher/theme/chart/circuit and constructor-branding artwork unchanged.
 
 ### Dependencies
 
@@ -300,3 +304,47 @@ Follow-up files: `tools/generate_historical_archive.py`, `tools/import_community
 ## Result visibility
 
 Standings, results, names and photos render normally. The discontinued outcome-redaction setting, runtime state, setters and UI branches are removed. Its obsolete persisted DataStore entry is permanently ignored; no migration reads or rewrites it. No replacement toggle is provided.
+
+## Legal, privacy and Community safety
+
+The legal/privacy pass starts at `46296cec7c85fb63f5defaee561e2ed9deb0f0e9`. All testing, compilation/builds, lint, emulator/screenshots, manual QA and production actions remain deferred. Source generation of ordinary HTML and licence notices is preparation only, not an app/site verification pass.
+
+Settings section order is Account, Theme, Data (Session times), Feedback, Notifications, Privacy & Legal, About. Privacy & Legal has Privacy Policy, Terms of Use, Community Guidelines, Legal & third-party notices, Open-source licences, Account & data. Native selectable document routes use one themed `LegalDocumentScreen`, Back, constrained paragraph width, and no redundant gear. Account controls prominently include Delete account with an explicit destructive confirmation and recent-sign-in error handling. Account & data also lists blocked users with Unblock.
+
+Canonical sources are `app/src/main/assets/legal/`; `config.json` owns the five unresolved operator/contact/jurisdiction/public-URL values, effective date and version strings. The supplied legal draft is retained substantively. Corrections disclose active public UIDs, private safety/consent processing, actual Firebase/Crashlytics use, OpenF1/Jolpica/media requests, local caching and Android backups, no declared Analytics/ad SDK, and asynchronous deletion. Production source URLs are HTTPS and manifest cleartext traffic is disabled. See [privacy audit](privacy-audit.md), [rights inventory](ip-compliance.md) and [public hosting/release checklist](legal-hosting.md).
+
+### Acceptance and reports/blocking
+
+`acceptCommunityTerms` verifies current `termsVersion` and `guidelinesVersion` (`2026-10-26.1`) and writes a private server `acceptedAt`. Android presents both documents and an acceptance control before submitting/editing ratings, reviews, comments or replies. The pending action survives sign-in/username setup and the acceptance gate. `writeRaceCommunity` independently enforces current versions and suspension/deletion locks. New versions require reacceptance for future posting. Browsing is public; reporting/blocking and deleting own content do not require renewed posting consent.
+
+The shared Community action menu reports review/comment/user targets privately through `communitySafety`. Ten enumerated reasons and optional details capped at 500 UTF-16 units are validated on the server; ownership is resolved from actual target content. Reporter identity is never public. Block/unblock uses owner-private per-account records. Android replaces blocked content with neutral placeholders, keeps thread structure, and avoids replying to blocked targets. Signed-in content waits for private safety settings rather than flashing blocked bodies. Trusted writes check block relationships in both directions against the review/direct-parent authors without disclosing which side blocked.
+
+### Trusted moderation and operations
+
+`tools/moderate_community.py` uses Admin SDK credentials, explicit `--project`, and read-only/dry-preview defaults. Mutations require `--apply --operator NAME --reason TEXT`, placed before the subcommand. No production operations were run. Commands list/inspect reports, hide/restore/remove review/comment content, suspend/unsuspend posting, inspect/retry deletion, and queue verified external deletion requests. Private archives keep hidden original fields for reversible moderation; public bodies/names/rating fields are blanked. Hide/restore adjusts race aggregates transactionally; permanent/own deletion clears archives so restoration cannot resurrect deleted account content. Moderator reason/operator/server time is recorded privately.
+
+Example commands for a later authorized operator:
+
+```sh
+python3 tools/moderate_community.py --project PROJECT_ID reports --limit 25
+python3 tools/moderate_community.py --project PROJECT_ID inspect-report REPORT_ID
+python3 tools/moderate_community.py --project PROJECT_ID hide-review RACE_ID REVIEW_ID
+python3 tools/moderate_community.py --project PROJECT_ID --apply --operator OPERATOR --reason REASON hide-comment RACE_ID REVIEW_ID COMMENT_ID
+python3 tools/moderate_community.py --project PROJECT_ID --apply --operator OPERATOR --reason REASON restore-review RACE_ID REVIEW_ID
+python3 tools/moderate_community.py --project PROJECT_ID --apply --operator OPERATOR --reason REASON suspend UID
+python3 tools/moderate_community.py --project PROJECT_ID deletion-status UID
+python3 tools/moderate_community.py --project PROJECT_ID --apply --operator OPERATOR --reason REASON deletion-retry UID
+python3 tools/moderate_community.py --project PROJECT_ID --apply --operator OPERATOR --reason REASON delete-verified-account UID --verified-request CASE_ID
+```
+
+The operator must assign primary/backup moderation ownership, check reports regularly, respond to safety/IP requests, record resolutions, manage suspension/restoration, and monitor failures/backlogs. Source controls alone do not establish ongoing moderation or Play compliance. Keep Admin credentials out of the app and restrict IAM to authorized operators/services.
+
+### Account deletion
+
+`deleteRaceDashAccount({confirm:true})` requires an Auth `auth_time` within five minutes, transactionally locks account writes, queues `communityDeletionJobs/{uid}`, and returns `{pending:true}`. Android signs out and acknowledges queued cleanup, not complete erasure. The five-minute scheduled worker processes at most ten due users and one 25-record page/phase per user, with leases and failure retry. Even small requests can take an hour or longer; large accounts, backlogs or service failures take longer. Assign operational monitoring and handle valid external requests promptly under applicable law.
+
+Phases: authored reviews (subtract active rating/review aggregate contribution transactionally), authored comments, reports by/about UID, moderation archives/audit metadata, incoming/own blocks, private rating index, username/profile/reservation/consent, then Firebase Auth last. The private lock/job retains the UID until Auth deletion succeeds; partial failures preserve progress and retry. Final cleanup removes the private ledger. Account deletion clears original text, username and auth identifiers from retained public nodes. Opaque review/comment IDs preserve other users' replies; structural thread counts remain meaningful. The implementation does not claim an unimplemented separate retention exemption. Provider diagnostics/backups, Android backups/local preferences and independent copies are addressed separately in policy.
+
+### Deployment handoff
+
+Deploy matching Functions (new consent/safety/deletion callables and deletion scheduler), rules and indexes only after Claude QA and explicit authorization; wait for collection-group indexes before enabling erasure. Configure Auth providers/OAuth signing identity, runtime Firestore/RTDB/Auth permissions, scheduler/billing, moderator access, mailbox and deletion monitoring. Public legal HTML source and Firebase Hosting config are prepared but unpublished; the release generator rejects unresolved placeholders. Publish the real privacy/deletion URLs and configure Play Console Data safety/deletion/UGC/content-rating/target-audience fields later. Resolve every IP/licensing blocker and reconcile packaged transitive software notices before distribution. The [release checklist](legal-hosting.md) is the authoritative handoff.

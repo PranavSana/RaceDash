@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuthException
 import com.sana.racedash.data.CommunityAuthRepository
+import com.sana.racedash.data.CommunitySafetyRepository
 import com.sana.racedash.data.communityError
 import com.sana.racedash.data.communityResult
 import kotlinx.coroutines.Job
@@ -14,24 +15,40 @@ import kotlinx.coroutines.launch
 
 data class AccountState(
     val uid: String? = null, val username: String? = null, val loading: Boolean = true,
-    val busy: Boolean = false, val error: String? = null, val message: String? = null
+    val busy: Boolean = false, val error: String? = null, val message: String? = null,
+    val safetyLoading: Boolean = true, val safetyError: String? = null,
+    val termsVersion: String = "", val guidelinesVersion: String = "",
+    val suspended: Boolean = false, val deleting: Boolean = false,
+    val blocked: Map<String, String> = emptyMap()
 ) {
     val canParticipate get() = uid != null && username != null && !loading
 }
 
 class AccountViewModel : ViewModel() {
     private val repository = CommunityAuthRepository()
+    private val safety = CommunitySafetyRepository()
     private val mutable = MutableStateFlow(AccountState())
     val state = mutable.asStateFlow()
     private var profileJob: Job? = null
+    private var safetyJob: Job? = null
     private var operation: Job? = null
 
     init {
         viewModelScope.launch {
             repository.uidFlow.collect { uid ->
-                profileJob?.cancel()
+                profileJob?.cancel(); safetyJob?.cancel()
                 mutable.update { AccountState(uid = uid, loading = uid != null, busy = it.busy) }
-                if (uid != null) loadProfile(uid)
+                if (uid != null) {
+                    loadProfile(uid)
+                    safetyJob = launch {
+                        safety.accountFlow(uid).collect { result ->
+                            result.onSuccess { account -> mutable.update { it.copy(safetyLoading = false, safetyError = null,
+                                termsVersion = account.termsVersion, guidelinesVersion = account.guidelinesVersion,
+                                suspended = account.suspended, deleting = account.deleting, blocked = account.blocked) } }
+                                .onFailure { mutable.update { it.copy(safetyLoading = false, safetyError = "Couldn’t load account safety settings. Reconnect and try again.") } }
+                        }
+                    }
+                }
             }
         }
     }
@@ -68,6 +85,19 @@ class AccountViewModel : ViewModel() {
             return
         }
         perform { repository.claim(username) }
+    }
+    fun acceptTerms(termsVersion: String, guidelinesVersion: String) = perform { safety.accept(termsVersion, guidelinesVersion) }
+    fun safetyAction(fields: Map<String, Any>) = perform {
+        safety.action(fields)
+        mutable.update { it.copy(message = if (fields["action"] == "report") "Report submitted privately. Thank you." else "Account preference saved.") }
+    }
+    fun deleteAccount(context: Context) = perform {
+        safety.deleteAccount()
+        // The trusted job owns cleanup once accepted; local credential cleanup must not undo that acknowledgement.
+        try { repository.signOut(context) } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+        }
+        mutable.update { it.copy(message = "Account deletion requested. You’re signed out while background cleanup finishes.") }
     }
     fun signOut(context: Context) = perform { repository.signOut(context) }
 
