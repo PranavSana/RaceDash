@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.ui.components.*
 
 @Composable
-fun SettingsScreen(viewModel: DashboardViewModel) {
+fun SettingsScreen(viewModel: DashboardViewModel, accountViewModel: com.sana.racedash.community.AccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
     val spoiler by viewModel.spoilerFreeMode.collectAsStateWithLifecycle()
     val local by viewModel.useLocalTime.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -30,6 +30,7 @@ fun SettingsScreen(viewModel: DashboardViewModel) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             RDLabel("RaceDash $version", Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             RDDisplay("Settings", Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            com.sana.racedash.community.CommunityAccountSection(accountViewModel)
             SectionHeader("Theme")
             RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

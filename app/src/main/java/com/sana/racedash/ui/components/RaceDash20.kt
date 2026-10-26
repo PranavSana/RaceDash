@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -32,6 +33,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 val LocalRDHome = staticCompositionLocalOf<() -> Unit> { {} }
+val LocalRDRatings = staticCompositionLocalOf<() -> Unit> { {} }
 val LocalRDProfile = staticCompositionLocalOf<() -> Unit> { {} }
 
 object RD {
@@ -66,6 +68,7 @@ fun RDDisplay(text: String, modifier: Modifier = Modifier, size: Int = 58, cente
 @Composable
 fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = LocalRDHome.current, onProfile: () -> Unit = LocalRDProfile.current) {
     var menu by remember { mutableStateOf(false) }
+    val onRatings = LocalRDRatings.current
     val leading = rememberHapticClick(RDHaptic.Tick, onBack ?: onHome)
     val openMenu = rememberHapticClick(RDHaptic.Tick) { menu = true }
     Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(RD.top, RD.top.copy(alpha = .94f), RD.top.copy(alpha = 0f)))).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -84,9 +87,15 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = L
         }
     }
     if (menu) ModalBottomSheet(onDismissRequest = { menu = false }, shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp), containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             RDLabel("RaceDash")
             PillButton("Home", { menu = false; onHome() }, Modifier.fillMaxWidth(), primary = false)
+            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp))
+                .clickable(role = Role.Button, onClickLabel = "Race ratings", onClick = rememberHapticClick { menu = false; onRatings() }).heightIn(min = 48.dp).padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.StarBorder, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
+                Text("Race ratings", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
             PillButton("Profile & settings", { menu = false; onProfile() }, Modifier.fillMaxWidth(), primary = false)
         }
     }

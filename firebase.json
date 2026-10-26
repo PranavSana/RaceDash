@@ -1,0 +1,4 @@
+{
+  "functions": [{"source": "functions", "codebase": "community", "runtime": "python312", "ignore": ["venv", ".venv", "__pycache__", "*.pyc"]}],
+  "firestore": {"rules": "firestore.rules", "indexes": "firestore.indexes.json"}
+}

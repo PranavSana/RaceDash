@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import com.sana.racedash.community.hasFinishedGrandPrix
 import com.sana.racedash.data.OvertakesSummary
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -135,6 +136,7 @@ fun RaceDetailScreen(
     onSessionClick: (String) -> Unit = {},
     useLocalTime: Boolean = true,
     spoilerFree: Boolean = false,
+    onCommunity: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -200,6 +202,10 @@ fun RaceDetailScreen(
                     }
                     if (roundResults?.raceResults?.isNotEmpty() == true) PillButton("Share race recap", { showRaceRecap = true }, Modifier.padding(top = 8.dp))
                 }
+            }
+
+            if (race.hasFinishedGrandPrix() && roundResults?.raceResults?.isNotEmpty() == true && onCommunity != null) item {
+                PillButton("Community rating", onCommunity, Modifier.fillMaxWidth().padding(vertical = 12.dp), primary = false)
             }
 
             // ── Sprint Weekend Banner ──────────────────────────────────

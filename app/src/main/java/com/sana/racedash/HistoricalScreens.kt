@@ -113,10 +113,11 @@ private fun HistMeetingRow(m: HistMeeting, onClick: () -> Unit) {
 
 /** A past race weekend: session pills (practice, qualifying, sprint, race) and the classification for the chosen one. */
 @Composable
-fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit) {
+fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit, onCommunity: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Historical results", onBack)
         RDDisplay(title, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), size = 28)
+        if (onCommunity != null) PillButton("Community rating", onCommunity, Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), primary = false)
         Loaded(meetingKey, { HistoricalRepository.sessions(meetingKey) }) { sessions ->
             if (sessions.isEmpty()) { Caption("No sessions found", modifier = Modifier.padding(ScreenPadding)); return@Loaded }
             var selectedKey by rememberSaveable(meetingKey) { mutableIntStateOf((sessions.firstOrNull { it.name == "Race" } ?: sessions.last()).key) }

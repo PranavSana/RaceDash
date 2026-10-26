@@ -41,6 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import com.sana.racedash.community.*
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.ui.theme.RaceDashTheme
 import com.sana.racedash.ui.theme.AccentRed
@@ -168,6 +169,7 @@ fun App(
     onWidgetIntentConsumed: () -> Unit = {}
 ) {
     val navController = rememberNavController()
+    val accountViewModel: AccountViewModel = viewModel()
     var selectedTab by remember { mutableStateOf(BottomTab.HOME) }
 
     LaunchedEffect(pendingWidgetIntent) {
@@ -243,7 +245,7 @@ fun App(
         else -> selectedTab
     }
 
-    CompositionLocalProvider(LocalRDHome provides { selectedTab = BottomTab.HOME; navController.popBackStack("home", false) }, LocalRDProfile provides { selectedTab = BottomTab.PROFILE; navController.popBackStack("home", false) }) {
+    CompositionLocalProvider(LocalRDHome provides { selectedTab = BottomTab.HOME; navController.popBackStack("home", false) }, LocalRDProfile provides { selectedTab = BottomTab.PROFILE; navController.popBackStack("home", false) }, LocalRDRatings provides { navController.navigate("community_ratings") { launchSingleTop = true } }) {
     Scaffold(bottomBar = { BottomNavBar(highlightedTab) { selectedTab = it; navController.popBackStack("home", false) } }, containerColor = Color.Transparent) { shellPadding ->
     NavHost(navController = navController, startDestination = "home", modifier = Modifier.background(RD.background).padding(shellPadding).consumeWindowInsets(shellPadding)) {
 
@@ -280,10 +282,32 @@ fun App(
                                 onTeamClick = { team -> navController.navigate("team_detail/${team.id}") },
                                 viewModel = dashboardViewModel
                             )
-                            BottomTab.PROFILE -> SettingsScreen(viewModel = dashboardViewModel)
+                            BottomTab.PROFILE -> SettingsScreen(viewModel = dashboardViewModel, accountViewModel = accountViewModel)
                         }
                     }
                 }
+        }
+
+        composable("community_ratings") {
+            val ratingsViewModel: RatingsViewModel = viewModel()
+            RaceRatingsScreen(ratingsViewModel,
+                onRace = { navController.navigate("community_race/$it") },
+                onBack = { navController.popBackStack() })
+        }
+        composable("community_race/{communityId}", arguments = listOf(navArgument("communityId") { type = NavType.StringType })) { back ->
+            val raceId = back.arguments?.getString("communityId") ?: return@composable
+            val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
+            RaceCommunityScreen(communityViewModel, accountViewModel,
+                onDiscussion = { uid -> navController.navigate("community_discussion/$raceId/$uid") },
+                onBack = { navController.popBackStack() })
+        }
+        composable("community_discussion/{communityId}/{reviewUid}", arguments = listOf(
+            navArgument("communityId") { type = NavType.StringType }, navArgument("reviewUid") { type = NavType.StringType }
+        )) { back ->
+            val raceId = back.arguments?.getString("communityId") ?: return@composable
+            val reviewUid = back.arguments?.getString("reviewUid") ?: return@composable
+            val discussionViewModel: DiscussionViewModel = viewModel(factory = communityFactory { DiscussionViewModel(raceId, reviewUid) })
+            ReviewDiscussionScreen(discussionViewModel, accountViewModel) { navController.popBackStack() }
         }
 
         /* ── SEASON AWARDS ── */
@@ -308,6 +332,9 @@ fun App(
                 RaceDetailScreen(
                     race = race,
                     roundResults = resultsByRound[race.round],
+                    onCommunity = {
+                        navController.navigate("community_race/${communityRaceId(race.displayDate.take(4).toIntOrNull() ?: race.raceDateTime.year, race.round)}")
+                    },
                     onSessionClick = { sessionName ->
                         navController.navigate("session_result/${race.id}/$sessionName")
                     },
@@ -325,8 +352,12 @@ fun App(
             route = "history_race/{meetingKey}/{title}",
             arguments = listOf(navArgument("meetingKey") { type = NavType.IntType }, navArgument("title") { type = NavType.StringType })
         ) { back ->
+            val meetingKey = back.arguments?.getInt("meetingKey") ?: 0
+            val historicalCommunity: HistoricalCommunityViewModel = viewModel(factory = communityFactory { HistoricalCommunityViewModel(meetingKey) })
+            val communityId by historicalCommunity.raceId.collectAsStateWithLifecycle()
             HistoricalRaceScreen(
-                meetingKey = back.arguments?.getInt("meetingKey") ?: 0,
+                meetingKey = meetingKey,
+                onCommunity = communityId?.let { id -> { navController.navigate("community_race/$id") } },
                 title = back.arguments?.getString("title").orEmpty(),
                 onBack = { navController.popBackStack() }
             )

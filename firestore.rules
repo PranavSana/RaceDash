@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only the authenticated callable service and trusted catalog sync may write.
+    match /communityUsers/{uid} { allow read: if true; allow write: if false; }
+    match /communityUsernames/{name} { allow read, write: if false; }
+    match /communityCatalog/{id} { allow read: if true; allow write: if false; }
+    match /communityRaces/{raceId} {
+      allow read: if resource.data.completed == true;
+      allow write: if false;
+      match /reviews/{uid} {
+        allow read: if get(/databases/$(database)/documents/communityRaces/$(raceId)).data.completed == true;
+        allow write: if false;
+        match /comments/{commentId} {
+          allow read: if get(/databases/$(database)/documents/communityRaces/$(raceId)).data.completed == true;
+          allow write: if false;
+        }
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
