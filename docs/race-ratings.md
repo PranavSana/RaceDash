@@ -107,7 +107,7 @@ The primary tab, landing header/heading and nested race-community header use **C
 
 Screens reuse RDTopBar, RDCard, RD typography, thin borders, theme colors, red accent, existing haptics and sheet geometry. Content is constrained for wider screens, inputs respect IME/navigation insets, and labels can wrap. RatingStars draws fractional stars with 48dp star touch targets (tap a selected star to select its half step) and a discrete Material slider with half-star increments and explicit `x out of 5` semantics. No Unicode-only interactive star selector.
 
-No News code, placeholders or routes were added. Spoiler mode and its behavior were left untouched; community is not integrated with it. No launcher/theme/chart/circuit/constructor-branding assets were modified.
+No News code, placeholders or routes were added. No launcher/theme/chart/circuit/constructor-branding assets were modified.
 
 ### Dependencies
 
@@ -292,7 +292,11 @@ All-time/season/decade ranking queries remain server-side 25-row cursor pages. H
 - The 3.42 MiB figure is generated JSON bytes, not measured APK growth. The richer OpenF1 experience still requires network; the legacy archive is bundled and loads offline.
 - OpenF1 canonical ordering depends on its past meeting/session catalog. If upstream identities/order change, existing community mappings are not silently migrated; the importer refuses conflicting source identities. Missing or unpublished GP classifications can leave gaps in the community projection until a later backfill.
 - Legacy track layout coverage is deliberately conservative; most historical circuits use the neutral fallback. Historical qualifying, Sprint import, lap/pit analytics, telemetry and championship progression are outside this pass.
-- Existing account/username UX, community comment design, News, spoiler settings/logic, haptic implementation, charts, constructor logos, launcher and theme architecture were not changed. The existing completed-card spoiler label handling remains in the shared calendar cards.
+- Existing account/username UX, community comment design, News, haptic implementation, charts, constructor logos, launcher and theme architecture were not changed.
 - No raw `archive.zip`, notebook, irrelevant CSV, planning scratch file, credentials or test output is included in Git.
 
 Follow-up files: `tools/generate_historical_archive.py`, `tools/import_community_catalog.py`, all 74 `app/src/main/assets/historical/` assets; `data/RaceCatalogModels.kt`, `data/RaceCatalogRepository.kt`, `RaceCatalogViewModel.kt`, `HistoricalCatalogScreen.kt`, `ui/components/SeasonPicker.kt`; shared integration changes in `DashboardViewModel.kt`, `MainActivity.kt`, `SettingsScreen.kt` (archive availability copy only), `RacesScreen.kt`, `HistoricalScreens.kt`, `data/HistoricalRepository.kt`, `data/FirebaseRepository.kt`, `data/CommunityRepository.kt`, `community/CommunityModels.kt`, `community/RatingsViewModel.kt`, `community/RaceRatingsScreen.kt`, `community/RaceCommunityScreen.kt`, `ui/components/RaceDash20.kt`; `functions/catalog.py`, `functions/main.py`; this guide. Existing Firebase BoM/Android dependencies are unchanged by the follow-up.
+
+## Result visibility
+
+Standings, results, names and photos render normally. The discontinued outcome-redaction setting, runtime state, setters and UI branches are removed. Its obsolete persisted DataStore entry is permanently ignored; no migration reads or rewrites it. No replacement toggle is provided.

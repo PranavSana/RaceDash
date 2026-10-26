@@ -135,7 +135,6 @@ fun DashboardScreen(
     val races       by viewModel.raceEvents.collectAsStateWithLifecycle()
     val standings   by viewModel.driverStandings.collectAsStateWithLifecycle()
     val resultsByRound by viewModel.resultsByRound.collectAsStateWithLifecycle()
-    val spoilerFreeMode by viewModel.spoilerFreeMode.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
     var showSeasonRecap by remember { mutableStateOf(false) }
@@ -203,7 +202,7 @@ fun DashboardScreen(
             item {
                 SectionHeader("Up Next")
                 RaceHeroCarousel(
-                    races = fullRaces, spoilerFreeMode = spoilerFreeMode,
+                    races = fullRaces,
                     winnerOf = { r -> resultsByRound[r.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverCode },
                     onRaceClick = { r -> onRaceClick(races.first { it.id == r.id }) }
                 )
@@ -215,7 +214,7 @@ fun DashboardScreen(
             // Championship: top three as large portraits, "See all" goes to Drivers
             item {
                 SectionHeader("Championship", onClick = onSeeMoreDriversClick)
-                if (standings.size >= 2 && !spoilerFreeMode) {
+                if (standings.size >= 2) {
                     val gap = (standings[0].points - standings[1].points).toInt()
                     Caption("${standings[0].driverCode} leads ${standings[1].driverCode} by $gap pts", modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 0.dp))
                     Spacer(Modifier.height(12.dp))
@@ -225,7 +224,7 @@ fun DashboardScreen(
                         DriverTile(
                             position = s.position, movement = s.movement, firstName = s.firstName, lastName = s.lastName,
                             points = s.points.toInt().toString(), code = s.driverCode, teamColor = getTeamColorById(s.constructorId),
-                            headshots = profiles[s.driverCode]?.headshots.orEmpty(), showDetails = !spoilerFreeMode,
+                            headshots = profiles[s.driverCode]?.headshots.orEmpty(), showDetails = true,
                             modifier = Modifier.width(168.dp).height(232.dp)
                         ) { onDriverClick(s.driverCode) }
                     }

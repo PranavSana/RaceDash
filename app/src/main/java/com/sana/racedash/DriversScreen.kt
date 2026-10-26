@@ -90,7 +90,7 @@ fun get2026Drivers(): List<Driver> = listOf(
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit, viewModel: DashboardViewModel, spoilerFreeMode: Boolean) {
+fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit, viewModel: DashboardViewModel) {
     val live by viewModel.driverStandings.collectAsStateWithLifecycle()
     val state by viewModel.standingsResult.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
@@ -118,14 +118,14 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
                             val driver = identity(d)
                             RDCard(Modifier.weight(if (d.position == 1) 1.15f else 1f).clickable { onDriverClick(driver) }) {
                                 Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    if (compact && !spoilerFreeMode) StatusPill("P${d.position}", highlighted = d.position == 1)
+                                    if (compact) StatusPill("P${d.position}", highlighted = d.position == 1)
                                     Box {
-                                        RDPortrait(if (spoilerFreeMode) emptyList() else profiles[d.driverCode]?.headshots.orEmpty(), if (spoilerFreeMode) "?" else d.driverCode, driver.teamColor, Modifier.fillMaxWidth().height(if (d.position == 1) 122.dp else 102.dp))
-                                        if (!compact && !spoilerFreeMode) StatusPill("P${d.position}", highlighted = d.position == 1, modifier = Modifier.padding(4.dp))
+                                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, driver.teamColor, Modifier.fillMaxWidth().height(if (d.position == 1) 122.dp else 102.dp))
+                                        if (!compact) StatusPill("P${d.position}", highlighted = d.position == 1, modifier = Modifier.padding(4.dp))
                                     }
-                                    Text(if (spoilerFreeMode) "Hidden" else d.lastName, fontSize = 13.sp, color = RD.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Caption(if (spoilerFreeMode) "Spoiler-free" else d.constructorName, maxLines = 1)
-                                    Text(if (spoilerFreeMode) "—" else formatTeamPoints(d.points) + if (compact) "" else " pts", maxLines = 1, softWrap = false, fontSize = 22.sp, color = RD.ink, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                                    Text(d.lastName, fontSize = 13.sp, color = RD.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Caption(d.constructorName, maxLines = 1)
+                                    Text(formatTeamPoints(d.points) + if (compact) "" else " pts", maxLines = 1, softWrap = false, fontSize = 22.sp, color = RD.ink, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                                     if (compact) Caption("PTS")
                                 }
                             }
@@ -136,17 +136,17 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
             }
             items(live.drop(3), key = { it.driverCode }) { d ->
                 val driver = identity(d)
-                RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = rememberHapticClick { onDriverClick(driver) }, onLongClick = { if (!spoilerFreeMode) sharing = driver })) {
+                RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = rememberHapticClick { onDriverClick(driver) }, onLongClick = { sharing = driver })) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (spoilerFreeMode) "—" else "${d.position}", color = RD.tertiary, fontSize = 13.sp, modifier = Modifier.width(22.dp))
-                        RDPortrait(if (spoilerFreeMode) emptyList() else profiles[d.driverCode]?.headshots.orEmpty(), if (spoilerFreeMode) "?" else d.driverCode, driver.teamColor, Modifier.padding(start = 12.dp).size(42.dp))
+                        Text("${d.position}", color = RD.tertiary, fontSize = 13.sp, modifier = Modifier.width(22.dp))
+                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, driver.teamColor, Modifier.padding(start = 12.dp).size(42.dp))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(if (spoilerFreeMode) "Driver hidden" else "${d.firstName} ${d.lastName}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Caption(if (spoilerFreeMode) "Spoiler-free mode" else "▪ ${d.constructorName}", maxLines = 2)
+                            Text("${d.firstName} ${d.lastName}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Caption("▪ ${d.constructorName}", maxLines = 2)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(if (spoilerFreeMode) "—" else formatTeamPoints(d.points), fontSize = 17.sp, color = RD.ink)
-                            Caption(if (spoilerFreeMode) "" else "−${formatTeamPoints(live.first().points - d.points)}")
+                            Text(formatTeamPoints(d.points), fontSize = 17.sp, color = RD.ink)
+                            Caption("−${formatTeamPoints(live.first().points - d.points)}")
                         }
                     }
                 }

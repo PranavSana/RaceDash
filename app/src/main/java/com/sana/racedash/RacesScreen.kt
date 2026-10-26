@@ -19,7 +19,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun RacesScreen(viewModel: RaceCatalogViewModel, onRaceClick: (CatalogRace) -> Unit, spoilerFreeMode: Boolean) {
+fun RacesScreen(viewModel: RaceCatalogViewModel, onRaceClick: (CatalogRace) -> Unit) {
     val calendar by viewModel.calendar.collectAsStateWithLifecycle()
     val season by viewModel.selectedSeason.collectAsStateWithLifecycle()
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
@@ -74,7 +74,7 @@ fun RacesScreen(viewModel: RaceCatalogViewModel, onRaceClick: (CatalogRace) -> U
                                 if (filter == 1 && done == races.size) "This season is complete. Browse All or Results." else "No races match this filter yet.")
                         }
                         items(visible, key = { it.id }) { race ->
-                            CatalogRaceCard(race, nextId != null && race.currentRace?.id == nextId, spoilerFreeMode) { onRaceClick(race) }
+                            CatalogRaceCard(race, nextId != null && race.currentRace?.id == nextId) { onRaceClick(race) }
                         }
                         item { Spacer(Modifier.height(24.dp)) }
                     }
@@ -86,7 +86,7 @@ fun RacesScreen(viewModel: RaceCatalogViewModel, onRaceClick: (CatalogRace) -> U
 }
 
 @Composable
-private fun CatalogRaceCard(race: CatalogRace, next: Boolean, spoilerFreeMode: Boolean, onClick: () -> Unit) {
+private fun CatalogRaceCard(race: CatalogRace, next: Boolean, onClick: () -> Unit) {
     val date = race.date.format(DateTimeFormatter.ofPattern("d MMM"))
     RDCard(Modifier.fillMaxWidth().clickable(onClick = rememberHapticClick(onClick = onClick))) {
         Row(Modifier.fillMaxWidth().background(if (next) RD.Red.copy(alpha = .08f) else androidx.compose.ui.graphics.Color.Transparent).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -97,7 +97,7 @@ private fun CatalogRaceCard(race: CatalogRace, next: Boolean, spoilerFreeMode: B
                 Caption(if (race.currentRace != null) race.circuit.name else listOf(race.circuit.name, race.circuit.country).filter { it.isNotBlank() }.joinToString(" · "))
             }
             when {
-                race.completed -> StatusPill(if (spoilerFreeMode) "Done" else race.winnerCode ?: "Done")
+                race.completed -> StatusPill(race.winnerCode ?: "Done")
                 next -> StatusPill("Next", highlighted = true)
                 else -> Caption(date)
             }

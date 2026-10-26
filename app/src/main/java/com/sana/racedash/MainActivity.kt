@@ -212,7 +212,6 @@ fun App(
     val resultsByRound by dashboardViewModel.resultsByRound.collectAsStateWithLifecycle()
     val constructorStandings by dashboardViewModel.constructorStandings.collectAsStateWithLifecycle()
     val driverStandings by dashboardViewModel.driverStandings.collectAsStateWithLifecycle()
-    val spoilerFreeMode by dashboardViewModel.spoilerFreeMode.collectAsStateWithLifecycle()
     val useLocalTime by dashboardViewModel.useLocalTime.collectAsStateWithLifecycle()
     val notificationPrefs by dashboardViewModel.notificationPrefs.collectAsStateWithLifecycle()
 
@@ -278,14 +277,12 @@ fun App(
                             )
                             BottomTab.RACES   -> RacesScreen(
                                 viewModel = catalogViewModel,
-                                onRaceClick = { openCatalogRace(it.id) },
-                                spoilerFreeMode = spoilerFreeMode
+                                onRaceClick = { openCatalogRace(it.id) }
                             )
                             BottomTab.DRIVERS -> DriversScreen(
                                 onDriverClick = { driver -> navController.navigate("driver_detail/${driver.code}") },
                                 onHeadToHeadClick = { navController.navigate("head_to_head") },
-                                viewModel = dashboardViewModel,
-                                spoilerFreeMode = spoilerFreeMode
+                                viewModel = dashboardViewModel
                             )
                             BottomTab.TEAMS   -> TeamsScreen(
                                 onTeamClick = { team -> navController.navigate("team_detail/${team.id}") },
@@ -350,7 +347,6 @@ fun App(
                         navController.navigate("session_result/${race.id}/$sessionName")
                     },
                     useLocalTime = useLocalTime,
-                    spoilerFree = spoilerFreeMode,
                     onBack = { navController.popBackStack() }
                 )
             } else {
@@ -396,7 +392,6 @@ fun App(
                 SessionResultScreen(
                     race        = race,
                     sessionName = sessionName,
-                    spoilerFree = spoilerFreeMode,
                     roundResults = resultsByRound[race.round],
                     onBack      = { navController.popBackStack() }
                 )

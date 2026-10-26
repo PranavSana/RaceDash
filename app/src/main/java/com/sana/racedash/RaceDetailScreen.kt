@@ -135,7 +135,6 @@ fun RaceDetailScreen(
     roundResults: RoundResults? = null,
     onSessionClick: (String) -> Unit = {},
     useLocalTime: Boolean = true,
-    spoilerFree: Boolean = false,
     onCommunity: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
@@ -190,7 +189,7 @@ fun RaceDetailScreen(
                 RDLabel("Round ${race.round} · ${race.flagEmoji} ${race.name}", Modifier.padding(top = 16.dp))
                 if (!raceIsCompleted) RDDisplay(race.shortName, Modifier.padding(top = 12.dp))
                 RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 220.dp else 236.dp), hero = !raceIsCompleted, results = true)
-                if (raceIsCompleted && !spoilerFree) {
+                if (raceIsCompleted) {
                     val fastest = telemetry.fastestLaps.firstOrNull()
                     RDCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
@@ -231,9 +230,7 @@ fun RaceDetailScreen(
                 Spacer(Modifier.height(16.dp))
             }
 
-            if (spoilerFree && selectedTab != RaceDetailTab.Schedule) {
-                item { RDState("Spoiler-free mode", "Results and telemetry are hidden. Change this in Settings to reveal them.") }
-            } else when (selectedTab) {
+            when (selectedTab) {
                 RaceDetailTab.Results -> {
                     item { ScrollablePills(listOf("Race", "Qualifying") + if (race.isSprintWeekend) listOf("Sprint", "Sprint Qualifying") else emptyList(), 0, { index -> onSessionClick(listOf("Race", "Qualifying", "Sprint", "Sprint Qualifying")[index]) }, navigates = true) }
                     if (roundResults?.raceResults.isNullOrEmpty()) item { RDState(if (raceIsCompleted) "Results not published" else "Race yet to start", "Classification will appear when the session results are available.") }

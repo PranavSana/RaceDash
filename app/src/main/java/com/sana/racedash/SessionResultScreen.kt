@@ -26,7 +26,6 @@ fun SessionResultScreen(
     race: Race,
     sessionName: String,
     roundResults: RoundResults?,
-    spoilerFree: Boolean = false,
     onBack: () -> Unit
 ) {
     val raceResults        = roundResults?.raceResults ?: emptyList()
@@ -59,7 +58,6 @@ fun SessionResultScreen(
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             when {
-                spoilerFree -> item { RDState("Spoiler-free mode", "Session results are hidden. Change this in Settings to reveal them.") }
                 practiceKey != null -> {
                     if (practiceRows.isEmpty()) {
                         item { SessionEmptyState(raceIsCompleted) }

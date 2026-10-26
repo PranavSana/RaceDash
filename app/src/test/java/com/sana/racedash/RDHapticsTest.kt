@@ -62,10 +62,8 @@ class RDHapticsTest {
     }
 
     @Test fun storedHapticsValueIsHonouredWithoutDisturbingOtherSettings() {
-        val off = userSettingsFrom(mutablePreferencesOf(SettingsPreferences.HAPTICS to false, SettingsPreferences.SPOILER_FREE to true))
+        val off = userSettingsFrom(mutablePreferencesOf(SettingsPreferences.HAPTICS to false))
         assertFalse(off.haptics)
-        assertTrue(off.spoilerFree)
         assertTrue(userSettingsFrom(mutablePreferencesOf(SettingsPreferences.HAPTICS to true)).haptics)
-        assertTrue(userSettingsFrom(mutablePreferencesOf(SettingsPreferences.SPOILER_FREE to true)).haptics)
     }
 }

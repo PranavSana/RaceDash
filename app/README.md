@@ -447,7 +447,6 @@ _activeThemeColor: MutableStateFlow<Color>    // Default: 0xFFE10600 (F1 Red)
 activeThemeColor: StateFlow<Color>
 
 // Settings
-_spoilerFreeMode: MutableStateFlow<Boolean>   // Masks names/points in standings
 _useLocalTime: MutableStateFlow<Boolean>      // Session time display
 _accentLocked: MutableStateFlow<Boolean>      // Prevents theme colour changes
 _isRefreshing: MutableStateFlow<Boolean>      // Pull-to-refresh state
@@ -469,7 +468,6 @@ lastUpdated: StateFlow<String>
 updateThemeColor(constructorId)
 updateThemeColorIfUnlocked(constructorId)     // Respects accent lock
 resetThemeColor()
-toggleSpoilerFree()
 toggleLocalTime()
 toggleAccentLock()
 refresh()                                     // 1200ms visual delay
@@ -572,10 +570,9 @@ Sprint: P1=8, P2=7, P3=6, P4=5, P5=4, P6=3, P7=2, P8=1
   - Completed: "FINISHED" badge
   - Auto-scrolls to first SCHEDULED race on load
 - SeasonProgressBar: "2026 SEASON — Round X of 22"
-- ChampionshipBattleCard: P1 vs P2, point gap, spoiler-free aware
+- ChampionshipBattleCard: P1 vs P2 and point gap
 - Driver Standings: TOP 3 with team color accent bars
 - Pull-to-refresh: PullToRefreshBox (1200ms visual delay)
-- Spoiler-Free Mode: masks driver last names and points when active
 
 ### 6.2 Race Detail (RaceDetailScreen.kt)
 Three-button toggle: "Schedule" | "Telemetry" | "Timeline"
@@ -629,7 +626,6 @@ TIMELINE VIEW (NEW):
 - All 20 drivers grouped by team
 - "Compare Drivers" button → HeadToHeadScreen
 - Tap driver → DriverProfileScreen (via "driver_detail/{driverCode}")
-- spoilerFreeMode collected and passed; masks driver names when active
 
 ### 6.7 Teams Screen (TeamsScreen.kt)
 - 10 teams sorted by constructor standing
@@ -642,7 +638,6 @@ DATA section:
 - Data Source: "OpenF1 API → Firebase Realtime DB"
 
 EXPERIENCE section:
-- Spoiler-Free Mode: masks driver names/points in standings
 - Session Times toggle
 - Notifications section: 4 per-type toggles (Race, Qualifying, Sprint,
   Sprint Qualifying) each with subtitle "1 hour before..."
@@ -724,10 +719,6 @@ Driver headshots don't re-fetch on every launch.
 0.4s sleep before every OpenF1 API call via OPENF1_REQUEST_DELAY constant.
 Prevents the intermittent empty-response failures caused by hammering the API.
 
-### 11.4 Spoiler-Free Mode Wired Up
-Collected in DashboardScreen and DriversScreen.
-Masks driver last names → "??????" and points → "— PTS" when active.
-
 ### 11.5 Audi + Cadillac Colors Fixed
 Both added to getTeamColorById() and mapConstructorId(). Previously
 fell through to default F1 Red.
@@ -752,7 +743,7 @@ DONE:
 ✅ Head-to-head comparison (HeadToHeadScreen.kt)
 ✅ Driver detail: headshots, career stats
 ✅ Team detail: both drivers, Firebase standings
-✅ Settings: spoiler-free, accent lock, last synced
+✅ Settings: theme, session times, haptics, notifications and last synced
 ✅ Pull-to-refresh
 ✅ Local notifications (WorkManager) with per-type DataStore prefs
 ✅ 2026 driver/team roster (Audi, Cadillac, all new drivers)

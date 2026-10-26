@@ -46,7 +46,7 @@ fun HeadshotImage(
 
 /**
  * Circular driver headshot. Falls back to the driver code on the team colour when no image loads,
- * while loading, or when [showPhoto] is false (spoiler-free mode).
+ * while loading, or when [showPhoto] is false.
  */
 @Composable
 fun DriverAvatar(

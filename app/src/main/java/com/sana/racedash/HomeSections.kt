@@ -38,7 +38,7 @@ private val HeroDate = DateTimeFormatter.ofPattern("EEE d MMM")
 
 /** Horizontal, snapping carousel of rounds; opens on the live/next race. */
 @Composable
-fun RaceHeroCarousel(races: List<Race>, spoilerFreeMode: Boolean, winnerOf: (Race) -> String?, onRaceClick: (Race) -> Unit) {
+fun RaceHeroCarousel(races: List<Race>, winnerOf: (Race) -> String?, onRaceClick: (Race) -> Unit) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = LocalDateTime.now() } }
     val sorted = remember(races) { races.sortedBy { it.round } }
@@ -51,7 +51,7 @@ fun RaceHeroCarousel(races: List<Race>, spoilerFreeMode: Boolean, winnerOf: (Rac
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         itemsIndexed(sorted, key = { _, r -> r.id }) { i, race ->
-            RaceHeroCard(race, now, isNext = i == nextIndex, winner = winnerOf(race).takeIf { !spoilerFreeMode }) { onRaceClick(race) }
+            RaceHeroCard(race, now, isNext = i == nextIndex, winner = winnerOf(race)) { onRaceClick(race) }
         }
     }
 }

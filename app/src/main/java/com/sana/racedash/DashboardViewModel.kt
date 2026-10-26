@@ -59,8 +59,7 @@ class DashboardViewModel(
     private val notificationPreferences = NotificationPreferences(context.applicationContext)
     private val settingsPreferences = SettingsPreferences(context.applicationContext)
 
-    // Read once, synchronously, so a user with Spoiler-Free Mode on never sees a
-    // flash of spoilers while the stored preference loads. The file is tiny.
+    // Read the small preference file once so the initial theme and settings match storage.
     private val initialSettings: UserSettings = runBlocking { settingsPreferences.settings.first() }
 
     private val _isRefreshing = MutableStateFlow(false)
@@ -160,10 +159,6 @@ class DashboardViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // ── SETTINGS STATE ─────────────────────────────────────────────────────
-    val spoilerFreeMode: StateFlow<Boolean> = settingsPreferences.settings
-        .map { it.spoilerFree }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.spoilerFree)
-
     val useLocalTime: StateFlow<Boolean> = settingsPreferences.settings
         .map { it.useLocalTime }
         .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.useLocalTime)
@@ -179,9 +174,6 @@ class DashboardViewModel(
     val notificationPrefs: StateFlow<NotificationPrefs> = notificationPreferences.prefs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPrefs())
 
-    fun toggleSpoilerFree() {
-        viewModelScope.launch { settingsPreferences.setSpoilerFree(!spoilerFreeMode.value) }
-    }
     fun toggleLocalTime() {
         viewModelScope.launch { settingsPreferences.setUseLocalTime(!useLocalTime.value) }
     }

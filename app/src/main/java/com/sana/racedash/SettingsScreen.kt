@@ -15,7 +15,6 @@ import com.sana.racedash.ui.components.*
 
 @Composable
 fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountViewModel: com.sana.racedash.community.AccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
-    val spoiler by viewModel.spoilerFreeMode.collectAsStateWithLifecycle()
     val local by viewModel.useLocalTime.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val updated by viewModel.lastUpdated.collectAsStateWithLifecycle()
@@ -45,7 +44,6 @@ fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountVie
             }
             SectionHeader("Data")
             RDCard(Modifier.padding(horizontal = 16.dp)) {
-                SettingToggle("Spoiler-free mode", if (spoiler) "Results, names and photos are hidden" else "Standings shown normally", spoiler) { viewModel.toggleSpoilerFree() }
                 SettingToggle("Session times", if (local) "Showing your local time" else "Showing the track's local time", local) { viewModel.toggleLocalTime() }
             }
             SectionHeader("Feedback")

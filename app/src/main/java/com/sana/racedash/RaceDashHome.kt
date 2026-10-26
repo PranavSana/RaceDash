@@ -43,7 +43,6 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     val constructors by viewModel.constructorStandings.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
     val results by viewModel.resultsByRound.collectAsStateWithLifecycle()
-    val spoiler by viewModel.spoilerFreeMode.collectAsStateWithLifecycle()
     val local by viewModel.useLocalTime.collectAsStateWithLifecycle()
     val updated by viewModel.lastUpdated.collectAsStateWithLifecycle()
     val race = nextHomeRace(races, LocalDateTime.now())
@@ -69,8 +68,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             }
             item(key = "leaders") {
                 SectionHeader("Championship", onClick = onDrivers)
-                if (spoiler) RDState("Spoiler-free mode", "Championship names, results and photographs are hidden.")
-                else HomeLeadersRow { label ->
+                HomeLeadersRow { label ->
                     val d = drivers.firstOrNull()
                     if (d != null) HomeLeader("Drivers", d.lastName, "${d.firstName} · ${d.constructorName}", formatTeamPoints(d.points), drivers.getOrNull(1)?.let { homeDriverGap(d.points, it.points, it.lastName) }.orEmpty(), label, Modifier.weight(1f), { onDriver(d.driverCode) }) {
                         RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, getTeamColorById(d.constructorId), Modifier.size(48.dp))
@@ -89,7 +87,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
                         RDCircuit(last.circuitName, Modifier.size(84.dp))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             RDLabel("Round ${last.round} · ${last.city}")
-                            Text(if (spoiler) "Results hidden" else "${results[last.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverName ?: "Race complete"}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink, modifier = Modifier.padding(vertical = 6.dp))
+                            Text("${results[last.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverName ?: "Race complete"}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink, modifier = Modifier.padding(vertical = 6.dp))
                             Caption(last.name, maxLines = 2)
                         }
                     }

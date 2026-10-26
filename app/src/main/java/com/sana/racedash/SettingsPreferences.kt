@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 data class UserSettings(
-    val spoilerFree: Boolean = false,
     /** true = show session times in the device's zone, false = the track's own clock. */
     val useLocalTime: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -43,10 +42,6 @@ class SettingsPreferences(private val context: Context) {
 
     val settings: Flow<UserSettings> = context.settingsDataStore.data.map(::userSettingsFrom)
 
-    suspend fun setSpoilerFree(value: Boolean) {
-        context.settingsDataStore.edit { it[SPOILER_FREE] = value }
-    }
-
     suspend fun setUseLocalTime(value: Boolean) {
         context.settingsDataStore.edit { it[USE_LOCAL_TIME] = value }
     }
@@ -60,7 +55,6 @@ class SettingsPreferences(private val context: Context) {
     }
 
     internal companion object {
-        val SPOILER_FREE = booleanPreferencesKey("spoiler_free")
         val USE_LOCAL_TIME = booleanPreferencesKey("use_local_time")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HAPTICS = booleanPreferencesKey("haptics")
@@ -69,7 +63,6 @@ class SettingsPreferences(private val context: Context) {
 
 /** Missing keys fall back to defaults, so existing installs get Haptics ON without a migration. */
 internal fun userSettingsFrom(p: Preferences) = UserSettings(
-    spoilerFree = p[SettingsPreferences.SPOILER_FREE] ?: false,
     useLocalTime = p[SettingsPreferences.USE_LOCAL_TIME] ?: true,
     themeMode = ThemeMode.fromStored(p[SettingsPreferences.THEME_MODE]),
     haptics = p[SettingsPreferences.HAPTICS] ?: true

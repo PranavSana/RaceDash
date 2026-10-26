@@ -210,7 +210,6 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
     val standings by viewModel.constructorStandings.collectAsStateWithLifecycle()
     val drivers by viewModel.driverStandings.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
-    val spoiler by viewModel.spoilerFreeMode.collectAsStateWithLifecycle()
     var sharing by remember { mutableStateOf<Team?>(null) }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Constructors' championship")
@@ -225,32 +224,32 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
             }
             items(standings, key = { it.teamName }) { s ->
                 val team = teams.find { ConstructorBrand.resolve(it.id).id == ConstructorBrand.resolve(s.teamName).id }
-                if (team != null) RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = rememberHapticClick { onTeamClick(team) }, onLongClick = { if (!spoiler) sharing = team })) {
+                if (team != null) RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = rememberHapticClick { onTeamClick(team) }, onLongClick = { sharing = team })) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 106.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(4.dp).height(84.dp).background(team.color))
                         Column(Modifier.weight(1f).padding(14.dp)) {
-                            Text(if (spoiler) "Constructor hidden" else "${s.position}   ${team.shortName}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${s.position}   ${team.shortName}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             val teamDrivers = drivers.filter { ConstructorBrand.resolve(it.constructorId).id == ConstructorBrand.resolve(team.id).id }.take(2)
                             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (!spoiler) teamDrivers.forEach { d -> RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, team.color, Modifier.padding(end = 4.dp).size(24.dp)) }
-                                Caption(if (spoiler) "Spoiler-free mode" else teamDrivers.joinToString(" · ") { it.lastName }, Modifier.weight(1f), maxLines = 2)
+                                teamDrivers.forEach { d -> RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, team.color, Modifier.padding(end = 4.dp).size(24.dp)) }
+                                Caption(teamDrivers.joinToString(" · ") { it.lastName }, Modifier.weight(1f), maxLines = 2)
                             }
                             Spacer(Modifier.height(10.dp))
-                            Box(Modifier.fillMaxWidth().height(3.dp).background(RD.hair)) { Box(Modifier.fillMaxWidth(if (spoiler) 0f else ((s.points.toFloatOrNull() ?: 0f) / (standings.firstOrNull()?.points?.toFloatOrNull() ?: 1f).coerceAtLeast(1f)).coerceIn(0f, 1f)).fillMaxHeight().background(team.color)) }
+                            Box(Modifier.fillMaxWidth().height(3.dp).background(RD.hair)) { Box(Modifier.fillMaxWidth(((s.points.toFloatOrNull() ?: 0f) / (standings.firstOrNull()?.points?.toFloatOrNull() ?: 1f).coerceAtLeast(1f)).coerceIn(0f, 1f)).fillMaxHeight().background(team.color)) }
                         }
                         Column(Modifier.padding(end = 14.dp).widthIn(min = 72.dp), horizontalAlignment = Alignment.End) {
-                            if (!spoiler) TeamLogo(ConstructorBrand.resolve(team.id), Modifier.padding(bottom = 6.dp).size(width = 72.dp, height = 48.dp))
-                            Text(if (spoiler) "—" else s.points, color = RD.ink, fontSize = 20.sp)
-                            Caption(if (spoiler) "Hidden" else "${s.wins} wins")
+                            TeamLogo(ConstructorBrand.resolve(team.id), Modifier.padding(bottom = 6.dp).size(width = 72.dp, height = 48.dp))
+                            Text(s.points, color = RD.ink, fontSize = 20.sp)
+                            Caption("${s.wins} wins")
                         }
                     }
                 } else RDCard(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (spoiler) "Constructor hidden" else "${s.position}   ${s.teamName}", color = RD.ink, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Caption(if (spoiler) "Hidden" else "${s.points} pts · ${s.wins} wins", Modifier.padding(top = 8.dp))
+                            Text("${s.position}   ${s.teamName}", color = RD.ink, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Caption("${s.points} pts · ${s.wins} wins", Modifier.padding(top = 8.dp))
                         }
-                        if (!spoiler) TeamLogo(ConstructorBrand.resolve(s.teamName), Modifier.size(width = 72.dp, height = 48.dp))
+                        TeamLogo(ConstructorBrand.resolve(s.teamName), Modifier.size(width = 72.dp, height = 48.dp))
                     }
                 }
             }
