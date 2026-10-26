@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
@@ -66,7 +67,7 @@ fun RDDisplay(text: String, modifier: Modifier = Modifier, size: Int = 58, cente
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = LocalRDHome.current, onProfile: () -> Unit = LocalRDProfile.current) {
+fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = LocalRDHome.current, onProfile: () -> Unit = LocalRDProfile.current, onTitleClick: (() -> Unit)? = null) {
     var menu by remember { mutableStateOf(false) }
     val onRatings = LocalRDRatings.current
     val leading = rememberHapticClick(RDHaptic.Tick, onBack ?: onHome)
@@ -78,7 +79,12 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = L
                 else Row { Text("R", color = RD.Red, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold); Text("D", color = Color(0xFF111113), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
             }
         }
-        Text(title, Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.weight(1f).heightIn(min = 48.dp)
+            .then(if (onTitleClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Choose season", onClick = rememberHapticClick(RDHaptic.Tick, onTitleClick)) else Modifier)
+            .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f, fill = false), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (onTitleClick != null) Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 6.dp).size(16.dp), tint = RD.secondary)
+        }
         Box {
             Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Open menu", onClick = openMenu), Alignment.Center) {
                 Box(Modifier.size(38.dp).background(RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) { Icon(Icons.Outlined.Menu, "Open menu", Modifier.size(18.dp), tint = RD.ink) }

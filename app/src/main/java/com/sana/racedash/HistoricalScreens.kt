@@ -48,75 +48,16 @@ private fun <T> Loaded(key: Any, load: suspend () -> T, content: @Composable (T)
     }
 }
 
-/** Season body shown on the Races tab for a past year: standings, then every round. */
-@Composable
-fun HistoricalSeason(year: Int, onRaceClick: (HistMeeting) -> Unit) {
-    var teams by remember(year) { mutableStateOf(false) }
-    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-        item {
-            SectionHeader("$year standings")
-            Row(Modifier.padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Drivers", { teams = false }, primary = !teams, selected = !teams)
-                PillButton("Teams", { teams = true }, primary = teams, selected = teams)
-            }
-            Spacer(Modifier.height(8.dp))
-            Loaded(year to teams, { if (teams) HistoricalRepository.teamStandings(year) else HistoricalRepository.driverStandings(year) }) { rows ->
-                if (rows.isEmpty()) Caption("Standings aren't available for $year", modifier = Modifier.padding(ScreenPadding))
-                RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) {
-                    rows.take(10).forEach { s ->
-                        Column {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("${s.position}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                                    color = if (s.position == 1) AccentRed else MaterialTheme.colorScheme.onBackground, modifier = Modifier.width(36.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(s.name, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (s.code.isNotEmpty()) Caption(s.team)
-                                }
-                                Text("%.0f pts".format(s.points), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
-                            }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            Spacer(Modifier.height(16.dp))
-            SectionHeader("$year races")
-            Loaded(year, { HistoricalRepository.meetings(year) }) { meetings ->
-                if (meetings.isEmpty()) Caption("No races found for $year", modifier = Modifier.padding(ScreenPadding))
-                meetings.forEach { m -> HistMeetingRow(m) { onRaceClick(m) } }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HistMeetingRow(m: HistMeeting, onClick: () -> Unit) {
-    Column {
-        Row(Modifier.fillMaxWidth().clickable(onClick = rememberHapticClick(onClick = onClick)).heightIn(min = 72.dp).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(Color.White).padding(6.dp), Alignment.Center) {
-                SubcomposeAsyncImage(
-                    model = m.circuitImage.ifBlank { null }, contentDescription = "${m.circuit} layout", contentScale = ContentScale.Fit,
-                    loading = {}, error = { Text("🏁", fontSize = 24.sp) }, modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(m.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Caption("R${m.round} · ${m.circuit} · ${m.date}")
-            }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding + 72.dp))
-    }
-}
-
 /** A past race weekend: session pills (practice, qualifying, sprint, race) and the classification for the chosen one. */
 @Composable
-fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit, onCommunity: (() -> Unit)? = null) {
+fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit, onCommunity: (() -> Unit)? = null, catalogRace: CatalogRace? = null) {
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Historical results", onBack)
         RDDisplay(title, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), size = 28)
+        if (catalogRace != null) {
+            RDLabel("Round ${catalogRace.round} · ${catalogRace.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))}", Modifier.padding(horizontal = 16.dp))
+            Caption(listOf(catalogRace.circuit.name, catalogRace.circuit.location, catalogRace.circuit.country).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = 3)
+        }
         if (onCommunity != null) PillButton("Community rating", onCommunity, Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), primary = false)
         Loaded(meetingKey, { HistoricalRepository.sessions(meetingKey) }) { sessions ->
             if (sessions.isEmpty()) { Caption("No sessions found", modifier = Modifier.padding(ScreenPadding)); return@Loaded }

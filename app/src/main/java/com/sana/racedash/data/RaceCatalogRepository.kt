@@ -1,0 +1,127 @@
+package com.sana.racedash.data
+
+import android.content.Context
+import com.sana.racedash.Race
+import com.sana.racedash.SessionStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.util.Locale
+
+/** One lazy catalog. Firestore is only a community ranking projection, never the owner of race history. */
+class RaceCatalogRepository(context: Context) {
+    private val assets = context.applicationContext.assets
+    val activeSeason get() = FirebaseRepository.ACTIVE_SEASON
+    private var index: JSONObject? = null
+    private val lock = Mutex()
+    private val cache = object : LinkedHashMap<Int, CatalogSeason>(4, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, CatalogSeason>?) = size > 3
+    }
+
+    private fun manifest(): JSONObject = index ?: assets.open("historical/seasons.json").bufferedReader(Charsets.UTF_8)
+        .use { JSONObject(it.readText()) }.also { index = it }
+
+    suspend fun availableSeasons(): List<Int> = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val source = manifest()
+            val legacy = source.getJSONArray("seasons").let { years -> (0 until years.length()).map { years.getInt(it) } }
+            (legacy + (source.getInt("openF1FirstSeason")..activeSeason)).distinct().sortedDescending()
+        }
+    }
+
+    /** The legacy/modern cutoff lives here, not in Composables. Current data always comes from the BFF. */
+    suspend fun season(year: Int): CatalogSeason = withContext(Dispatchers.IO) {
+        require(year != activeSeason) { "Use the current BFF overlay for the active season" }
+        lock.withLock { cache[year] }?.let { return@withContext it }
+        val source = lock.withLock { manifest() }
+        val loaded = if (year <= source.getInt("legacyLastSeason")) legacy(year, source) else modern(year)
+        if (loaded.races.isNotEmpty()) lock.withLock { cache[year] = loaded }
+        loaded
+    }
+
+    suspend fun race(id: String): CatalogRaceDetail {
+        val identity = requireNotNull(RaceIdentity.parse(id)) { "Invalid race identity" }
+        val season = season(identity.season)
+        val race = season.races.firstOrNull { it.identity == identity } ?: throw IllegalArgumentException("Race unavailable")
+        return CatalogRaceDetail(race, season.classification[id].orEmpty())
+    }
+
+    fun current(races: List<Race>, results: Map<Int, RoundResults>): CatalogSeason = CatalogSeason(activeSeason,
+        races.sortedBy { it.round }.map { race ->
+            CatalogRace(RaceIdentity(activeSeason, race.round), race.name, race.raceDateTime.toLocalDate(),
+                CatalogCircuit(null, race.circuitName, race.city, race.country, race.circuitName), RaceCatalogSource.BFF,
+                race.status == SessionStatus.COMPLETED, meetingKey = race.meetingKey.takeIf { it > 0 },
+                winnerCode = results[race.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverCode?.takeIf { it.isNotBlank() },
+                currentRace = race)
+        })
+
+    private fun legacy(year: Int, manifest: JSONObject): CatalogSeason {
+        val available = manifest.getJSONArray("seasons")
+        require((0 until available.length()).any { available.getInt(it) == year }) { "Season unavailable" }
+        val data = assets.open("historical/$year.json").bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        require(data.getInt("season") == year && data.getInt("schemaVersion") == 1)
+        val fields = manifest.getJSONArray("resultFields").let { names -> (0 until names.length()).associate { names.getString(it) to it } }
+        val classifications = mutableMapOf<String, List<CatalogClassification>>()
+        val races = data.getJSONArray("races").objects().map { row ->
+            val identity = RaceIdentity(year, row.getInt("round"))
+            require(row.getString("id") == identity.id && row.getBoolean("completed") && row.getString("sessionKind") == "gp")
+            val rows = row.getJSONArray("classification").let { values -> (0 until values.length()).map { i ->
+                val value = values.getJSONArray(i)
+                fun text(field: String) = value.text(fields.getValue(field))
+                fun int(field: String) = text(field)?.toIntOrNull()
+                CatalogClassification(text("resultId").orEmpty(), int("position"), requireNotNull(int("positionOrder")), text("positionText"),
+                    requireNotNull(int("driverId")), text("driverRef").orEmpty(), text("driverCode"), text("driverName").orEmpty(),
+                    requireNotNull(int("constructorId")), text("constructorRef").orEmpty(), text("constructorName").orEmpty(),
+                    int("grid"), text("points"), int("laps"), text("status"), text("time"), int("fastestLap"), text("fastestLapTime"), text("fastestLapSpeed"))
+            } }.sortedWith(compareBy<CatalogClassification> { it.positionOrder }.thenBy { it.id })
+            classifications[identity.id] = rows
+            val circuit = row.getJSONObject("circuit")
+            val ref = circuit.getString("ref")
+            CatalogRace(identity, row.getString("name"), LocalDate.parse(row.getString("date")),
+                CatalogCircuit(ref, circuit.getString("name"), circuit.text("location").orEmpty(), circuit.getString("country"), legacyOutline(ref, year)),
+                RaceCatalogSource.KAGGLE_LEGACY, true, sourceRaceId = row.getInt("sourceRaceId"),
+                winnerCode = rows.firstOrNull { it.position == 1 }?.driverCode)
+        }.sortedBy { it.round }
+        return CatalogSeason(year, races, classifications)
+    }
+
+    private suspend fun modern(year: Int): CatalogSeason {
+        require(year < activeSeason) { "Season unavailable" }
+        return CatalogSeason(year, HistoricalRepository.meetings(year).map { meeting ->
+            CatalogRace(RaceIdentity(year, meeting.round), meeting.name, LocalDate.parse(meeting.date),
+                CatalogCircuit(meeting.circuitKey?.toString(), meeting.circuit, meeting.location, meeting.country, meeting.circuit),
+                RaceCatalogSource.OPENF1, meeting.completed, meetingKey = meeting.key, raceSessionKey = meeting.raceSessionKey)
+        })
+    }
+
+    companion object {
+        /** Reuse only layouts whose source identity AND era match; other circuits get a neutral fallback. */
+        private fun legacyOutline(ref: String, year: Int): String? = when {
+            ref == "baku" && year >= 2016 -> "Baku"
+            ref == "americas" && year >= 2012 -> "Austin"
+            ref == "losail" && year >= 2021 -> "Lusail"
+            ref == "yas_marina" && year >= 2021 -> "Yas Marina Circuit"
+            else -> null
+        }
+    }
+}
+
+private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+private fun JSONArray.text(index: Int): String? = if (isNull(index)) null else get(index).toString().takeUnless { it == "\\N" || it == "null" || it.isBlank() }
+private fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).takeUnless { it == "\\N" || it == "null" || it.isBlank() }
+
+/** Same country flags as current RaceDash/BFF; preserve country text and use a flag fallback for unknown names. */
+object RaceCountryFlags {
+    private val codes by lazy {
+        Locale.getISOCountries().associateBy { Locale("", it).getDisplayCountry(Locale.ENGLISH) } +
+            mapOf("UK" to "GB", "USA" to "US", "UAE" to "AE", "Korea" to "KR", "Turkey" to "TR")
+    }
+    fun flag(country: String): String {
+        val code = codes[country] ?: return "🏁"
+        return code.map { Character.toChars(0x1F1E6 + it.code - 'A'.code).concatToString() }.joinToString("")
+    }
+}

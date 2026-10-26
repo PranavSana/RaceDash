@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from firebase_admin import initialize_app, db, firestore
 from firebase_functions import https_fn, scheduler_fn, options
 from google.cloud.firestore_v1.base_query import FieldFilter
+from catalog import CURRENT_SEASON, approved_catalog_race, canonical_id, upsert_catalog
 
 initialize_app(options={
     "databaseURL": "https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app"
@@ -18,7 +19,6 @@ STORE = firestore.client()
 RACES = STORE.collection("communityRaces")
 USERS = STORE.collection("communityUsers")
 NAMES = STORE.collection("communityUsernames")
-CURRENT_SEASON = 2026  # Matches the existing BFF's season_2026/live_data root.
 MAX_TEXT = 500
 
 
@@ -101,9 +101,7 @@ def completed_gp(race, race_results):
 
 
 def canonical_eligibility(race):
-    if not race.get("completed") or race.get("sessionKind") != "gp":
-        fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This Grand Prix is not available.")
-    if race.get("catalogSource") not in ("bff", "historical"):
+    if not approved_catalog_race(race):
         fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This Grand Prix is not available.")
     if race.get("catalogSource") == "bff":
         root = f"/season_{race['season']}/live_data"
@@ -113,7 +111,7 @@ def canonical_eligibility(race):
                 or current.get("meetingKey") != race.get("sourceMeetingKey")
                 or not completed_gp(current, results)):
             fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This Grand Prix is not available.")
-    # Historical catalog entries are only imported by trusted Admin SDK tooling.
+    # Legacy/OpenF1 catalog records require approved provenance and are created by Admin tooling only.
 
 
 @https_fn.on_call()
@@ -124,7 +122,7 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
     race_id = identifier(data.get("raceId"))
     race_ref = RACES.document(race_id)
     catalog = race_ref.get().to_dict()
-    if catalog is None:
+    if catalog is None or catalog.get("raceId") != race_id:
         fail(https_fn.FunctionsErrorCode.NOT_FOUND, "This Grand Prix is not available.")
     canonical_eligibility(catalog)
     if action not in ("saveRating", "deleteRating", "addComment", "editComment", "deleteComment"):
@@ -165,7 +163,7 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
         parent = parent_ref.get(transaction=tx).to_dict() if parent_ref else None
         if not user:
             fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "Choose a RaceDash username first.")
-        if not race or not race.get("completed") or race.get("sessionKind") != "gp":
+        if not approved_catalog_race(race) or race.get("raceId") != race_id:
             fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This Grand Prix is not available.")
         stamp = firestore.SERVER_TIMESTAMP
         if action in ("saveRating", "deleteRating"):
@@ -236,7 +234,7 @@ def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
         round_number = race.get("round")
         if type(round_number) is not int or round_number < 1:
             continue
-        race_id = f"{CURRENT_SEASON}-{round_number:02d}-gp"
+        race_id = canonical_id(CURRENT_SEASON, round_number)
         seen_ids.add(race_id)
         ref = RACES.document(race_id)
         # Read only the GP classification, never the BFF's full lap/telemetry history.
@@ -253,29 +251,16 @@ def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
                 ref.update({"completed": False})
             continue
 
-        @firestore.transactional
-        def sync(tx):
-            old = ref.get(transaction=tx).to_dict()
-            if old and old.get("sourceMeetingKey") != race.get("meetingKey"):
-                # Round reassignment must be reconciled by an operator; never move existing ratings.
-                raise ValueError(f"Canonical round identity changed for {race_id}")
-            if not completed and not old:
-                return
-            metadata = {
-                "raceId": race_id, "season": CURRENT_SEASON, "decade": CURRENT_SEASON // 10 * 10,
-                "round": round_number, "sessionKind": "gp", "raceName": race["raceName"],
-                "circuitName": race.get("circuitName", ""), "raceDate": race_date,
-                "completed": completed, "catalogSource": "bff", "sourceCalendarKey": source_key,
-                "sourceMeetingKey": race.get("meetingKey"),
-            }
-            if old is None:
-                metadata.update(ratingCount=0, ratingSumHalfSteps=0, averageRating=0,
-                                writtenReviewCount=0, commentCount=0, rated=False)
-            tx.set(ref, metadata, merge=True)
-            if completed:
-                tx.set(STORE.collection("communityCatalog").document(str(CURRENT_SEASON)),
-                       {"season": CURRENT_SEASON, "decade": CURRENT_SEASON // 10 * 10})
-        sync(STORE.transaction())
+        metadata = {
+            "raceId": race_id, "season": CURRENT_SEASON, "decade": CURRENT_SEASON // 10 * 10,
+            "round": round_number, "sessionKind": "gp", "raceName": race["raceName"],
+            "circuitName": race.get("circuitName", ""), "circuitRef": str(race.get("circuitKey", "")),
+            "location": race.get("location", ""), "country": race.get("countryName", ""),
+            "raceDate": race_date, "raceDateOnly": race_date.date().isoformat(),
+            "completed": completed, "catalogSource": "bff", "sourceCalendarKey": source_key,
+            "sourceMeetingKey": race.get("meetingKey"), "sourceSessionKey": session.get("sessionKey"),
+        }
+        upsert_catalog(STORE, metadata)
 
     # A race removed from the canonical calendar must stop appearing in community reads.
     for old in RACES.where(filter=FieldFilter("season", "==", CURRENT_SEASON)).stream():

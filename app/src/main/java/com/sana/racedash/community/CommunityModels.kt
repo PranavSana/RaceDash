@@ -2,12 +2,11 @@ package com.sana.racedash.community
 
 import com.sana.racedash.Race
 import com.sana.racedash.SessionStatus
+import com.sana.racedash.data.CatalogRace
 import java.util.Locale
 
 const val COMMUNITY_TEXT_LIMIT = 500
 const val COMMUNITY_REGION = "asia-southeast1"
-
-fun communityRaceId(season: Int, round: Int) = String.format(Locale.ROOT, "%04d-%02d-gp", season, round)
 
 // Use the backend's session state, never Session.statusAt(deviceClock).
 fun Race.hasFinishedGrandPrix() = status == SessionStatus.COMPLETED &&
@@ -22,10 +21,16 @@ sealed interface CommunityLoad<out T> {
 }
 
 data class CommunityRace(
-    val id: String, val season: Int, val round: Int, val name: String, val circuit: String,
-    val raceDateMillis: Long, val completed: Boolean, val average: Double,
+    val race: CatalogRace, val raceDateMillis: Long, val average: Double,
     val ratingCount: Long, val reviewCount: Long
-)
+) {
+    val id get() = race.id
+    val season get() = race.season
+    val round get() = race.round
+    val name get() = race.name
+    val circuit get() = race.circuit.name
+    val completed get() = race.completed
+}
 
 data class CommunityReview(
     val uid: String, val username: String, val halfSteps: Int, val text: String,

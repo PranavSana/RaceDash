@@ -14,13 +14,16 @@ data class RatingsState(
     val loading: Boolean = true, val more: Boolean = false, val error: String? = null
 )
 
-class RatingsViewModel : ViewModel() {
+class RatingsViewModel(private val catalog: RaceCatalogRepository) : ViewModel() {
     private val repository = CommunityRepository()
     private val mutable = MutableStateFlow(RatingsState())
     val state = mutable.asStateFlow()
     private var cursor: DocumentSnapshot? = null
     private var job: Job? = null
-    init { refresh() }
+    init {
+        viewModelScope.launch { communityResult { catalog.availableSeasons() }.onSuccess { years -> mutable.update { it.copy(seasons = years) } } }
+        refresh()
+    }
     fun select(period: RatingPeriod = state.value.period, sort: RatingSort = state.value.sort) {
         mutable.update { it.copy(period = period, sort = sort) }
         refresh()
@@ -41,8 +44,6 @@ class RatingsViewModel : ViewModel() {
                     cursor = page.cursor
                     mutable.update { it.copy(races = ((if (append) it.races else emptyList()) + page.items).distinctBy { race -> race.id }, loading = false, more = page.more) }
                 }.onFailure { error -> mutable.update { it.copy(loading = false, error = communityError(error)) } }
-            if (state.value.seasons.isEmpty()) communityResult { repository.seasons() }
-                .onSuccess { years -> mutable.update { it.copy(seasons = years) } }
         }
     }
 }

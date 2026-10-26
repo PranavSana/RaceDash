@@ -12,12 +12,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.ui.components.*
-import java.time.LocalDate
 
 @Composable
 fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val currentYear = maxOf(LocalDate.now().year, state.seasons.maxOrNull() ?: 1950)
+    val currentYear = state.seasons.firstOrNull()
     val mode = when { state.period.season != null -> 1; state.period.decade != null -> 2; else -> 0 }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Race ratings", onBack)
@@ -34,15 +33,15 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit, onB
                 item {
                     ScrollablePills(listOf("All time", "Season", "Decade"), mode, { next ->
                         viewModel.select(when (next) {
-                            1 -> RatingPeriod(season = state.seasons.firstOrNull() ?: currentYear)
-                            2 -> RatingPeriod(decade = currentYear / 10 * 10)
+                            1 -> RatingPeriod(season = currentYear)
+                            2 -> RatingPeriod(decade = currentYear?.let { it / 10 * 10 })
                             else -> RatingPeriod()
                         })
                     })
                 }
                 if (mode != 0) item {
-                    val choices = if (mode == 1) (currentYear downTo 1950).map { it to it.toString() }
-                        else (currentYear / 10 * 10 downTo 1950 step 10).map { it to "${it}s" }
+                    val choices = if (mode == 1) state.seasons.map { it to it.toString() }
+                        else state.seasons.map { it / 10 * 10 }.distinct().map { it to "${it}s" }
                     CommunityChoice(state.period.label, choices.map { it.second }) { index ->
                         val value = choices[index].first
                         viewModel.select(if (mode == 1) RatingPeriod(season = value) else RatingPeriod(decade = value))

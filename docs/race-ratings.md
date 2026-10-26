@@ -53,7 +53,7 @@ The trusted scheduled `syncCommunityCatalog` runs every 30 minutes in `asia-sout
 
 The Android contextual entry uses raw backend session status and published GP results, never `Session.statusAt()` or the device clock. Every current-season write rechecks the RTDB race identity and completion. Calendar removals/revocations hide the projected page on the next sync. A changed round-to-meeting assignment stops sync with an operator-visible error instead of moving ratings to another race.
 
-`communityRaces` is a ranking projection of the existing catalog, not another manually maintained current-season source. Historical catalog documents can use the same schema from 1950 onward, with `catalogSource: historical`, `completed: true`, `sessionKind: gp` and a trusted provenance. No historical races or ratings were fabricated/imported. Existing historical detail screens only show a link if a completed trusted catalog entry matches their secondary meeting key.
+`communityRaces` is a ranking projection of the existing catalog, not another manually maintained current-season source. The follow-up below adds the generated 1950–2022 archive and explicit `kaggle_legacy`/`openf1` import provenance. No production catalog import or fabricated rating was performed. Normal historical routes now use canonical IDs; the older meeting-key route remains a compatibility entry.
 
 ### Firestore schema
 
@@ -116,14 +116,14 @@ These actions have **not** been performed. Production deployment still needs sep
 5. Enable billing/Blaze and the required Functions Gen 2/Cloud Run, Cloud Build, Artifact Registry and Cloud Scheduler APIs if needed. Ensure the deployed runtime service account can read the existing RTDB and read/write community Firestore documents. Source uses Application Default Credentials; no service-account key is required in this repository.
 6. After Claude's verification and explicit production authorization, deploy from this repository with Firebase CLI targeting project `racedash99`. The configuration defines Python 3.12 codebase **community**. Example authorized deployment command: `firebase deploy --project racedash99 --only firestore:rules,firestore:indexes,functions:community`. This is documentation, not a command executed by Codex. Wait for required indexes to finish building.
 7. The codebase contains `claimCommunityUsername`, `writeRaceCommunity` and `syncCommunityCatalog`, all in `asia-southeast1`. Run the deployed catalog Scheduler job once for initial population, or wait for its first scheduled invocation. This is a production data write and was not done here. No BFF deployment is necessary.
-8. Future historical imports must use a trusted Admin SDK path, preserve stable season/round identity, supply all metadata and zero initial aggregates, and add the corresponding `communityCatalog/{season}` record. Do not infer historical completion from Android's clock or make the Android client an importer. No historical importer was requested or added.
+8. Future historical imports must use a trusted Admin SDK path, preserve stable season/round identity, supply all metadata and zero initial aggregates, and add the corresponding `communityCatalog/{season}` record. Do not infer historical completion from Android's clock or make the Android client an importer. The follow-up below supplies trusted import/backfill tooling; no production import has been executed.
 
 ## Known implementation limits for the verifier
 
 - No build/API compatibility/security/UI correctness claim is made. All verification belongs to Claude Sonnet.
 - Until provider configuration, Firestore/index deployment, callable deployment and initial catalog sync are complete, community features will show unavailable/error/empty states; Google authentication specifically needs the refreshed OAuth configuration.
 - New completed races can appear up to 30 minutes after canonical BFF eligibility (in addition to the BFF's own publishing cadence). The existing BFF may publish classifications only after its embargo; this implementation deliberately waits for those results.
-- Current automatic sync follows the existing BFF's fixed 2026 season. Update `CURRENT_SEASON` with the BFF during season rollover; older catalog documents persist. Historical support is schema/filter support, not a populated historical catalog.
+- Current automatic sync follows the existing BFF's fixed 2026 season. Update `CURRENT_SEASON` with the BFF during season rollover; older catalog documents persist. Bundled historical data is populated by the follow-up below; the Firestore community projection still awaits authorized import.
 - Round reassignment is deliberately rejected for operator reconciliation instead of migrating community ownership automatically.
 - Paging is cursor-based, not a frozen ranking snapshot. Live ranking changes between page reads can change positions; deduplication prevents duplicate rows, and refresh restarts the result. Reviews and older comment pages refresh by explicit read; only first pages of expanded branches are live. Refresh/reopen a discussion for edits to older pages made by other accounts.
 - Aggregates serialize through one race document per write; this is the intentional v1 scale, not a sharded high-volume counter system. No likes, votes, moderation UI, notifications, profiles or social graph was added.
@@ -140,3 +140,151 @@ These actions have **not** been performed. Production deployment still needs sep
 - `docs/race-ratings.md` (this deployment and implementation handoff)
 
 No test files, build output or scratch/plan files are part of this change. Feature commit SHA and push result are reported in the chat/Git history rather than embedded self-referentially in this document.
+
+# Unified race archive follow-up
+
+The implementation-only archive follow-up starts at `335f43c57a904dccd52843dddb4195b3918b94a7` on the same feature branch. GitHub connector was attempted again (404); authenticated local fetch confirmed local/origin feature SHAs match. Existing clean managed worktree was reused; unrelated dirty checkouts were preserved. No existing feature commit was rewritten.
+
+## Race archive sources
+
+| Seasons / authority | Canonical source |
+| --- | --- |
+| **1950–2022 inclusive** | Generated, bundled Kaggle-derived basic archive |
+| **2023 onward** | Existing OpenF1 client/HTTP cache and richer session/result detail |
+| **Current/live season (2026)** | Existing RaceDash BFF calendar/status/published-results overlay |
+
+Kaggle's 2023 and 2024 rows are **intentionally excluded**. This eliminates overlap, rather than mixing individual modern results from two providers. The active BFF season is still fixed by the existing backend; it is now named `FirebaseRepository.ACTIVE_SEASON` in Android and `functions/catalog.py::CURRENT_SEASON` on the trusted backend. No live/current architecture or BFF payload schema was replaced.
+
+`RaceCatalogRepository` is the owner of catalog source selection. Its small generated manifest defines the legacy cutoff and modern start. No Composable chooses a data source by comparing a year to 2022. The existing `HistoricalRepository` remains the single Android OpenF1 networking implementation.
+
+`RaceIdentity(season, round).id` is the shared **`YYYY-RR-gp`** primary identity. `CatalogRace`, `CatalogCircuit`, `CatalogSeason`, `CatalogRaceDetail`, and `CatalogClassification` are shared normalized types. Community ranking DTOs now contain the same `CatalogRace` metadata rather than another primary identity model. Kaggle race/circuit/result IDs and OpenF1 meeting/session keys are secondary provenance only. Races and Race Ratings route to `catalog_race/{canonicalId}` for past races and retain the existing BFF `race_detail/{round}` screen for the active season. The old meeting-key historical route remains compatible, but is no longer the normal Races catalog's entry point.
+
+Firestore remains a **community ranking projection**, not the primary database for the normal Races screen. Bundled history and OpenF1 browsing remain usable without importing any Firestore catalog documents. Community participation links require a completed imported canonical document.
+
+## Source inspection and exact retained counts
+
+The supplied ZIP contains all of:
+
+`circuits.csv`, `constructor_results.csv`, `constructor_standings.csv`, `constructors.csv`, `driver_standings.csv`, `drivers.csv`, `lap_times.csv`, `pit_stops.csv`, `qualifying.csv`, `races.csv`, `results.csv`, `seasons.csv`, `sprint_results.csv`, `status.csv`.
+
+Only **races, circuits, results, drivers, constructors, status, seasons** are read by the generator. All lap times, pit stops, qualifying, Sprint results and standings CSVs are deliberately unused. The 46-cell notebook was inspected as reference without executing it. Its useful classification joins informed the model; no Plotly, CSS, Ergast requests, red-flag heuristics, color maps, analytics or notebook code were ported.
+
+| Retained 1950–2022 data | Exact count |
+| --- | ---: |
+| Races | 1,079 |
+| Seasons | 73 |
+| Referenced circuits | 76 |
+| Classification rows | 25,840 |
+| Races with classification | 1,079 |
+| Referenced drivers | 855 |
+| Referenced constructors | 210 |
+| Referenced status values | 137 |
+| Duplicate season/round pairs | 0 |
+| Missing references / invalid core or optional rows | 0 |
+
+| Excluded Kaggle season | Races | Result rows |
+| --- | ---: | ---: |
+| 2023 | 22 | 440 |
+| 2024 | 24 | 479 |
+
+Source CSV row counts: races 1,125; circuits 77; results 26,759; drivers 861; constructors 212; statuses 139; seasons 75. These numbers were independently inspected before implementation and reported again by the actual asset generator. Dataset inspection/generation is not an application test, build or QA pass.
+
+## Generator, output and size
+
+Generator: `tools/generate_historical_archive.py`, Python standard library only. External source command used to create the requested assets:
+
+```sh
+python3 tools/generate_historical_archive.py /path/to/archive.zip
+```
+
+Optional `--output /path/to/historical` changes the output directory. Default output is `app/src/main/assets/historical/`:
+
+- `seasons.json`: schema version, available legacy years, 2022/2023 cutoff, source/input SHA-256 provenance, retained/excluded counts and classification-column schema.
+- `1950.json` through `2022.json`: one compact UTF-8 JSON file per season, with race metadata and basic classifications.
+- **74 files; 3,587,474 bytes total (about 3.42 MiB of uncompressed asset JSON).** APK-compressed size was not measured because no build was run.
+
+The generator sorts output seasons/races/classifications deterministically, uses compact JSON with no timestamp/host path, preserves Unicode, converts `\N`/empty optional values to JSON null, validates all core race/circuit/driver/constructor/status relationships and refuses to write on core integrity errors. Optional malformed fields are reported and normalized to null. A combined digest of the seven CSV contents records exact input provenance without committing the source ZIP. The generator was run once to produce the requested source assets; repeated-run determinism was not tested.
+
+Classification rows use a manifest-declared column order to avoid repeating 20 field names for every driver. Fields include source result ID; position, position order/text; driver ID/ref/code/name; constructor ID/ref/name; grid; exact decimal points text; laps; status ID/text; race time; fastest-lap number/time/speed. Missing driver codes are null, not invented initials. Historical shared drives and unusual championship events, including Indianapolis rounds, are retained. Optional grid zero is not presented as a fabricated start position.
+
+Android reads only the small season index initially and parses **one selected season** on `Dispatchers.IO`. At most **three** parsed historical/modern seasons are held in the catalog's access-ordered cache. Current 2026 rendering never loads all 73 files or the 25,840 classifications. Empty modern responses are not pinned in the season cache. No Room/SQLite/new database or serialization framework was introduced.
+
+## Races screen and detail
+
+The existing Races screen geometry remains: RD control, Calendar title, menu, four recent shortcuts, season progress/blocks, All/Upcoming/Results, existing compact card geometry and five bottom tabs.
+
+- The Calendar title gains a subtle downward chevron and a 48dp clickable area using the existing haptic pattern.
+- `SeasonPicker` uses the existing RD sheet shape, typography, thin-border card/button treatment, theme surfaces and red accent. Available years come from the canonical repository and are grouped into decade sections with compact adaptive year rows (up to four columns, two at larger font sizes).
+- The shortcuts remain the four most recent canonical years (currently 2026, 2025, 2024, 2023); they are not expanded into a scrolling history strip.
+- Choosing 1998 changes the title to **1998 Calendar**, leaves all four recent shortcuts unselected, and marks 1998 in the picker. Choosing 2026 returns to the BFF calendar.
+- Completed historical seasons show **N / N rounds**, completed blocks, actual first/last locations, and no active red marker. Upcoming is deliberately empty; All and Results show completed rounds.
+- Cards retain round/date/name/circuit and available flag information. A recorded winner code can appear in the existing completed badge; missing historic codes remain **Done**, with no fabricated acronym.
+- Country text is preserved. Known country aliases produce the same ISO flags as RaceDash/BFF; unknown country names fall back to a neutral flag.
+- Circuit identity is joined by source circuit ID/ref. Four conservative exact reference/era matches reuse existing outlines: Baku (2016+), COTA (2012+), Lusail (2021+), Yas Marina's revised layout (2021+). Other legacy circuits use a quiet flag/layout-unavailable fallback. There is no white image panel or substitution of another circuit's outline. Further historical layout coverage is intentionally deferred.
+
+Legacy detail shows name, season/round, source date, circuit/location/country, available podium entries (including shared positions) and full classification. Rows blend with existing RD surfaces and identity treatment, preserve decimal points, show real status/grid/lap/time/fastest-lap fields when present, and omit null/sentinel/unknown fields. Dates remain `LocalDate`, never reinterpreted through the user's timezone; no unknown start time is manufactured. These old identities are local to historical results and are not inserted into current Drivers/Teams standings.
+
+2023+ detail still uses the richer `HistoricalRaceScreen` with its existing sessions/results. The canonical wrapper adds season/round/date/circuit context without reducing that experience to legacy fields. No new telemetry, qualifying analysis, standings progression or pit-stop analysis was added. Existing modern session browsing remains available.
+
+Race Ratings includes a **Race details** link resolving through that same canonical route. Historical race detail exposes **Community rating** only after an existing completed Firestore projection with the exact canonical ID is found. A normal archived race never causes Android to create a community document.
+
+## Modern OpenF1 catalog and trusted backfill
+
+Android extends `HistoricalRepository.meetings`, reusing its existing HTTP implementation/cache. Both Android and the admin backfill:
+
+1. Fetch meetings for the selected year and sessions filtered to `session_name=Race`.
+2. Join by meeting key, exclude cancelled entries, require exactly one main GP session; ambiguous duplicate GP-session mappings are rejected.
+3. Sort by source meeting start timestamp, then meeting key, and assign season rounds deterministically.
+4. Use that race's GP session date for canonical race-date metadata, preserving meeting/session keys as provenance.
+
+The admin path additionally requires the GP session to have ended according to the trusted server/tool UTC clock and to have published `session_result` rows with a winner and matching meeting/session identifiers. It keeps the assigned round even if missing published results cause that individual race's community import to be skipped. OpenF1 endpoint usage follows [the official OpenF1 API documentation](https://openf1.org/docs).
+
+`tools/import_community_catalog.py` supplies two trusted admin modes. **Neither was executed in this implementation pass, including preview mode.** Examples below are future operator steps:
+
+```sh
+# Local metadata preview; no Firebase connection/writes without --apply.
+python3 tools/import_community_catalog.py legacy --project racedash99
+python3 tools/import_community_catalog.py openf1 --from-season 2023 --through-season 2025 --project racedash99
+
+# Only after Claude QA and separate production authorization:
+python3 tools/import_community_catalog.py legacy --project racedash99 --apply
+python3 tools/import_community_catalog.py openf1 --from-season 2023 --through-season 2025 --project racedash99 --apply
+```
+
+Optional legacy `--from-season`, `--through-season`, and `--assets` allow a bounded trusted import. `--project` is required; ADC and `functions/requirements.txt` supply Admin SDK dependencies only for actual writes. OpenF1 mode reads OpenF1 over HTTPS with bounded retries/backoff and does not read Kaggle 2023/2024 data. The active 2026 season is rejected by this OpenF1 backfill; existing `syncCommunityCatalog` remains its sole current/live path. Update the shared active-season constants with the existing BFF at season rollover.
+
+## Community provenance, eligibility and idempotency
+
+`functions/catalog.py` centralizes trusted source validation, canonical IDs, empty aggregate defaults and metadata-only transactional upserts. `functions/main.py` reuses it for current BFF sync and callable eligibility. Approved sources are:
+
+- `kaggle_legacy`: 1950–2022, `completed=true`, `sessionKind=gp`, canonical ID, source race ID, nonempty classification count, normalized-archive schema version and 64-character source digest provenance.
+- `openf1`: 2023 through the **previous** season only, matching source meeting/session IDs, nonempty published classification count, ended GP session and OpenF1 schema provenance.
+- `bff`: current authoritative overlay with secondary calendar/meeting mapping; every write still rechecks actual RTDB status, Race session completion and published GP results.
+
+The former generic `historical` source marker is no longer an approved eligibility shortcut. No production documents were created by the first implementation pass; any independently created generic historical records would need explicit metadata migration to approved provenance before participation.
+
+The importer consumes **the exact same generated season assets** as Android for legacy metadata. There is one legacy normalizer, not two converters. Importing creates zero rating/count/sum/review/comment aggregates **only if the race document does not exist**. Existing documents receive whitelisted metadata merges only; aggregate fields are forbidden in importer metadata. Transactions read the existing race before writing, preserving concurrent user writes. Reviews/comments are never read or rewritten by the importer. A changed source race/meeting identity for an existing canonical ID is rejected for operator reconciliation. The transaction approach follows [Firebase's documented transaction semantics](https://firebase.google.com/docs/firestore/manage-data/transactions).
+
+All-time/season/decade ranking queries remain server-side 25-row cursor pages. Highest/lowest still sort `rated` first, so unrated archive races are displayed as **Not rated yet**, not zero-star candidates for lowest-rated. No download-all-and-sort Android path was added.
+
+**Firestore rules and composite indexes are unchanged by this follow-up.** Direct metadata/aggregate/catalog writes remain denied. New canonical detail lookups are single-document reads, and existing ranking query shapes are unchanged.
+
+## Production steps still required
+
+1. Complete the original Auth/OAuth/Firestore/Functions configuration steps above after Claude's QA. None were performed here.
+2. Deploy the updated community Functions codebase (`functions/main.py` plus `functions/catalog.py`) only after explicit authorization. No new rules/index deployment is needed specifically for this follow-up; the original feature's undeployed rules/indexes are still prerequisites.
+3. With authorized ADC credentials, run the legacy and past OpenF1 imports shown above. They populate community metadata only, not fictional ratings or Android's primary catalog.
+4. Run/wait for the existing scheduled BFF sync for the active 2026 projection. Do not use the historical OpenF1 importer to bypass its completion checks.
+5. Wait for any original feature indexes to finish building before community rankings are used. No backend/BFF production change, Firebase import or deploy occurred in this pass.
+
+## Follow-up known limits and scope
+
+- **No tests were written or run; no compilation/build, lint, emulator, screenshots, manual/visual QA, Firebase Emulator, production deployment or production import was performed.** Kotlin/API compatibility, UI layout, live OpenF1 behavior and Firebase security/idempotency still require Claude Sonnet verification.
+- Archive generation/data-integrity inspection was performed because these artifacts and counts are explicitly part of implementation. It is not a passing application verification claim.
+- The 3.42 MiB figure is generated JSON bytes, not measured APK growth. The richer OpenF1 experience still requires network; the legacy archive is bundled and loads offline.
+- OpenF1 canonical ordering depends on its past meeting/session catalog. If upstream identities/order change, existing community mappings are not silently migrated; the importer refuses conflicting source identities. Missing or unpublished GP classifications can leave gaps in the community projection until a later backfill.
+- Legacy track layout coverage is deliberately conservative; most historical circuits use the neutral fallback. Historical qualifying, Sprint import, lap/pit analytics, telemetry and championship progression are outside this pass.
+- Existing account/username UX, community comment design, News, spoiler settings/logic, haptic implementation, charts, constructor logos, launcher and theme architecture were not changed. The existing completed-card spoiler label handling remains in the shared calendar cards.
+- No raw `archive.zip`, notebook, irrelevant CSV, planning scratch file, credentials or test output is included in Git.
+
+Follow-up files: `tools/generate_historical_archive.py`, `tools/import_community_catalog.py`, all 74 `app/src/main/assets/historical/` assets; `data/RaceCatalogModels.kt`, `data/RaceCatalogRepository.kt`, `RaceCatalogViewModel.kt`, `HistoricalCatalogScreen.kt`, `ui/components/SeasonPicker.kt`; shared integration changes in `DashboardViewModel.kt`, `MainActivity.kt`, `SettingsScreen.kt` (archive availability copy only), `RacesScreen.kt`, `HistoricalScreens.kt`, `data/HistoricalRepository.kt`, `data/FirebaseRepository.kt`, `data/CommunityRepository.kt`, `community/CommunityModels.kt`, `community/RatingsViewModel.kt`, `community/RaceRatingsScreen.kt`, `community/RaceCommunityScreen.kt`, `ui/components/RaceDash20.kt`; `functions/catalog.py`, `functions/main.py`; this guide. Existing Firebase BoM/Android dependencies are unchanged by the follow-up.

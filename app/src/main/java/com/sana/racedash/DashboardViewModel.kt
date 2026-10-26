@@ -55,6 +55,7 @@ class DashboardViewModel(
     private val repository: FirebaseRepository,
     context: Context
 ) : ViewModel() {
+    val raceCatalog = com.sana.racedash.data.RaceCatalogRepository(context.applicationContext)
     private val notificationPreferences = NotificationPreferences(context.applicationContext)
     private val settingsPreferences = SettingsPreferences(context.applicationContext)
 

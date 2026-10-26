@@ -43,6 +43,7 @@ import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.sana.racedash.community.*
 import com.sana.racedash.data.FirebaseRepository
+import com.sana.racedash.data.RaceIdentity
 import com.sana.racedash.ui.theme.RaceDashTheme
 import com.sana.racedash.ui.theme.AccentRed
 import com.sana.racedash.ui.components.UpNextBar
@@ -170,6 +171,15 @@ fun App(
 ) {
     val navController = rememberNavController()
     val accountViewModel: AccountViewModel = viewModel()
+    val catalogViewModel: RaceCatalogViewModel = viewModel(factory = communityFactory {
+        RaceCatalogViewModel(dashboardViewModel.raceCatalog, dashboardViewModel.enrichedRaces,
+            dashboardViewModel.resultsByRound, dashboardViewModel.calendarResult)
+    })
+    fun openCatalogRace(id: String) {
+        val identity = RaceIdentity.parse(id) ?: return
+        if (identity.season == dashboardViewModel.raceCatalog.activeSeason) navController.navigate("race_detail/${identity.round}")
+        else navController.navigate("catalog_race/$id")
+    }
     var selectedTab by remember { mutableStateOf(BottomTab.HOME) }
 
     LaunchedEffect(pendingWidgetIntent) {
@@ -239,7 +249,7 @@ fun App(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: "home"
     val highlightedTab = when {
-        currentRoute.startsWith("race_") || currentRoute.startsWith("session_") || currentRoute.startsWith("history_") -> BottomTab.RACES
+        currentRoute.startsWith("race_") || currentRoute.startsWith("session_") || currentRoute.startsWith("history_") || currentRoute.startsWith("catalog_race") -> BottomTab.RACES
         currentRoute.startsWith("driver_") || currentRoute == "head_to_head" -> BottomTab.DRIVERS
         currentRoute.startsWith("team_") -> BottomTab.TEAMS
         else -> selectedTab
@@ -265,12 +275,9 @@ fun App(
                                 onAwards = { navController.navigate("season_awards") }
                             )
                             BottomTab.RACES   -> RacesScreen(
-                                viewModel = dashboardViewModel,
-                                onRaceClick = { navController.navigate("race_detail/$it") },
-                                spoilerFreeMode = spoilerFreeMode,
-                                onHistoricalRaceClick = { m, year ->
-                                    navController.navigate("history_race/${m.key}/" + android.net.Uri.encode("${m.name} $year"))
-                                }
+                                viewModel = catalogViewModel,
+                                onRaceClick = { openCatalogRace(it.id) },
+                                spoilerFreeMode = spoilerFreeMode
                             )
                             BottomTab.DRIVERS -> DriversScreen(
                                 onDriverClick = { driver -> navController.navigate("driver_detail/${driver.code}") },
@@ -289,7 +296,7 @@ fun App(
         }
 
         composable("community_ratings") {
-            val ratingsViewModel: RatingsViewModel = viewModel()
+            val ratingsViewModel: RatingsViewModel = viewModel(factory = communityFactory { RatingsViewModel(dashboardViewModel.raceCatalog) })
             RaceRatingsScreen(ratingsViewModel,
                 onRace = { navController.navigate("community_race/$it") },
                 onBack = { navController.popBackStack() })
@@ -299,6 +306,7 @@ fun App(
             val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
             RaceCommunityScreen(communityViewModel, accountViewModel,
                 onDiscussion = { uid -> navController.navigate("community_discussion/$raceId/$uid") },
+                onRaceDetails = { openCatalogRace(raceId) },
                 onBack = { navController.popBackStack() })
         }
         composable("community_discussion/{communityId}/{reviewUid}", arguments = listOf(
@@ -333,7 +341,7 @@ fun App(
                     race = race,
                     roundResults = resultsByRound[race.round],
                     onCommunity = {
-                        navController.navigate("community_race/${communityRaceId(race.displayDate.take(4).toIntOrNull() ?: race.raceDateTime.year, race.round)}")
+                        navController.navigate("community_race/${RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round).id}")
                     },
                     onSessionClick = { sessionName ->
                         navController.navigate("session_result/${race.id}/$sessionName")
@@ -345,6 +353,13 @@ fun App(
             } else {
                 RouteFallbackState(calendarResult = calendarResult, onBack = { navController.popBackStack() })
             }
+        }
+
+        composable("catalog_race/{canonicalId}", arguments = listOf(navArgument("canonicalId") { type = NavType.StringType })) { back ->
+            val id = back.arguments?.getString("canonicalId") ?: return@composable
+            val historical: HistoricalCatalogViewModel = viewModel(factory = communityFactory { HistoricalCatalogViewModel(id, dashboardViewModel.raceCatalog) })
+            HistoricalCatalogScreen(historical, onBack = { navController.popBackStack() },
+                onCommunity = { navController.navigate("community_race/$it") })
         }
 
         /* ── HISTORICAL RACE ── */

@@ -15,7 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.ui.components.*
 
 @Composable
-fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: AccountViewModel, onDiscussion: (String) -> Unit, onBack: () -> Unit) {
+fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: AccountViewModel, onDiscussion: (String) -> Unit, onBack: () -> Unit, onRaceDetails: (() -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val account by accountViewModel.state.collectAsStateWithLifecycle()
     var compose by rememberSaveable { mutableStateOf(false) }
@@ -40,6 +40,7 @@ fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: Acc
                             RDLabel("${race.season} · ROUND ${race.round}")
                             RDDisplay(race.name, Modifier.padding(vertical = 12.dp), size = 32)
                             Caption(race.circuit, maxLines = 2)
+                            if (onRaceDetails != null) TextButton(onClick = onRaceDetails) { Text("Race details") }
                             CacheNotice(result.fromCache)
                             RDCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

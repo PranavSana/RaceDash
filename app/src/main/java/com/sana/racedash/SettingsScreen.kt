@@ -63,7 +63,7 @@ fun SettingsScreen(viewModel: DashboardViewModel, accountViewModel: com.sana.rac
             SectionHeader("About")
             RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 SettingFact("Data source", "OpenF1 → Firebase")
-                SettingFact("Historical seasons", "OpenF1 · on demand")
+                SettingFact("Historical seasons", "1950 onward")
                 SettingFact("Last synced", Freshness.minutesSince(updated)?.let { Freshness.ago(it) } ?: "Not synced")
                 SettingFact("Version", version)
             }

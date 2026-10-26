@@ -14,7 +14,8 @@ const val OPENF1_FIRST_SEASON = 2023
 
 data class HistMeeting(
     val key: Int, val round: Int, val name: String, val circuit: String, val country: String,
-    val date: String, val circuitImage: String
+    val date: String, val circuitImage: String,
+    val location: String = "", val circuitKey: Int? = null, val raceSessionKey: Int? = null, val completed: Boolean = false
 )
 data class HistSession(val key: Int, val name: String, val start: String)
 data class HistRow(
@@ -55,17 +56,27 @@ object HistoricalRepository {
         }
     }
 
-    /** Seasons the user can browse: the live season back to the first free one. Nothing hard-coded beyond that floor. */
-    fun seasons(currentSeason: Int): List<Int> = (currentSeason downTo OPENF1_FIRST_SEASON).toList()
-
-    suspend fun meetings(year: Int): List<HistMeeting> =
-        get("meetings?year=$year").objects()
-            .filter { !it.optString("meeting_name").contains("Testing") && !it.optBoolean("is_cancelled", false) }
-            .sortedBy { it.optString("date_start") }
-            .mapIndexed { i, m ->
-                HistMeeting(m.getInt("meeting_key"), i + 1, m.optString("meeting_name"), m.optString("circuit_short_name"),
-                    m.optString("country_name"), m.optString("date_start").take(10), CircuitRepository.imageUrl(m.optString("circuit_image")))
+    /** The same GP-session join/date/key ordering is used by the trusted community backfill. */
+    suspend fun meetings(year: Int): List<HistMeeting> {
+        val gpSessions = get("sessions?year=$year&session_name=Race").objects()
+            .filter { it.optString("session_name") == "Race" && !it.optBoolean("is_cancelled", false) }
+            .groupBy { it.getInt("meeting_key") }
+        require(gpSessions.values.none { it.size > 1 }) { "Ambiguous Grand Prix session identity" }
+        return get("meetings?year=$year").objects()
+            .filter { !it.optBoolean("is_cancelled", false) && gpSessions[it.getInt("meeting_key")]?.size == 1 }
+            .sortedWith(compareBy<JSONObject> { it.getString("date_start") }.thenBy { it.getInt("meeting_key") })
+            .mapIndexed { index, meeting ->
+                val race = gpSessions.getValue(meeting.getInt("meeting_key")).single()
+                if (year < FirebaseRepository.ACTIVE_SEASON) {
+                    require(java.time.OffsetDateTime.parse(race.getString("date_end")).year == year) { "Missing historical GP completion metadata" }
+                }
+                val start = race.optString("date_start").takeIf { it.length >= 10 } ?: meeting.getString("date_start")
+                HistMeeting(meeting.getInt("meeting_key"), index + 1, meeting.getString("meeting_name"), meeting.optString("circuit_short_name"),
+                    meeting.optString("country_name"), start.take(10), CircuitRepository.imageUrl(meeting.optString("circuit_image")),
+                    location = meeting.optString("location"), circuitKey = meeting.optInt("circuit_key").takeIf { it > 0 },
+                    raceSessionKey = race.getInt("session_key"), completed = year < FirebaseRepository.ACTIVE_SEASON)
             }
+    }
 
     suspend fun sessions(meetingKey: Int): List<HistSession> =
         get("sessions?meeting_key=$meetingKey").objects()

@@ -187,10 +187,11 @@ data class DriverProfile(
 }
 
 class FirebaseRepository {
+    companion object { const val ACTIVE_SEASON = 2026 }
     private val database = FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app")
         // Disk cache so the last known data still shows offline. Throws if the DB was already used; the first call wins.
         .also { runCatching { it.setPersistenceEnabled(true) } }
-        .getReference("season_2026/live_data")
+        .getReference("season_${ACTIVE_SEASON}/live_data")
         .also { it.keepSynced(true) }
 
     private fun parseUtcToLocalDateTime(dateTimeStr: String): LocalDateTime {

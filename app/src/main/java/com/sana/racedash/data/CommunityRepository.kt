@@ -36,9 +36,6 @@ class CommunityRepository {
     private fun reviews(raceId: String) = races.document(raceId).collection("reviews")
     private fun comments(raceId: String, uid: String) = reviews(raceId).document(uid).collection("comments")
 
-    suspend fun seasons(): List<Int> = store.collection("communityCatalog").limit(200).get(Source.SERVER).await()
-        .documents.mapNotNull { it.getLong("season")?.toInt() }.sortedDescending()
-
     suspend fun rankings(period: RatingPeriod, sort: RatingSort, cursor: DocumentSnapshot?): CommunityPage<CommunityRace> {
         var query: Query = races.whereEqualTo("completed", true)
         period.season?.let { query = query.whereEqualTo("season", it) }
@@ -50,6 +47,11 @@ class CommunityRepository {
         if (sort.field != "raceDate") query = query.orderBy("raceDate", Query.Direction.DESCENDING)
         query = query.orderBy(FieldPath.documentId(), Query.Direction.ASCENDING)
         return page(query, cursor, 25, ::race)
+    }
+
+    suspend fun hasCompletedRace(id: String): Boolean {
+        val record = races.document(id).get(Source.SERVER).await()
+        return record.exists() && record.getString("raceId") == id && record.getBoolean("completed") == true && record.getString("sessionKind") == "gp"
     }
 
     suspend fun raceForMeeting(meetingKey: Int): String? = races.whereEqualTo("completed", true)
@@ -95,17 +97,28 @@ class CommunityRepository {
         trySend(CommunityLoad.Loading)
         val registration = ref.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
             if (error != null) trySend(CommunityLoad.Failed(communityError(error)))
-            else if (snapshot != null) trySend(CommunityLoad.Ready(if (snapshot.exists()) map(snapshot) else null, snapshot.metadata.isFromCache))
+            else if (snapshot != null) {
+                runCatching { if (snapshot.exists()) map(snapshot) else null }
+                    .onSuccess { trySend(CommunityLoad.Ready(it, snapshot.metadata.isFromCache)) }
+                    .onFailure { trySend(CommunityLoad.Failed(communityError(it))) }
+            }
         }
         awaitClose { registration.remove() }
     }
 
-    private fun race(d: DocumentSnapshot) = CommunityRace(
-        d.id, d.getLong("season")?.toInt() ?: 0, d.getLong("round")?.toInt() ?: 0,
-        d.getString("raceName").orEmpty(), d.getString("circuitName").orEmpty(),
-        d.getTimestamp("raceDate")?.toDate()?.time ?: 0, d.getBoolean("completed") == true,
-        d.getDouble("averageRating") ?: 0.0, d.getLong("ratingCount") ?: 0, d.getLong("writtenReviewCount") ?: 0
-    )
+    private fun race(d: DocumentSnapshot): CommunityRace {
+        val identity = RaceIdentity(requireNotNull(d.getLong("season")).toInt(), requireNotNull(d.getLong("round")).toInt())
+        require(identity.id == d.id)
+        val stamp = requireNotNull(d.getTimestamp("raceDate")).toDate().toInstant()
+        val race = CatalogRace(identity, d.getString("raceName").orEmpty(),
+            d.getString("raceDateOnly")?.let(java.time.LocalDate::parse) ?: stamp.atOffset(java.time.ZoneOffset.UTC).toLocalDate(),
+            CatalogCircuit(d.getString("circuitRef"), d.getString("circuitName").orEmpty(), d.getString("location").orEmpty(), d.getString("country").orEmpty()),
+            RaceCatalogSource.fromMarker(d.getString("catalogSource").orEmpty()), d.getBoolean("completed") == true,
+            sourceRaceId = d.getLong("sourceRaceId")?.toInt(), meetingKey = d.getLong("sourceMeetingKey")?.toInt(),
+            raceSessionKey = d.getLong("sourceSessionKey")?.toInt())
+        return CommunityRace(race, stamp.toEpochMilli(), d.getDouble("averageRating") ?: 0.0,
+            d.getLong("ratingCount") ?: 0, d.getLong("writtenReviewCount") ?: 0)
+    }
     private fun review(d: DocumentSnapshot) = CommunityReview(
         d.id, d.getString("username").orEmpty(), d.getLong("ratingHalfSteps")?.toInt() ?: 0,
         d.getString("reviewText").orEmpty(), d.getTimestamp("createdAt")?.toDate()?.time ?: 0,
