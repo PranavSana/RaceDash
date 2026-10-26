@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class BottomTab { HOME, RACES, DRIVERS, TEAMS, PROFILE }
+enum class BottomTab { HOME, RACES, DRIVERS, TEAMS, COMMUNITY }
 
 @Composable
 fun RouteFallbackState(
@@ -248,14 +248,16 @@ fun App(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: "home"
+    val sectionRoute = if (currentRoute == "settings") navController.previousBackStackEntry?.destination?.route.orEmpty() else currentRoute
     val highlightedTab = when {
-        currentRoute.startsWith("race_") || currentRoute.startsWith("session_") || currentRoute.startsWith("history_") || currentRoute.startsWith("catalog_race") -> BottomTab.RACES
-        currentRoute.startsWith("driver_") || currentRoute == "head_to_head" -> BottomTab.DRIVERS
-        currentRoute.startsWith("team_") -> BottomTab.TEAMS
+        sectionRoute.startsWith("community_") -> BottomTab.COMMUNITY
+        sectionRoute.startsWith("race_") || sectionRoute.startsWith("session_") || sectionRoute.startsWith("history_") || sectionRoute.startsWith("catalog_race") -> BottomTab.RACES
+        sectionRoute.startsWith("driver_") || sectionRoute == "head_to_head" -> BottomTab.DRIVERS
+        sectionRoute.startsWith("team_") -> BottomTab.TEAMS
         else -> selectedTab
     }
 
-    CompositionLocalProvider(LocalRDHome provides { selectedTab = BottomTab.HOME; navController.popBackStack("home", false) }, LocalRDProfile provides { selectedTab = BottomTab.PROFILE; navController.popBackStack("home", false) }, LocalRDRatings provides { navController.navigate("community_ratings") { launchSingleTop = true } }) {
+    CompositionLocalProvider(LocalRDSettings provides { navController.navigate("settings") { launchSingleTop = true } }) {
     Scaffold(bottomBar = { BottomNavBar(highlightedTab) { selectedTab = it; navController.popBackStack("home", false) } }, containerColor = Color.Transparent) { shellPadding ->
     NavHost(navController = navController, startDestination = "home", modifier = Modifier.background(RD.background).padding(shellPadding).consumeWindowInsets(shellPadding)) {
 
@@ -289,16 +291,17 @@ fun App(
                                 onTeamClick = { team -> navController.navigate("team_detail/${team.id}") },
                                 viewModel = dashboardViewModel
                             )
-                            BottomTab.PROFILE -> SettingsScreen(viewModel = dashboardViewModel, accountViewModel = accountViewModel)
+                            BottomTab.COMMUNITY -> {
+                                val ratingsViewModel: RatingsViewModel = viewModel(factory = communityFactory { RatingsViewModel(dashboardViewModel.raceCatalog) })
+                                RaceRatingsScreen(ratingsViewModel, onRace = { navController.navigate("community_race/$it") })
+                            }
                         }
                     }
                 }
         }
 
-        composable("community_ratings") {
-            val ratingsViewModel: RatingsViewModel = viewModel(factory = communityFactory { RatingsViewModel(dashboardViewModel.raceCatalog) })
-            RaceRatingsScreen(ratingsViewModel,
-                onRace = { navController.navigate("community_race/$it") },
+        composable("settings") {
+            SettingsScreen(viewModel = dashboardViewModel, accountViewModel = accountViewModel,
                 onBack = { navController.popBackStack() })
         }
         composable("community_race/{communityId}", arguments = listOf(navArgument("communityId") { type = NavType.StringType })) { back ->
@@ -478,7 +481,7 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
         Triple(BottomTab.RACES, Icons.Outlined.Flag, "Races"),
         Triple(BottomTab.DRIVERS, Icons.Outlined.SportsMotorsports, "Drivers"),
         Triple(BottomTab.TEAMS, Icons.Outlined.Shield, "Teams"),
-        Triple(BottomTab.PROFILE, Icons.Outlined.PersonOutline, "Profile")
+        Triple(BottomTab.COMMUNITY, Icons.Outlined.Forum, "Community")
     )
     val ink = RD.ink
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = .94f)).navigationBarsPadding()) {

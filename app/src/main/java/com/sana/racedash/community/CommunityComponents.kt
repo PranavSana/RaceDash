@@ -34,7 +34,7 @@ internal fun communityDate(millis: Long): String = if (millis == 0L) "Just now" 
 @Composable
 internal fun CommunityError(message: String?, retry: (() -> Unit)? = null) {
     if (message != null) Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        RDState("Couldn’t load Race Ratings", message, retry)
+        RDState("Couldn’t load Community", message, retry)
     }
 }
 

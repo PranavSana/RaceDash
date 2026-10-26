@@ -14,12 +14,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.ui.components.*
 
 @Composable
-fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit, onBack: () -> Unit) {
+fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currentYear = state.seasons.firstOrNull()
     val mode = when { state.period.season != null -> 1; state.period.decade != null -> 2; else -> 0 }
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("Race ratings", onBack)
+        RDTopBar("Community")
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp),
@@ -27,7 +27,7 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit, onB
             ) {
                 item {
                     RDLabel("The community grid")
-                    RDDisplay("Race ratings", Modifier.padding(vertical = 12.dp), size = 36)
+                    RDDisplay("Community", Modifier.padding(vertical = 12.dp), size = 36)
                     Caption("Completed Grands Prix, rated by RaceDash fans.", maxLines = 2)
                 }
                 item {

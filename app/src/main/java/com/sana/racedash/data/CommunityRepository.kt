@@ -24,7 +24,7 @@ fun communityError(error: Throwable): String = when ((error as? FirebaseFunction
     FirebaseFunctionsException.Code.FAILED_PRECONDITION -> "This action is unavailable. Refresh the race and check your username."
     FirebaseFunctionsException.Code.PERMISSION_DENIED -> "You can only change your own content."
     FirebaseFunctionsException.Code.INVALID_ARGUMENT -> "Check your rating and text. The limit is 500 characters."
-    else -> "Couldn’t connect to Race Ratings. Check your connection and try again."
+    else -> "Couldn’t connect to Community. Check your connection and try again."
 }
 
 data class CommunityPage<T>(val items: List<T>, val cursor: DocumentSnapshot?, val more: Boolean, val fromCache: Boolean = false)

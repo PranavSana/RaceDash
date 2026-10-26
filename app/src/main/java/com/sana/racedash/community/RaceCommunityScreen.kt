@@ -27,7 +27,7 @@ fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: Acc
         if (state.saved != savedVersion) { compose = false; delete = false; savedVersion = state.saved }
     }
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("Race ratings", onBack)
+        RDTopBar("Community", onBack)
         when (val result = state.race) {
             CommunityLoad.Loading -> CommunityLoading()
             is CommunityLoad.Failed -> CommunityError(result.message) { viewModel.start(account.uid) }

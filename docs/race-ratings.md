@@ -1,10 +1,10 @@
-# Race Ratings implementation and deployment handoff
+# Community (Race Ratings) implementation and deployment handoff
 
 Implementation source only. **All testing, builds, lint, emulator checks, visual QA, Firebase QA and regression verification are intentionally deferred to Claude Sonnet.** No production resources were deployed. Do not interpret static source inspection as a passing build or a security verification.
 
 ## Baseline and workspace
 
-GitHub connector was attempted first for branches, main commits and recent PRs; all returned 404 for this repository. Authenticated local Git fetch succeeded. `gh` was unavailable. Fetched refs:
+During the initial implementation, GitHub connector was attempted first for branches, main commits and recent PRs; all returned 404 for this repository. Authenticated local Git fetch succeeded. `gh` was unavailable. Fetched refs:
 
 | Ref | SHA | Context |
 | --- | --- | --- |
@@ -16,7 +16,9 @@ GitHub connector was attempted first for branches, main commits and recent PRs; 
 
 Feature branch: `feat/race-ratings-community`, isolated managed worktree. The original checkout's dirty files were not changed, stashed, reset or committed. No main merge or force push.
 
-Tools: GitHub connector (access unavailable), local Git/shell, Context7 (Firebase Android Auth, Credential Manager, Firestore cursors and Python callables/transactions), official Android/Firebase documentation, Codex managed worktree tools. Superpowers: using-superpowers, using-git-worktrees, writing-plans, executing-plans. Android architecture, Compose, adaptive UI, accessibility, Firebase, Kotlin, navigation, Material 3 and design-token guidance applied using the existing app's patterns. Scratch plan/ledger live outside the repository; no planning artifacts are committed. No subagents or review workflow were invoked.
+The navigation cleanup started from `76ecd39c7aed9e425c06ec729a44dc7f8ba1cc25`; GitHub connector access succeeded for that pass, and fetched local/remote feature refs matched before editing. Only source/Git inspection was performed; no tests were written or run, and no build, lint, emulator, screenshots, manual QA, Firebase deployment or catalog import was performed.
+
+Tools: GitHub connector (initially unavailable; navigation follow-up access succeeded), local Git/shell, Context7 (Firebase Android Auth, Credential Manager, Firestore cursors and Python callables/transactions), official Android/Firebase documentation, Codex managed worktree tools. Superpowers: using-superpowers, using-git-worktrees, writing-plans, executing-plans. Android architecture, Compose, adaptive UI, accessibility, Firebase, Kotlin, navigation, Material 3 and design-token guidance applied using the existing app's patterns. Scratch plan/ledger live outside the repository; no planning artifacts are committed. No subagents or review workflow were invoked.
 
 ## Implemented in repository
 
@@ -28,7 +30,7 @@ The separate RaceDash-BFF Python updater uses Firebase Admin SDK and writes `/se
 
 ### Authentication and privacy
 
-One App-scoped `AccountViewModel` observes Firebase Auth and the account's username document. It is reused by Profile and participation sheets; there is no second sign-in state.
+One App-scoped `AccountViewModel` observes Firebase Auth and the account's username document. It is reused by Settings and participation sheets; there is no second sign-in state.
 
 - Google: Android Credential Manager + Google ID token + `GoogleAuthProvider` exchange. No deprecated GoogleSignIn client.
 - Email: create account, sign in, sign out, and password-reset email through Firebase Auth.
@@ -93,9 +95,15 @@ Bounded retrieval:
 
 ### UI and existing-app integration
 
-New routes in the existing NavHost: `community_ratings`, `community_race/{communityId}`, `community_discussion/{communityId}/{reviewUid}`. Main navigation and `DashboardViewModel` remain intact; no sixth bottom item.
+Bottom navigation has exactly five items: **Home / Races / Drivers / Teams / Community** (`HOME`, `RACES`, `DRIVERS`, `TEAMS`, `COMMUNITY`). Community renders the existing `RaceRatingsScreen` in the same `home` tab shell as the other primary destinations, without a root Back arrow or a separate `community_ratings` landing route. Its ViewModel belongs to that shared root back-stack entry. Tab switching and Android Back follow the existing primary-tab conventions; `DashboardViewModel` remains unchanged.
 
-The existing top-right RaceDash menu gains **Race ratings** with a restrained star icon. Completed GP detail gains a subtle **Community rating** action. Profile gains only sign-in/username/sign-out controls. Existing historical pages gain a link only when a completed catalog match exists.
+Nested routes remain `community_race/{communityId}` and `community_discussion/{communityId}/{reviewUid}`. Both retain Back navigation and highlight Community, including entry from a race’s contextual action. Race/catalog/history/session routes highlight Races, driver/comparison routes Drivers, and team routes Teams. Existing Home/Drivers/Teams/race widget routing is retained.
+
+The shared top-right outlined **Settings** gear directly pushes the standalone `settings` route. Back returns to the exact previous screen, and the bottom bar preserves that screen’s primary section. Settings retains account/sign-in/username/sign-out, theme, data, notifications and haptics controls; its own header has Back and no redundant gear.
+
+`RDTopBar` no longer renders a top-level RD badge, Home shortcut or empty leading slot. Nested Back arrows remain. The title uses the freed space; the clickable Calendar title and chevron still open the season picker. Back and Settings retain the compact themed surfaces, haptic pattern and 48dp interaction areas. The hamburger, intermediate menu sheet, `LocalRDHome`, `LocalRDProfile` and `LocalRDRatings` are removed; `LocalRDSettings` supplies the global action.
+
+The primary tab, landing header/heading and nested race-community header use **Community**; internal `RaceRatings` names remain. Contextual copy such as **Community rating**, **Your rating** and **Highest rated** stays. Completed GP detail retains its subtle **Community rating** action. Existing historical pages expose it only when a completed catalog match exists.
 
 Screens reuse RDTopBar, RDCard, RD typography, thin borders, theme colors, red accent, existing haptics and sheet geometry. Content is constrained for wider screens, inputs respect IME/navigation insets, and labels can wrap. RatingStars draws fractional stars with 48dp star touch targets (tap a selected star to select its half step) and a discrete Material slider with half-star increments and explicit `x out of 5` semantics. No Unicode-only interactive star selector.
 
@@ -157,7 +165,7 @@ Kaggle's 2023 and 2024 rows are **intentionally excluded**. This eliminates over
 
 `RaceCatalogRepository` is the owner of catalog source selection. Its small generated manifest defines the legacy cutoff and modern start. No Composable chooses a data source by comparing a year to 2022. The existing `HistoricalRepository` remains the single Android OpenF1 networking implementation.
 
-`RaceIdentity(season, round).id` is the shared **`YYYY-RR-gp`** primary identity. `CatalogRace`, `CatalogCircuit`, `CatalogSeason`, `CatalogRaceDetail`, and `CatalogClassification` are shared normalized types. Community ranking DTOs now contain the same `CatalogRace` metadata rather than another primary identity model. Kaggle race/circuit/result IDs and OpenF1 meeting/session keys are secondary provenance only. Races and Race Ratings route to `catalog_race/{canonicalId}` for past races and retain the existing BFF `race_detail/{round}` screen for the active season. The old meeting-key historical route remains compatible, but is no longer the normal Races catalog's entry point.
+`RaceIdentity(season, round).id` is the shared **`YYYY-RR-gp`** primary identity. `CatalogRace`, `CatalogCircuit`, `CatalogSeason`, `CatalogRaceDetail`, and `CatalogClassification` are shared normalized types. Community ranking DTOs now contain the same `CatalogRace` metadata rather than another primary identity model. Kaggle race/circuit/result IDs and OpenF1 meeting/session keys are secondary provenance only. Races and Community route to `catalog_race/{canonicalId}` for past races and retain the existing BFF `race_detail/{round}` screen for the active season. The old meeting-key historical route remains compatible, but is no longer the normal Races catalog's entry point.
 
 Firestore remains a **community ranking projection**, not the primary database for the normal Races screen. Bundled history and OpenF1 browsing remain usable without importing any Firestore catalog documents. Community participation links require a completed imported canonical document.
 
@@ -211,7 +219,7 @@ Android reads only the small season index initially and parses **one selected se
 
 ## Races screen and detail
 
-The existing Races screen geometry remains: RD control, Calendar title, menu, four recent shortcuts, season progress/blocks, All/Upcoming/Results, existing compact card geometry and five bottom tabs.
+The existing Races content geometry remains: clickable Calendar title and chevron, four recent shortcuts, season progress/blocks, All/Upcoming/Results and existing compact cards. The shared header omits the RD tile and opens Settings directly from its gear; the five bottom tabs are Home / Races / Drivers / Teams / Community.
 
 - The Calendar title gains a subtle downward chevron and a 48dp clickable area using the existing haptic pattern.
 - `SeasonPicker` uses the existing RD sheet shape, typography, thin-border card/button treatment, theme surfaces and red accent. Available years come from the canonical repository and are grouped into decade sections with compact adaptive year rows (up to four columns, two at larger font sizes).
@@ -226,7 +234,7 @@ Legacy detail shows name, season/round, source date, circuit/location/country, a
 
 2023+ detail still uses the richer `HistoricalRaceScreen` with its existing sessions/results. The canonical wrapper adds season/round/date/circuit context without reducing that experience to legacy fields. No new telemetry, qualifying analysis, standings progression or pit-stop analysis was added. Existing modern session browsing remains available.
 
-Race Ratings includes a **Race details** link resolving through that same canonical route. Historical race detail exposes **Community rating** only after an existing completed Firestore projection with the exact canonical ID is found. A normal archived race never causes Android to create a community document.
+Community includes a **Race details** link resolving through that same canonical route. Historical race detail exposes **Community rating** only after an existing completed Firestore projection with the exact canonical ID is found. A normal archived race never causes Android to create a community document.
 
 ## Modern OpenF1 catalog and trusted backfill
 

@@ -232,7 +232,7 @@ fun RaceDetailScreen(
             }
 
             if (spoilerFree && selectedTab != RaceDetailTab.Schedule) {
-                item { RDState("Spoiler-free mode", "Results and telemetry are hidden. Change this in Profile to reveal them.") }
+                item { RDState("Spoiler-free mode", "Results and telemetry are hidden. Change this in Settings to reveal them.") }
             } else when (selectedTab) {
                 RaceDetailTab.Results -> {
                     item { ScrollablePills(listOf("Race", "Qualifying") + if (race.isSprintWeekend) listOf("Sprint", "Sprint Qualifying") else emptyList(), 0, { index -> onSessionClick(listOf("Race", "Qualifying", "Sprint", "Sprint Qualifying")[index]) }, navigates = true) }

@@ -8,8 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -33,9 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-val LocalRDHome = staticCompositionLocalOf<() -> Unit> { {} }
-val LocalRDRatings = staticCompositionLocalOf<() -> Unit> { {} }
-val LocalRDProfile = staticCompositionLocalOf<() -> Unit> { {} }
+val LocalRDSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 object RD {
     val Red = Color(0xFFE10600)
@@ -65,18 +62,14 @@ fun RDDisplay(text: String, modifier: Modifier = Modifier, size: Int = 58, cente
     Text(text, modifier.semantics { heading() }, color = RD.ink, fontSize = size.sp, textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start, lineHeight = (size * .98).sp, letterSpacing = (-size * .045).sp, fontWeight = FontWeight.Medium)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = LocalRDHome.current, onProfile: () -> Unit = LocalRDProfile.current, onTitleClick: (() -> Unit)? = null) {
-    var menu by remember { mutableStateOf(false) }
-    val onRatings = LocalRDRatings.current
-    val leading = rememberHapticClick(RDHaptic.Tick, onBack ?: onHome)
-    val openMenu = rememberHapticClick(RDHaptic.Tick) { menu = true }
+fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = LocalRDSettings.current, onTitleClick: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(RD.top, RD.top.copy(alpha = .94f), RD.top.copy(alpha = 0f)))).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = if (onBack == null) "Home" else "Back", onClick = leading), Alignment.Center) {
-            Box(Modifier.size(38.dp).background(if (onBack == null) Color(0xFFF6F6F7) else RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) {
-                if (onBack != null) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", Modifier.size(18.dp), tint = RD.ink)
-                else Row { Text("R", color = RD.Red, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold); Text("D", color = Color(0xFF111113), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
+        if (onBack != null) {
+            Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Back", onClick = rememberHapticClick(RDHaptic.Tick, onBack)), Alignment.Center) {
+                Box(Modifier.size(38.dp).background(RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", Modifier.size(18.dp), tint = RD.ink)
+                }
             }
         }
         Row(Modifier.weight(1f).heightIn(min = 48.dp)
@@ -85,27 +78,12 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onHome: () -> Unit = L
             Text(title, Modifier.weight(1f, fill = false), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (onTitleClick != null) Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 6.dp).size(16.dp), tint = RD.secondary)
         }
-        Box {
-            Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Open menu", onClick = openMenu), Alignment.Center) {
-                Box(Modifier.size(38.dp).background(RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) { Icon(Icons.Outlined.Menu, "Open menu", Modifier.size(18.dp), tint = RD.ink) }
+        if (onSettings != null) {
+            Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Settings", onClick = rememberHapticClick(RDHaptic.Tick, onSettings)), Alignment.Center) {
+                Box(Modifier.size(38.dp).background(RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) { Icon(Icons.Outlined.Settings, "Settings", Modifier.size(18.dp), tint = RD.ink) }
             }
-
         }
     }
-    if (menu) ModalBottomSheet(onDismissRequest = { menu = false }, shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp), containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            RDLabel("RaceDash")
-            PillButton("Home", { menu = false; onHome() }, Modifier.fillMaxWidth(), primary = false)
-            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp))
-                .clickable(role = Role.Button, onClickLabel = "Race ratings", onClick = rememberHapticClick { menu = false; onRatings() }).heightIn(min = 48.dp).padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.StarBorder, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
-                Text("Race ratings", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
-            PillButton("Profile & settings", { menu = false; onProfile() }, Modifier.fillMaxWidth(), primary = false)
-        }
-    }
-
 }
 
 @Composable

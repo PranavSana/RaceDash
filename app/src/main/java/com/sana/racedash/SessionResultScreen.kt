@@ -59,7 +59,7 @@ fun SessionResultScreen(
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             when {
-                spoilerFree -> item { RDState("Spoiler-free mode", "Session results are hidden. Change this in Profile to reveal them.") }
+                spoilerFree -> item { RDState("Spoiler-free mode", "Session results are hidden. Change this in Settings to reveal them.") }
                 practiceKey != null -> {
                     if (practiceRows.isEmpty()) {
                         item { SessionEmptyState(raceIsCompleted) }
