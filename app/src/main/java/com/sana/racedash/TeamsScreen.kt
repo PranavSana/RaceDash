@@ -238,8 +238,8 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
                             Spacer(Modifier.height(10.dp))
                             Box(Modifier.fillMaxWidth().height(3.dp).background(RD.hair)) { Box(Modifier.fillMaxWidth(if (spoiler) 0f else ((s.points.toFloatOrNull() ?: 0f) / (standings.firstOrNull()?.points?.toFloatOrNull() ?: 1f).coerceAtLeast(1f)).coerceIn(0f, 1f)).fillMaxHeight().background(team.color)) }
                         }
-                        Column(Modifier.padding(end = 14.dp).widthIn(min = 52.dp), horizontalAlignment = Alignment.End) {
-                            if (!spoiler) ConstructorLogo(ConstructorBrand.resolve(team.id), Modifier.padding(bottom = 6.dp).size(48.dp), decorative = true)
+                        Column(Modifier.padding(end = 14.dp).widthIn(min = 72.dp), horizontalAlignment = Alignment.End) {
+                            if (!spoiler) TeamLogo(ConstructorBrand.resolve(team.id), Modifier.padding(bottom = 6.dp).size(width = 72.dp, height = 48.dp))
                             Text(if (spoiler) "—" else s.points, color = RD.ink, fontSize = 20.sp)
                             Caption(if (spoiler) "Hidden" else "${s.wins} wins")
                         }
@@ -250,7 +250,7 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
                             Text(if (spoiler) "Constructor hidden" else "${s.position}   ${s.teamName}", color = RD.ink, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Caption(if (spoiler) "Hidden" else "${s.points} pts · ${s.wins} wins", Modifier.padding(top = 8.dp))
                         }
-                        if (!spoiler) ConstructorLogo(ConstructorBrand.resolve(s.teamName), Modifier.size(48.dp), decorative = true)
+                        if (!spoiler) TeamLogo(ConstructorBrand.resolve(s.teamName), Modifier.size(width = 72.dp, height = 48.dp))
                     }
                 }
             }
@@ -327,7 +327,7 @@ fun TeamDetailScreen(
                             RDDisplay(brand.displayName, size = 36)
                             Caption(team.name, Modifier.padding(top = 8.dp), maxLines = 2)
                         }
-                        ConstructorLogo(brand, Modifier.size(88.dp), decorative = true)
+                        TeamLogo(brand, Modifier.size(width = 104.dp, height = 72.dp))
                     }
                 }
                 RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
