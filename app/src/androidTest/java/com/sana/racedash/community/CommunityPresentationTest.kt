@@ -26,6 +26,37 @@ class CommunityPresentationTest {
     @get:Rule val ui = createComposeRule()
     private val theme get() = ThemeMode.fromStored(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("theme") ?: "LIGHT")
 
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    @Test fun sheetSystemBarIconsFollowAppTheme() {
+        var mode by mutableStateOf(ThemeMode.LIGHT)
+        var window: android.view.Window? = null
+        val systemDark = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        ui.setContent {
+            RaceDashTheme(themeMode = mode) {
+                key(mode) {
+                    androidx.compose.material3.ModalBottomSheet(onDismissRequest = {}) {
+                        val view = androidx.compose.ui.platform.LocalView.current
+                        androidx.compose.runtime.SideEffect { window = (view.parent as androidx.compose.ui.window.DialogWindowProvider).window }
+                        androidx.compose.material3.Text("Dialog contrast")
+                    }
+                }
+            }
+        }
+        for (theme in ThemeMode.entries) {
+            ui.runOnIdle { mode = theme }
+            ui.waitForIdle()
+            ui.runOnIdle {
+                val dialog = requireNotNull(window)
+                val bars = androidx.core.view.WindowCompat.getInsetsController(dialog, dialog.decorView)
+                val light = theme.resolve(systemDark) == ThemeMode.LIGHT
+                org.junit.Assert.assertEquals("$theme sheet status-bar appearance", light, bars.isAppearanceLightStatusBars)
+                if (android.os.Build.VERSION.SDK_INT >= 26)
+                    org.junit.Assert.assertEquals("$theme sheet navigation-bar appearance", light, bars.isAppearanceLightNavigationBars)
+            }
+        }
+    }
+
     @Test fun themeActionsHaveReadableContrastOnTheirSurfaces() {
         var mode by mutableStateOf(ThemeMode.LIGHT)
         var colors: androidx.compose.material3.ColorScheme? = null

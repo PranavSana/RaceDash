@@ -11,6 +11,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.remember
+import android.content.res.Configuration
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import com.sana.racedash.ThemeMode
@@ -67,6 +70,14 @@ fun RaceDashTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable 
         ThemeMode.GREY -> GreyPalette
         else -> LightPalette
     }
+    val configuration = LocalConfiguration.current
+    // Material 3 1.3.x reads this night flag for dialog system bars instead of the color scheme.
+    val themedConfiguration = remember(configuration, dark) {
+        Configuration(configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        }
+    }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -74,7 +85,7 @@ fun RaceDashTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable 
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !dark
         }
     }
-    CompositionLocalProvider(LocalRDPalette provides palette) {
+    CompositionLocalProvider(LocalRDPalette provides palette, LocalConfiguration provides themedConfiguration) {
     MaterialTheme(colorScheme = scheme, typography = Typography, shapes = androidx.compose.material3.Shapes(
         extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(3.dp),
         small = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
