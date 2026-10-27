@@ -1,0 +1,60 @@
+# Community automated verification — 26–27 October 2026
+
+Baseline: `803f63842af0643d7a2c90bb725428217eab423e`, branch `feat/race-ratings-community`, isolated worktree. GitHub connector branches/recent commits and local fetch agreed; worktree initially clean. The original AndroidStudioProjects checkout’s nine dirty entries and content hashes were recorded and preserved. An emulator restart accidentally wrote three new log files there; only those generated logs were moved to the verification folder, restoring the exact initial status. No existing user file was edited, staged, reset or stashed.
+
+## Coverage and commands
+
+Android commands use `JAVA_HOME=/Applications/Android Studio.app/Contents/jbr/Contents/Home` and `ANDROID_HOME=/Users/pranavsana/Library/Android/sdk`.
+
+```sh
+./gradlew testDebugUnitTest lintDebug lintRelease lintVitalRelease assembleDebug assembleRelease -x uploadCrashlyticsMappingFileRelease
+./gradlew assembleDebugAndroidTest
+adb shell am instrument -w -r com.sana.racedash.test/com.sana.racedash.CommunityTestRunner
+```
+
+- JVM: 61 tests, 14 suites, zero failures. New `RaceCatalogTest` (6) and `CommunityLogicTest` (7) test canonical/invalid IDs and source boundaries; the real 1950/1998/2022 parser, Unicode/nulls/winners/dates/schema; rating half steps; sorted/deduplicated comment pages, iterative depth 10,000, depth cap, tombstones/collapse/cycle defense; current/missing/old consent and account restrictions. Small production test seams expose the actual repository/UI logic.
+- Instrumentation: 23 tests, zero failures/skips on API 35, 411dp, font 1.0. Existing haptic/layout/chart tests retained. New navigation (6) and presentation (8) tests cover five tabs, gear/Back, six local legal routes, historical selection/classification/recent shortcut, all 11 constructor detail routes, driver detail, anonymous Community participation, nested Community selection, six reply levels and pagination, star controls, blocked/deleted placeholders, explicit consent, delete confirmation account forms/errors, report/block menus, 500-unit review/comment editors, and blocked-author thread expansion. Notification permission is granted in the test runner before any Activity to keep the OS permission sheet out of navigation tests.
+- `CommunityTestRunner` initializes a demo Firebase app before the normal provider; it disables diagnostics collection and RTDB disk caching only for instrumentation. It avoids deleting/replacing a running app and the resulting cache/background SDK races. No test runner/configuration class is shipped in the main APK. Native mode (`-e native true`) separately checks Activity survival and can hold a real frame-clock/input session open; it does not by itself certify keyboard or navigation behavior.
+- Android Auth/Functions HTTP emulator transport is correctly blocked by the app's cleartext policy. Account UI uses controlled state fixtures; server enforcement is separately tested against real callable HTTP endpoints. Production provider sign-in is not certified by those UI fixtures.
+
+Python/Firestore commands use the demo-only environment in `tests/backend/README.md`, isolated `/tmp` Python/Node dependencies and dummy emulator ADC:
+
+```sh
+python -m pytest -q --tb=short
+node --test tests/backend/firestore_rules.test.cjs
+python -m compileall -q -x '/venv/' functions tools tests/backend
+python3 -m unittest discover -s tools/tests -v
+python3 tools/generate_historical_archive.py /Users/pranavsana/Downloads/archive.zip --output <temporary-a>
+python3 tools/generate_historical_archive.py /Users/pranavsana/Downloads/archive.zip --output <temporary-b>
+```
+
+- Python: 97 cases plus 23 subtests (82 backend + 15 tools). Real Auth/Firestore/Functions/RTDB emulator tests cover username boundaries and concurrent reservation, ratings/text UTF-16 boundaries, exact aggregate/edit/delete/rerate sequence and retries/concurrency, opaque IDs/private indexes, comment ownership/immutable parents/tombstones, all eligibility sources/session rejection, consent, all report reasons/private data, bidirectional blocks, trusted moderation/archive/audits/suspension, and resumable account deletion including 28-comment pages, preserved other-user replies, private metadata erasure, Auth last, lease/retry/injected failure.
+- Firestore rules/query suite: 78 passing checks. Public/owner reads and denied direct writes/private graphs/consent/reports/moderation/catalog forgery/unknown collections; all six ranking orders × all/season/decade, actual 25/20/20-row cursor progression, matching source index declarations and deletion collection-group indexes. The emulator does not enforce production composite indexes; actual deployment/build status remains a release setup check.
+- Tools: 11 archive/importer and four legal-export tests. Both generated outputs match each other and all 74 committed files byte-for-byte. Exactly 73 seasons, 1,079 races, 25,840 classifications; UTF-8/schema/IDs/circuits/source associations/null normalization validated; no 2023/2024 archive rows. Source ZIP SHA-256 `f9b2dd15a935e26d34f6ef46986c5b37a276eaec50e26f49a10282149fd02961`.
+- Legal export reproduces all committed static pages/backend versions in temporary directories and rejects unresolved/invalid release configuration. No site was published.
+
+`tests/backend/seed_android.py` asserts demo/localhost endpoints, imports only into the emulator and prepares reusable current-data, deep/tombstone/paged discussion fixtures. Its 297KB public BFF snapshot omits telemetry/practice payloads and is test data, not an app asset. Destructive backend suites and device fixtures must run sequentially.
+
+## Defects fixed, with failing regression evidence
+
+1. Both scheduler decorators used unsupported `time_zone`. Import/discovery failed before any callable could load. Changed to `timezone`; import and actual HTTP callable tests pass.
+2. Six simultaneous rating transactions intermittently exhausted the default five attempts and returned INTERNAL while preserving atomic totals. Increased the existing transaction retry limit to ten; concurrent aggregate/private-index tests pass. Finite retry budgets still permit retryable failures under greater contention.
+3. Archive generator accepted an ISO date from a different season. A failing fixture now rejects the mismatch before writing output. Existing generated assets are unchanged.
+
+Other device-run failures were test setup/selectors: replacing Firebase apps raced background SDK tasks; disk-cache connections collided; uppercase labels and offscreen lazy children needed proper matching/scrolling; editing a username intentionally clears an earlier error. These were corrected in test code, without weakening application networking or changing product behavior.
+
+## Build, lint and static findings
+
+Debug and unsigned release builds succeed. Release R8 and resource shrinking execute; both APKs retain 74 historical and 12 legal asset files, with team artwork referenced by normal resource IDs. No missing-class, duplicate-class, resource or compile error was reported. Production signing is not configured; no production keystore was created.
+
+Debug/release lint each report 74 warnings and zero errors. Existing Gradle/AGP/Kotlin deprecations, dependency update/style notices and old unused resources remain. Community source warnings include Credential Manager's missing explicit NoCredentialException branch (the general account error handler still catches failures) and intentional dynamic lookup of an optional OAuth resource. The test JSON dependency also has an update notice. These are not suppressed as false successes; lintVital has no fatal report and is skipped by Gradle accordingly.
+
+Resolved runtime dependencies contain Firebase diagnostics/session/measurement-connector components, but no Firebase Analytics or advertising SDK. Merged permissions add ordinary WorkManager/Google transport permissions to the three source permissions; no contacts/location/camera/microphone/advertising-ID permission is introduced. Global cleartext remains false and production repository URLs use HTTPS. Privacy disclosures match these source/dependency/backup behaviors. No active outcome-redaction implementation remains; keyword matches are only the Guidelines and their generated page.
+
+The initial release build invoked the existing Crashlytics mapping-upload task; its output alone does not establish remote ingestion. Subsequent verification builds explicitly exclude that task. No Firebase deployment, production catalog import, moderation or Auth administration command was executed.
+
+## Expected launch blockers
+
+Five legal identity/contact/jurisdiction/public URL placeholders remain unresolved. OAuth client configuration/certificate registration, Auth provider enablement, production Firestore rules/indexes, Functions/Scheduler/catalog setup and actual provider sign-in remain separately required. No production state was changed to address them. Unknown third-party logo/media/dataset rights remain unknown; complete shipped transitive licence reconciliation and legal/privacy operational review remain release gates. The debug verification APK is not a production release clearance.
+
+Visual configurations, inspected screens and the final Desktop APK digest are reported in the final task report after APK generation; the automated evidence above does not itself certify aesthetics.

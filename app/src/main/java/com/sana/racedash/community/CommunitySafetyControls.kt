@@ -28,7 +28,7 @@ internal fun ParticipationGate(accountViewModel: AccountViewModel, onDismiss: ()
     val terms = config.getString("termsVersion")
     val guidelines = config.getString("guidelinesVersion")
     if (!account.canParticipate) AccountSheet(accountViewModel, dismissWhenReady = false, onDismiss = onDismiss)
-    else if (!account.safetyLoading && account.safetyError == null && !account.suspended && !account.deleting && account.termsVersion == terms && account.guidelinesVersion == guidelines) content()
+    else if (account.hasCurrentConsent(terms, guidelines)) content()
     else ModalBottomSheet(onDismissRequest = onDismiss, shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface) {
         var agreed by remember(terms, guidelines, account.uid) { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

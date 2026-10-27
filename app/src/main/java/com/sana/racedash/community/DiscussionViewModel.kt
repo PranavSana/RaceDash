@@ -91,8 +91,7 @@ class DiscussionViewModel(val raceId: String, val reviewId: String) : ViewModel(
             }.onFailure { error -> branch(parent) { it.copy(loading = false, error = communityError(error)) } }
         }
     }
-    private fun merge(parent: String) = (firstPages[parent].orEmpty() + olderPages[parent].orEmpty())
-        .distinctBy { it.id }.sortedWith(compareBy<CommunityComment> { it.createdMillis }.thenBy { it.id })
+    private fun merge(parent: String) = mergeCommentPages(firstPages[parent].orEmpty(), olderPages[parent].orEmpty())
     private fun branch(parent: String, change: (CommentBranch) -> CommentBranch) {
         mutable.update { it.copy(branches = it.branches + (parent to change(it.branches[parent] ?: CommentBranch()))) }
     }
@@ -118,3 +117,6 @@ class DiscussionViewModel(val raceId: String, val reviewId: String) : ViewModel(
         }
     }
 }
+
+internal fun mergeCommentPages(firstPage: List<CommunityComment>, olderPages: List<CommunityComment>) =
+    (firstPage + olderPages).distinctBy { it.id }.sortedWith(compareBy<CommunityComment> { it.createdMillis }.thenBy { it.id })

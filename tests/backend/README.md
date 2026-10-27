@@ -1,0 +1,50 @@
+# Community emulator verification
+
+These tests invoke the real Python callable HTTP endpoints and use Auth, Firestore and RTDB emulators. They erase the demo project's Auth/Firestore data between cases. Never run concurrently with Android/manual fixtures.
+
+Requirements: Python 3.12, Node 20+, Java 21+, and Firebase CLI. Keep Python/Node packages outside the checkout:
+
+```sh
+python3.12 -m venv /tmp/racedash-community-tests/venv
+/tmp/racedash-community-tests/venv/bin/pip install -r tests/backend/requirements.txt
+npm install --prefix /tmp/racedash-community-tests/node --package-lock=false firebase-tools @firebase/rules-unit-testing firebase
+ln -s /tmp/racedash-community-tests/venv functions/venv
+```
+
+The CLI's Python discovery expects `functions/venv`; remove this temporary symlink after testing. No real ADC/service-account credentials are needed or appropriate. For SDK initialization in the standalone tests, create `/tmp/racedash-community-tests/emulator-adc.json` containing only dummy credentials:
+
+```json
+{"type":"authorized_user","client_id":"emulator-only","client_secret":"emulator-only","refresh_token":"emulator-only"}
+```
+
+In a terminal with Java on PATH, start the demo project (the proxy variables avoid macOS SystemConfiguration calls after gunicorn forks):
+
+```sh
+export GOOGLE_APPLICATION_CREDENTIALS=/tmp/racedash-community-tests/emulator-adc.json
+export no_proxy='*' NO_PROXY='*' OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+/tmp/racedash-community-tests/node/node_modules/.bin/firebase emulators:start --project demo-racedash-community --config tests/backend/firebase.json --only auth,firestore,functions,database
+```
+
+Wait for every callable to load and **All emulators ready**, then run these sequentially in another terminal:
+
+```sh
+export GCLOUD_PROJECT=demo-racedash-community
+export FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+export FIREBASE_DATABASE_EMULATOR_HOST=127.0.0.1:9000
+export GOOGLE_APPLICATION_CREDENTIALS=/tmp/racedash-community-tests/emulator-adc.json
+export no_proxy='*'
+/tmp/racedash-community-tests/venv/bin/python -m pytest tests/backend -q
+NODE_PATH=/tmp/racedash-community-tests/node/node_modules node --test tests/backend/firestore_rules.test.cjs
+/tmp/racedash-community-tests/venv/bin/python -m compileall -q -x "/venv/" functions tools
+```
+
+The BFF eligibility fixture uses the existing `racedash99-default-rtdb` namespace **on localhost only**, matching the callable's configured database URL. The local RTDB rules deny client access; the trusted Admin request seeds its test data. No production read, write, deployment or scheduled task runs. Deletion scheduler stages run directly through the same trusted worker function; tests cover bounded pages, restarts, lease exclusion, injected Auth failure, backoff and retry rather than waiting for scheduled production execution.
+
+Firestore's emulator does not enforce production composite indexes. The actual public ranking/review/comment queries run with rules and cursors; each of the 18 ranking query shapes also checks its declared composite index. Production index build/deployment status remains unverified.
+
+For Android navigation and visual fixtures, first finish the destructive backend/rules suites, then run `python tests/backend/seed_android.py` with the same demo-only environment. This resets only demo Auth/Firestore, imports the committed historical metadata, and seeds reviews, deep/tombstone/paged comments and the public BFF snapshot in `tests/fixtures/android-bff.json` (26 October 2026, telemetry/practice omitted). Both local RTDB namespaces are readable; writes remain denied to clients. Do not run destructive suites concurrently with device QA.
+
+Run `./gradlew connectedDebugAndroidTest` with the Android emulator booted. `CommunityTestRunner` redirects Firebase before provider/Activity creation and disables RTDB disk persistence only in its test setup. Auth/Functions SDK HTTP emulator transport is blocked by the app's cleartext policy; account/consent/delete UI uses controlled `AccountState` fixtures, while real trusted behavior is exercised by the HTTP integration suite above. No production network-security exception is added. Optional instrumentation arguments `visual=true`, `theme=LIGHT|GREY|AMOLED|SYSTEM`, `config=<label>` save review screenshots under the target app's external `verification` directory; use only after generating the final Desktop APK.
+
+Native runtime/keyboard sessions run separately using the same runner with `-e native true`; add `-e manual true` to keep the real Activity open for interactive QA until its external `finish-manual` marker appears. These sessions do not use Compose test-clock hooks. Notification permission is pregranted only by instrumentation.

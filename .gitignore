@@ -27,3 +27,5 @@ functions/venv/
 functions/__pycache__/
 .firebase/
 firebase-debug*.log
+**/__pycache__/
+.pytest_cache/

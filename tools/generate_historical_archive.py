@@ -133,6 +133,8 @@ def generate(archive, output):
                 if not clean(value):
                     raise ValueError("Missing core race/circuit metadata")
             race_date = date.fromisoformat(row["date"]).isoformat()
+            if date.fromisoformat(race_date).year != season:
+                raise ValueError("Race date does not belong to its season")
             classification = sorted(by_race[race_id], key=lambda result: (result[2], result[0]))
             if not classification:
                 raise ValueError(f"Race {race_id} has no results")

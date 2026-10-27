@@ -218,10 +218,11 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
                 tx.delete(archive_ref(STORE, comment_ref))
         return {"ok": True, "reviewId": review_ref.id}
 
-    return write(STORE.transaction())
+    # Ratings on one race contend on its aggregate; allow a full group to serialize.
+    return write(STORE.transaction(max_attempts=10))
 
 
-@scheduler_fn.on_schedule(schedule="every 5 minutes", time_zone="UTC", timeout_sec=540)
+@scheduler_fn.on_schedule(schedule="every 5 minutes", timezone="UTC", timeout_sec=540)
 def processCommunityDeletions(event: scheduler_fn.ScheduledEvent) -> None:
     # Each invocation selects a bounded fair page; leases cover scheduler overlap.
     jobs = STORE.collection("communityDeletionJobs").where(
@@ -234,7 +235,7 @@ def processCommunityDeletions(event: scheduler_fn.ScheduledEvent) -> None:
             logging.error("Community deletion page failed: %s", type(error).__name__)
 
 
-@scheduler_fn.on_schedule(schedule="every 30 minutes", time_zone="UTC", timeout_sec=120)
+@scheduler_fn.on_schedule(schedule="every 30 minutes", timezone="UTC", timeout_sec=120)
 def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
     """Materialize ranking metadata from the BFF; never download reviews to rank races."""
     root = f"/season_{CURRENT_SEASON}/live_data"

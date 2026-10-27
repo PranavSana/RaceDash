@@ -47,7 +47,7 @@ fun RatingStars(value: Double, modifier: Modifier = Modifier, onSelect: ((Int) -
             Slider(
                 value = value.toFloat().coerceIn(.5f, 5f),
                 onValueChange = { next ->
-                    val steps = (next * 2).roundToInt().coerceIn(1, 10)
+                    val steps = ratingHalfSteps(next.toDouble())
                     if (steps != (value * 2).roundToInt()) { haptics.tick(); onSelect(steps) }
                 }, valueRange = .5f..5f, steps = 8, enabled = enabled,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
@@ -60,3 +60,5 @@ fun RatingStars(value: Double, modifier: Modifier = Modifier, onSelect: ((Int) -
         }
     }
 }
+
+internal fun ratingHalfSteps(stars: Double) = (stars * 2).roundToInt().coerceIn(1, 10)

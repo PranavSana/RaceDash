@@ -22,6 +22,8 @@ data class AccountState(
     val blocked: Map<String, String> = emptyMap()
 ) {
     val canParticipate get() = uid != null && username != null && !loading
+    fun hasCurrentConsent(terms: String, guidelines: String) = canParticipate && !safetyLoading &&
+        safetyError == null && !suspended && !deleting && termsVersion == terms && guidelinesVersion == guidelines
 }
 
 class AccountViewModel : ViewModel() {

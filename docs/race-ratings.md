@@ -1,6 +1,6 @@
 # Community (Race Ratings) implementation and deployment handoff
 
-Implementation source only. **All testing, builds, lint, emulator checks, visual QA, Firebase QA and regression verification are intentionally deferred to Claude Sonnet.** No production resources were deployed. Do not interpret static source inspection as a passing build or a security verification.
+The original implementation passes were source only and deferred verification. The later final verification pass is recorded in [Community automated verification](community-verification.md), with visual/APK results in its task report. Earlier source-only statements below describe those original passes, not current test results. No production deployment is authorized by this handoff.
 
 ## Baseline and workspace
 

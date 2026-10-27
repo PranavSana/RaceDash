@@ -128,7 +128,7 @@ internal fun CommunityReviewCard(review: CommunityReview, blocked: Boolean = fal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReviewComposer(existing: CommunityReview?, busy: Boolean, error: String?, onSave: (Int, String) -> Unit, onDismiss: () -> Unit) {
+internal fun ReviewComposer(existing: CommunityReview?, busy: Boolean, error: String?, onSave: (Int, String) -> Unit, onDismiss: () -> Unit) {
     var halfSteps by rememberSaveable { mutableIntStateOf(existing?.halfSteps ?: 0) }
     var text by rememberSaveable { mutableStateOf(existing?.text.orEmpty()) }
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

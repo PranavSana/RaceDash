@@ -18,14 +18,16 @@ import com.sana.racedash.ui.components.*
 import java.util.ArrayDeque
 import java.util.UUID
 
-private sealed interface DiscussionRow {
+internal sealed interface DiscussionRow {
     val key: String
-    data class Comment(val comment: CommunityComment, val depth: Int) : DiscussionRow { override val key = "comment/${comment.id}" }
-    data class Branch(val parent: String, val depth: Int, val visitChildren: Boolean = true) : DiscussionRow { override val key = "branch/$parent" }
+    val depth: Int
+    val visualDepth get() = depth.coerceAtMost(3)
+    data class Comment(val comment: CommunityComment, override val depth: Int) : DiscussionRow { override val key = "comment/${comment.id}" }
+    data class Branch(val parent: String, override val depth: Int, val visitChildren: Boolean = true) : DiscussionRow { override val key = "branch/$parent" }
 }
 
 /** Iterative traversal keeps arbitrary storage depth off the UI call stack. */
-private fun discussionRows(state: DiscussionState): List<DiscussionRow> {
+internal fun discussionRows(state: DiscussionState): List<DiscussionRow> {
     val rows = mutableListOf<DiscussionRow>()
     val pending = ArrayDeque<DiscussionRow>()
     val visited = mutableSetOf<String>()
@@ -113,7 +115,7 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
                                     when (row) {
                                         is DiscussionRow.Branch -> {
                                             val branch = state.branches[row.parent]
-                                            Column(Modifier.padding(start = (row.depth.coerceAtMost(3) * 12).dp)) {
+                                            Column(Modifier.padding(start = (row.visualDepth * 12).dp)) {
                                                 if (branch?.loading == true) CommunityLoading()
                                                 if (branch?.error != null) CommunityError(branch.error) { viewModel.expand(row.parent) }
                                                 CacheNotice(branch?.fromCache == true)
@@ -124,7 +126,7 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
                                             val comment = row.comment
                                             val collapsed = comment.id in state.collapsed
                                             val blocked = comment.authorUid in account.blocked
-                                            Row(Modifier.fillMaxWidth().padding(start = (row.depth.coerceAtMost(3) * 12).dp)) {
+                                            Row(Modifier.fillMaxWidth().padding(start = (row.visualDepth * 12).dp)) {
                                                 if (row.depth > 0) Box(Modifier.width(2.dp).height(48.dp).background(RD.hair))
                                                 Column(Modifier.weight(1f).padding(start = if (row.depth > 0) 8.dp else 0.dp)) {
                                                     RDCard(Modifier.fillMaxWidth()) {
@@ -179,7 +181,7 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CommentComposer(id: String, initial: String, editing: Boolean, busy: Boolean, error: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun CommentComposer(id: String, initial: String, editing: Boolean, busy: Boolean, error: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable(id) { mutableStateOf(initial) }
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
