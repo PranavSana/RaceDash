@@ -3,6 +3,7 @@ package com.sana.racedash.community
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +25,32 @@ class CommunityPresentationTest {
     }
     @get:Rule val ui = createComposeRule()
     private val theme get() = ThemeMode.fromStored(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("theme") ?: "LIGHT")
+
+    @Test fun themeActionsHaveReadableContrastOnTheirSurfaces() {
+        var mode by mutableStateOf(ThemeMode.LIGHT)
+        var colors: androidx.compose.material3.ColorScheme? = null
+        var shell = androidx.compose.ui.graphics.Color.White
+        ui.setContent {
+            RaceDashTheme(themeMode = mode) {
+                val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+                val top = com.sana.racedash.ui.theme.LocalRDPalette.current.top
+                androidx.compose.runtime.SideEffect { colors = scheme; shell = top }
+            }
+        }
+        fun contrast(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color) =
+            androidx.core.graphics.ColorUtils.calculateContrast(a.toArgb(), b.toArgb())
+        for (theme in listOf(ThemeMode.LIGHT, ThemeMode.GREY, ThemeMode.AMOLED)) {
+            ui.runOnIdle { mode = theme }
+            ui.waitForIdle()
+            ui.runOnIdle {
+                val scheme = requireNotNull(colors)
+                for (surface in listOf(scheme.background, scheme.surface, scheme.surfaceContainerHigh, shell)) {
+                    org.junit.Assert.assertTrue("$theme text actions require 4.5:1 contrast", contrast(scheme.primary, surface) >= 4.5)
+                }
+                org.junit.Assert.assertTrue("$theme filled actions require readable labels", contrast(scheme.onPrimary, scheme.primary) >= 4.5)
+            }
+        }
+    }
 
     @Test fun mercedesLightArtworkKeepsDarkInkAndPetronasTeal() {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext

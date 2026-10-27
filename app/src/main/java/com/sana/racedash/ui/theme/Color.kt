@@ -12,6 +12,10 @@ val TextSecondary = Color(0x99FFFFFF)
 // 🔴 RaceDash Red (replaces orange)
 val AccentRed = Color(0xFFE10600)
 
+// Text actions must contrast with both cards and the shell gradient.
+val ActionRedLight = Color(0xFFC70000)
+val ActionRedDark = Color(0xFFFF9A90)
+
 // Text colors
 val TextPrimary = Color(0xFFFFFFFF)
 

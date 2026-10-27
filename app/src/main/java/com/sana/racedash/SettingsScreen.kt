@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.ui.components.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountViewModel: com.sana.racedash.community.AccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
     val onLegal = LocalRDLegal.current
@@ -38,9 +39,9 @@ fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountVie
             SectionHeader("Theme")
             RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(ThemeMode.LIGHT, ThemeMode.GREY, ThemeMode.AMOLED).forEach { mode ->
-                            PillButton(mode.label, { viewModel.setThemeMode(mode) }, Modifier.weight(1f), primary = theme == mode, horizontalPadding = 8.dp, selected = theme == mode)
+                            PillButton(mode.label, { viewModel.setThemeMode(mode) }, Modifier.weight(1f).widthIn(min = 96.dp), primary = theme == mode, horizontalPadding = 8.dp, selected = theme == mode)
                         }
                     }
                     PillButton("System", { viewModel.setThemeMode(ThemeMode.SYSTEM) }, Modifier.fillMaxWidth(), primary = theme == ThemeMode.SYSTEM, selected = theme == ThemeMode.SYSTEM)

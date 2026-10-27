@@ -491,17 +491,21 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
         Triple(BottomTab.COMMUNITY, Icons.Outlined.Forum, "Community")
     )
     val ink = RD.ink
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = .94f)).navigationBarsPadding()) {
-        HorizontalDivider(color = RD.hair)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            items.forEach { (tab, icon, label) ->
-                val active = selectedTab == tab
-                val select = rememberHapticSelect(active) { onTabSelected(tab) }
-                Column(Modifier.weight(1f).heightIn(min = 58.dp).semantics { selected = active }.clickable(role = Role.Tab, onClick = select), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.width(18.dp).height(2.dp).background(if (active) RD.Red else Color.Transparent))
-                    Spacer(Modifier.height(10.dp))
-                    Icon(icon, null, Modifier.size(21.dp), tint = if (active) ink else ink.copy(alpha = .44f))
-                    Text(label, color = if (active) ink else ink.copy(alpha = .55f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 360.dp
+        val labelSize = if (compact) 9.sp else 10.sp
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = .94f)).navigationBarsPadding()) {
+            HorizontalDivider(color = RD.hair)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                items.forEach { (tab, icon, label) ->
+                    val active = selectedTab == tab
+                    val select = rememberHapticSelect(active) { onTabSelected(tab) }
+                    Column(Modifier.weight(1f).heightIn(min = 58.dp).semantics { selected = active }.clickable(role = Role.Tab, onClick = select), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.width(18.dp).height(2.dp).background(if (active) RD.Red else Color.Transparent))
+                        Spacer(Modifier.height(10.dp))
+                        Icon(icon, null, Modifier.size(21.dp), tint = if (active) ink else ink.copy(alpha = .44f))
+                        Text(label, color = if (active) ink else ink.copy(alpha = .55f), fontSize = labelSize, letterSpacing = if (compact) (-.5).sp else (-.1).sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                    }
                 }
             }
         }
