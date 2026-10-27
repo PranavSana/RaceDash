@@ -49,10 +49,10 @@ All files are under `app/src/main/res/drawable-nodpi/`. All fifteen have **unkno
 | `team_logo_rb_color.webp` | [F1 Racing Bulls SVG](https://media.formula1.com/image/upload/common/f1/2026/racingbulls/2026racingbullslogo.svg) |
 | `team_logo_red_bull_racing_color.webp` | [F1 Red Bull SVG](https://media.formula1.com/image/upload/common/f1/2026/redbullracing/2026redbullracinglogo.svg) |
 | `team_logo_williams_color.webp` | [F1 Williams SVG](https://media.formula1.com/image/upload/common/f1/2026/williams/2026williamslogo.svg) |
-| `team_logo_mercedes_color.webp` | [Mercedes official shop full lockup SVG](https://shop.mercedesamgf1.com/cdn/shop/files/updated_mf1_logo.svg) |
-| `team_logo_mercedes_dark.webp` | [Mercedes full-colour negative PNG](https://images.ctfassets.net/1fvlg6xqnm65/2yqkq7wdz2V0Bwk6Co1GX/fb0be6de7e0ff748fb4b3836024a49d7/MF1_team_logo_Registered-Negative_full_colour.png) |
+| `team_logo_mercedes_color.webp` | [2026 positive SVG, Commons republication crediting the official shop](https://commons.wikimedia.org/wiki/File:Mercedes-AMG_Petronas_F1_Team_logo_(2026).svg) |
+| `team_logo_mercedes_dark.webp` | [Mercedes official shop negative full-colour SVG](https://shop.mercedesamgf1.com/cdn/shop/files/updated_mf1_logo.svg) |
 
-Discovery references: [Turn 1 Visuals asset index](https://turn1visuals.com/f1-2026-assets/), [official F1 teams](https://www.formula1.com/en/teams), [Mercedes team site](https://www.mercedesamgf1.com/). Source-manifest URLs were inspected as text; no image availability, appearance or licence entitlement was tested in this pass.
+Discovery references: [Turn 1 Visuals asset index](https://turn1visuals.com/f1-2026-assets/), [official F1 teams](https://www.formula1.com/en/teams), [Mercedes team site](https://www.mercedesamgf1.com/). The logo verification pass inspected rendered artwork and refreshed the Mercedes positive/negative assets. Source availability or visual inspection does not establish licence entitlement.
 
 ## Clearance record needed before release
 

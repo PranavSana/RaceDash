@@ -8,8 +8,8 @@ All marks remain the property of their respective teams/publishers.
 
 Preparation: render publisher SVGs at 384 DPI (512px for a 96-unit
 viewBox), remove transparent outer pixels, fit within 512x512 without
-upscaling raster sources, and encode lossless transparent WebP. Mercedes'
-negative PNG is cropped and downsampled to the same maximum dimension.
+upscaling raster sources, and encode lossless transparent WebP. Mercedes' 2026 positive SVG (Commons republication of the team shop artwork)
+and the official shop's negative SVG use the same preparation.
 No recoloring, grayscale filter, stretching, background flattening or AI
 redrawing. The runtime uses centered ContentScale.Fit with a 4dp inset:
 72x48dp list frames and 104x72dp detail frames. The ranking side column
@@ -17,7 +17,8 @@ reserves at least 72dp, with the logo frame anchored to its trailing edge;
 the column can grow for larger points text without shrinking the logo.
 
 Mercedes retains the full AMG/PETRONAS lockup and teal brand color in
-both publisher-provided light/dark variants. Aston Martin wings, Audi
+both positive/negative variants. The Light asset uses black ink and native
+teal; the official shop SVG is negative white/teal and is reserved for dark surfaces. Aston Martin wings, Audi
 rings and Cadillac's F1 crest are natively neutral in these publisher
 assets; their white variants remain available for contrast on dark
 surfaces. These marks are not given invented team-color fills. Ferrari,
@@ -68,7 +69,7 @@ team_logo_williams_color.webp
   https://media.formula1.com/image/upload/common/f1/2026/williams/2026williamslogo.svg
 
 team_logo_mercedes_color.webp
-  https://shop.mercedesamgf1.com/cdn/shop/files/updated_mf1_logo.svg
+  https://upload.wikimedia.org/wikipedia/commons/f/fc/Mercedes-AMG_Petronas_F1_Team_logo_%282026%29.svg
 
 team_logo_mercedes_dark.webp
-  https://images.ctfassets.net/1fvlg6xqnm65/2yqkq7wdz2V0Bwk6Co1GX/fb0be6de7e0ff748fb4b3836024a49d7/MF1_team_logo_Registered-Negative_full_colour.png
+  https://shop.mercedesamgf1.com/cdn/shop/files/updated_mf1_logo.svg

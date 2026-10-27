@@ -22,6 +22,8 @@ class CommunityNavigationTest {
         fun captureScreen(name: String) {
             if (InstrumentationRegistry.getArguments().getString("visual") != "true") return
             val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.waitForIdleSync()
+            android.os.SystemClock.sleep(500)
             val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "verification").apply { mkdirs() }
             FileOutputStream(File(folder, "${InstrumentationRegistry.getArguments().getString("config") ?: "normal"}-$name.png")).use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
@@ -50,6 +52,7 @@ class CommunityNavigationTest {
         ui.onNodeWithText("Profile").assertDoesNotExist()
         for (label in listOf("Home", "Races", "Drivers", "Teams", "Community")) {
             tab(label).performClick(); tab(label).assertIsSelected()
+            if (label == "Community") ui.waitUntil(20_000) { ui.onAllNodes(hasText(" ratings · ", substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             capture("root-${label.lowercase()}")
             settings()
             capture("settings-${label.lowercase()}")
@@ -95,8 +98,8 @@ class CommunityNavigationTest {
             ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(year.toString()))
             ui.onAllNodesWithText(year.toString()).onLast().performClick()
             waitText("$year Calendar")
-            capture("calendar-$year")
             ui.waitUntil(10_000) { ui.onAllNodesWithText("British", substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() || ui.onAllNodesWithText("Bahrain", substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() || ui.onAllNodesWithText("Australian", substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            capture("calendar-$year")
             val first = if (year == 1950) "British" else if (year == 1998) "Australian" else "Bahrain"
             ui.onNodeWithText(first, substring = true).performClick()
             waitText("Podium")

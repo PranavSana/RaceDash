@@ -2,6 +2,7 @@ package com.sana.racedash.community
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,10 +25,23 @@ class CommunityPresentationTest {
     @get:Rule val ui = createComposeRule()
     private val theme get() = ThemeMode.fromStored(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("theme") ?: "LIGHT")
 
+    @Test fun mercedesLightArtworkKeepsDarkInkAndPetronasTeal() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val bitmap = android.graphics.BitmapFactory.decodeResource(context.resources, com.sana.racedash.R.drawable.team_logo_mercedes_color)
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val visible = pixels.filter { android.graphics.Color.alpha(it) > 192 }
+        val dark = visible.count { android.graphics.Color.red(it) < 96 && android.graphics.Color.green(it) < 96 && android.graphics.Color.blue(it) < 96 }
+        val teal = visible.count { android.graphics.Color.red(it) < 90 && android.graphics.Color.green(it) > 100 && android.graphics.Color.blue(it) > 100 }
+        org.junit.Assert.assertTrue("Light artwork must have visible dark star/lettering", dark > visible.size / 4)
+        org.junit.Assert.assertTrue("Native Petronas color must be retained", teal > visible.size / 10)
+        bitmap.recycle()
+    }
+
     @androidx.compose.runtime.Composable
     private fun FixtureTheme(content: @androidx.compose.runtime.Composable () -> Unit) {
         RaceDashTheme(themeMode = theme) {
-            androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background, content = content)
+            androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize().systemBarsPadding(), color = androidx.compose.material3.MaterialTheme.colorScheme.background, content = content)
         }
     }
 
