@@ -170,7 +170,7 @@ class CommunityPresentationTest {
         ui.onNodeWithText("Email").assertExists()
         ui.onNodeWithText("Password").assertExists()
         CommunityNavigationTest.captureScreen("auth-sign-in")
-        ui.onNodeWithText("Create an account").performClick()
+        ui.onNodeWithText("Create account").performScrollTo().performClick()
         ui.onAllNodesWithText("Create account").onFirst().assertExists()
         CommunityNavigationTest.captureScreen("auth-create")
         ui.onNodeWithText("Forgot password?").performClick()
