@@ -11,8 +11,11 @@ viewBox), remove transparent outer pixels, fit within 512x512 without
 upscaling raster sources, and encode lossless transparent WebP. Mercedes' 2026 positive SVG (Commons republication of the team shop artwork)
 and the official shop's negative SVG use the same preparation.
 No recoloring, grayscale filter, stretching, background flattening or AI
-redrawing. The runtime uses centered ContentScale.Fit with a 4dp inset:
-72x48dp list frames and 104x72dp detail frames. The ranking side column
+redrawing. The runtime uses end-aligned ContentScale.Fit inside unchanged
+72x48dp list frames and 104x72dp detail frames. TeamLogoPresentation centralizes
+per-team optical scale and horizontal bias. The former 4dp inset is removed;
+existing 14dp list / 16dp hero outer margins supply edge clearance. Both the
+scaled image box and its fitted artwork use the same trailing anchor. The ranking side column
 reserves at least 72dp, with the logo frame anchored to its trailing edge;
 the column can grow for larger points text without shrinking the logo.
 
