@@ -136,7 +136,6 @@ internal fun ReviewComposer(existing: CommunityReview?, busy: Boolean, error: St
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             RDDisplay(if (existing == null) "Rate this race" else "Your race rating", size = 28)
             RatingStars(halfSteps / 2.0, onSelect = { value -> halfSteps = value }, enabled = !busy)
-            if (halfSteps == 0) Caption("Choose your star rating to continue.", maxLines = 2)
             CommunityField(text, { if (it.length <= COMMUNITY_TEXT_LIMIT) text = it }, "Review (optional)", enabled = !busy, multiline = true)
             Caption("${text.length} / $COMMUNITY_TEXT_LIMIT characters")
             CommunityError(error)

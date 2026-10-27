@@ -181,6 +181,18 @@ class CommunityPresentationTest {
         CommunityNavigationTest.captureScreen("unblock-menu")
     }
 
+    @Test fun reviewStarControlsStayStillAfterFirstSelection() {
+        ui.setContent { FixtureTheme { ReviewComposer(null, false, null, { _, _ -> }, {}) } }
+        val star = ui.onNodeWithContentDescription("1 star control")
+        ui.waitForIdle()
+        val before = star.getBoundsInRoot().top.value
+        star.performTouchInput { click(center) }
+        ui.waitForIdle()
+        org.junit.Assert.assertEquals("Selecting a rating must not move its controls", before, star.getBoundsInRoot().top.value, .5f)
+        star.performTouchInput { click(center) }
+        ui.onNodeWithText("0.5 out of 5").assertExists()
+    }
+
     @Test fun reviewComposerUsesHalfStepsAndCapsUtf16TextAt500() {
         var editing by mutableStateOf(false)
         var saved: Pair<Int, String>? = null
