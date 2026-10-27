@@ -1,5 +1,10 @@
 # Community automated verification — 26–27 October 2026
 
+Production Firebase setup was subsequently completed separately; see
+[Community production setup](community-production-setup.md) for the current
+backend, Auth, catalog, IAM and deployment state. The results below describe the
+earlier Android/emulator campaign and its state at that time.
+
 Baseline: `803f63842af0643d7a2c90bb725428217eab423e`, branch `feat/race-ratings-community`, isolated worktree. GitHub connector branches/recent commits and local fetch agreed; worktree initially clean. The original AndroidStudioProjects checkout’s nine dirty entries and content hashes were recorded and preserved. An emulator restart accidentally wrote three new log files there; only those generated logs were moved to the verification folder, restoring the exact initial status. No existing user file was edited, staged, reset or stashed.
 
 ## Coverage and commands

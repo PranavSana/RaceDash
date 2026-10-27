@@ -1,6 +1,6 @@
 # Community (Race Ratings) implementation and deployment handoff
 
-The original implementation passes were source only and deferred verification. The later final verification pass is recorded in [Community automated verification](community-verification.md), with visual/APK results in its task report. Earlier source-only statements below describe those original passes, not current test results. No production deployment is authorized by this handoff.
+The original implementation passes were source only and deferred verification. The later final verification pass is recorded in [Community automated verification](community-verification.md), with visual/APK results in its task report. Earlier source-only statements below describe those original passes, not current test results. The separately authorized production Firebase setup is recorded in [Community production setup](community-production-setup.md); consult it for current backend, Auth and catalog state.
 
 ## Baseline and workspace
 

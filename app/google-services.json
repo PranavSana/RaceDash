@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "631510136000-1clnljm07sur2ekpioo8fru8m3sh8e3b.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sana.racedash",
+            "certificate_hash": "0d95c83218cf74031a52cc7bd274e2b7a74b1f22"
+          }
+        },
+        {
           "client_id": "631510136000-qm38e5qpkosc5pjhhkroa9iccbqj20ha.apps.googleusercontent.com",
           "client_type": 3
         }
