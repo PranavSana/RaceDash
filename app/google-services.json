@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "631510136000",
+    "firebase_url": "https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app",
     "project_id": "racedash99",
     "storage_bucket": "racedash99.firebasestorage.app"
   },
@@ -12,7 +13,12 @@
           "package_name": "com.sana.racedash"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "631510136000-qm38e5qpkosc5pjhhkroa9iccbqj20ha.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDYR56lWxGtELW8XsTJKgFBnT5YQ8Xl-bw"
@@ -20,7 +26,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "631510136000-qm38e5qpkosc5pjhhkroa9iccbqj20ha.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

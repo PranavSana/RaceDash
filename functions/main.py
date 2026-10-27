@@ -20,7 +20,7 @@ from community_safety import (
 initialize_app(options={
     "databaseURL": "https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app"
 })
-options.set_global_options(region="asia-southeast1", max_instances=10)
+options.set_global_options(region="asia-southeast1", min_instances=0, max_instances=1)
 STORE = firestore.client()
 RACES = STORE.collection("communityRaces")
 USERS = STORE.collection("communityUsers")
