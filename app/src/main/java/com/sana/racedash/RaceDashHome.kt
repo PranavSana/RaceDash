@@ -96,10 +96,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             }
             item(key = "explore") {
                 SectionHeader("Explore")
-                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeShortcut("Head to head", "Compare any two drivers", "⇄", Modifier.weight(1f), onCompare)
-                    HomeShortcut("Season awards", "Wins, poles, movers", "☆", Modifier.weight(1f), onAwards)
-                }
+                HomeExploreRow(onCompare, onAwards)
                 DataFreshness(updated)
             }
         }
@@ -226,6 +223,15 @@ internal class HomeLabelFit(val size: TextUnit, val spacing: TextUnit)
         }
     }
 }
+/** Both shortcuts grow to the taller card's wrapped content without a fixed height. */
+@Composable internal fun HomeExploreRow(onCompare: () -> Unit, onAwards: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        HomeShortcut("Head to head", "Compare any two drivers", "⇄", Modifier.weight(1f).fillMaxHeight(), onCompare)
+        HomeShortcut("Season awards", "Wins, poles, movers", "☆", Modifier.weight(1f).fillMaxHeight(), onAwards)
+    }
+}
+
 @Composable private fun HomeShortcut(title: String, detail: String, symbol: String, modifier: Modifier, onClick: () -> Unit) {
-    RDCard(modifier.clickable(onClick = rememberHapticClick(onClick = onClick))) { Column(Modifier.padding(14.dp)) { Text(symbol, color = RD.RedHi, fontSize = 22.sp); Spacer(Modifier.height(22.dp)); Text(title, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Caption(detail, maxLines = 2) } }
+    RDCard(modifier.clickable(onClick = rememberHapticClick(onClick = onClick))) { Column(Modifier.padding(14.dp)) { Text(symbol, color = RD.RedHi, fontSize = 22.sp); Spacer(Modifier.height(22.dp)); Text(title, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Caption(detail, maxLines = Int.MAX_VALUE) } }
 }
