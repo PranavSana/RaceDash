@@ -123,7 +123,7 @@ private fun GoogleAccountAction(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AccountSubmit(text: String, disabled: Boolean, onClick: () -> Unit) {
+internal fun AccountSubmit(text: String, disabled: Boolean, onClick: () -> Unit) {
     Button(
         onClick = rememberHapticClick(onClick = onClick), enabled = !disabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RD.Shape,
@@ -135,25 +135,20 @@ private fun AccountSubmit(text: String, disabled: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun AccountSecondaryAction(text: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun AccountSecondaryAction(text: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit, contentColor: Color = RD.ink) {
     OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
         shape = RD.Shape, border = BorderStroke(1.dp, RD.hair),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = RD.ink, disabledContentColor = RD.tertiary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor, disabledContentColor = RD.tertiary),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
     ) { Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center) }
 }
 
 @Composable
-private fun AccountActionPair(
+internal fun AccountActionPair(
     first: String, second: String, onFirst: () -> Unit, onSecond: () -> Unit,
     enabled: Boolean = true, outlined: Boolean = true,
 ) {
-    val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-    val labelWidth = with(LocalDensity.current) {
-        maxOf(measurer.measure(AnnotatedString(first), style).size.width,
-            measurer.measure(AnnotatedString(second), style).size.width).toDp()
-    }
     val action: @Composable (String, Modifier, () -> Unit) -> Unit = { text, modifier, click ->
         if (outlined) AccountSecondaryAction(text, enabled, modifier, click)
         else TextButton(onClick = click, modifier = modifier.heightIn(min = 48.dp),
@@ -161,16 +156,32 @@ private fun AccountActionPair(
             colors = ButtonDefaults.textButtonColors(contentColor = RD.secondary),
         ) { Text(text, style = style, textAlign = TextAlign.Center) }
     }
+    AccountActionLayout(first, second,
+        firstAction = { action(first, it, onFirst) },
+        secondAction = { action(second, it, onSecond) })
+}
+
+@Composable
+internal fun AccountActionLayout(
+    first: String, second: String,
+    firstAction: @Composable (Modifier) -> Unit, secondAction: @Composable (Modifier) -> Unit,
+) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+    val labelWidth = with(LocalDensity.current) {
+        maxOf(measurer.measure(AnnotatedString(first), style).size.width,
+            measurer.measure(AnnotatedString(second), style).size.width).toDp()
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (labelWidth + 24.dp <= (maxWidth - 8.dp) / 2) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                action(first, Modifier.weight(1f), onFirst)
-                action(second, Modifier.weight(1f), onSecond)
+                firstAction(Modifier.weight(1f))
+                secondAction(Modifier.weight(1f))
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                action(first, Modifier.fillMaxWidth(), onFirst)
-                action(second, Modifier.fillMaxWidth(), onSecond)
+                firstAction(Modifier.fillMaxWidth())
+                secondAction(Modifier.fillMaxWidth())
             }
         }
     }
@@ -214,8 +225,9 @@ fun CommunityAccountSection(viewModel: AccountViewModel) {
             } else {
                 Text(state.username?.let { "@$it" } ?: "Choose a username to participate", color = RD.ink)
                 if (state.username == null) PillButton("Choose username", { show = true }, primary = false)
-                TextButton(onClick = { viewModel.signOut(context) }, enabled = !state.busy) { Text("Sign out") }
-                DeleteAccountAction(viewModel)
+                AccountActionLayout("Sign out", "Delete account",
+                    firstAction = { AccountSecondaryAction("Sign out", !state.busy, it, { viewModel.signOut(context) }) },
+                    secondAction = { DeleteAccountAction(viewModel, modifier = it, outlined = true) })
             }
             state.error?.let { Caption(it, maxLines = 3) }
             state.message?.let { Caption(it, maxLines = 5) }

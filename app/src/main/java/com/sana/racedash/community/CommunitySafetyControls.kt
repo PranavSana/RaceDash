@@ -1,15 +1,19 @@
 package com.sana.racedash.community
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,27 +33,33 @@ internal fun ParticipationGate(accountViewModel: AccountViewModel, onDismiss: ()
     val guidelines = config.getString("guidelinesVersion")
     if (!account.canParticipate) AccountSheet(accountViewModel, dismissWhenReady = false, onDismiss = onDismiss)
     else if (account.hasCurrentConsent(terms, guidelines)) content()
-    else ModalBottomSheet(onDismissRequest = onDismiss, shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface) {
+    else ModalBottomSheet(onDismissRequest = onDismiss, shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
         var agreed by remember(terms, guidelines, account.uid) { mutableStateOf(false) }
-        Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            RDDisplay("Community participation", size = 28)
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                RDDisplay("Community participation", size = 28)
+                if (!account.safetyLoading && account.safetyError == null && !account.deleting && !account.suspended)
+                    Caption("Before posting, please read and accept the current Terms of Use and Community Guidelines.", maxLines = Int.MAX_VALUE)
+            }
             when {
                 account.safetyLoading -> CommunityLoading()
                 account.safetyError != null -> CommunityError(account.safetyError)
                 account.deleting || account.suspended -> Caption("Community posting is unavailable for this account. You can still browse, report content, and manage your account.", maxLines = 5)
                 else -> {
-                    Caption("Before posting, please read and accept the current Terms of Use and Community Guidelines.", maxLines = 4)
-                    TextButton(onClick = { onLegal("terms") }) { Text("Read Terms of Use") }
-                    TextButton(onClick = { onLegal("community") }) { Text("Read Community Guidelines") }
-                    Row {
-                        Checkbox(checked = agreed, onCheckedChange = { agreed = it }, enabled = !account.busy, modifier = Modifier.semantics { contentDescription = "Accept the Terms of Use and Community Guidelines" })
-                        Text("I accept the Terms of Use and Community Guidelines.", color = RD.ink, modifier = Modifier.padding(top = 12.dp).weight(1f))
+                    AccountActionPair("Terms of Use", "Community Guidelines", { onLegal("terms") }, { onLegal("community") })
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RD.Shape).border(1.dp, RD.hair, RD.Shape)
+                        .toggleable(value = agreed, enabled = !account.busy, role = Role.Checkbox, onValueChange = { agreed = it })
+                        .semantics { contentDescription = "Accept the Terms of Use and Community Guidelines" }
+                        .padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Checkbox(checked = agreed, onCheckedChange = null, enabled = !account.busy, modifier = Modifier.size(24.dp))
+                        Text("I accept the Terms of Use and Community Guidelines.", color = RD.ink, style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(top = 2.dp).weight(1f))
                     }
                     CommunityError(account.error)
-                    AccountAction(if (account.busy) "Saving…" else "Accept and continue", !agreed || account.busy) { accountViewModel.acceptTerms(terms, guidelines) }
+                    AccountSubmit(if (account.busy) "Saving…" else "Accept and continue", !agreed || account.busy) { accountViewModel.acceptTerms(terms, guidelines) }
                 }
             }
-            TextButton(onClick = onDismiss) { Text("Continue browsing") }
+            AccountSecondaryAction("Continue browsing", true, Modifier.fillMaxWidth(), onDismiss)
         }
     }
 }
@@ -123,13 +133,17 @@ internal fun CommunitySafetyMenu(viewModel: AccountViewModel, target: CommunityT
 }
 
 @Composable
-fun DeleteAccountAction(viewModel: AccountViewModel) {
+fun DeleteAccountAction(viewModel: AccountViewModel, modifier: Modifier = Modifier, outlined: Boolean = false) {
     val account by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
     LaunchedEffect(account.uid) { if (account.uid == null) confirm = false }
-    if (account.uid != null) TextButton(onClick = rememberHapticClick { viewModel.clearMessage(); confirm = true }, enabled = !account.busy,
-        modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete account", color = MaterialTheme.colorScheme.error) }
+    if (account.uid != null) {
+        val onClick = rememberHapticClick { viewModel.clearMessage(); confirm = true }
+        if (outlined) AccountSecondaryAction("Delete account", !account.busy, modifier, onClick, contentColor = MaterialTheme.colorScheme.error)
+        else TextButton(onClick = onClick, enabled = !account.busy,
+            modifier = modifier.heightIn(min = 48.dp)) { Text("Delete account", color = MaterialTheme.colorScheme.error) }
+    }
     if (confirm) AlertDialog(onDismissRequest = { if (!account.busy) confirm = false }, shape = RD.Shape,
         title = { Text("Delete your RaceDash account?") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
