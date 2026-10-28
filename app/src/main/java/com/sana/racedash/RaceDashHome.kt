@@ -15,6 +15,9 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
+import com.sana.racedash.data.ConstructorStanding
+import com.sana.racedash.data.DriverProfile
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.*
@@ -68,16 +71,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             }
             item(key = "leaders") {
                 SectionHeader("Championship", onClick = onDrivers)
-                HomeLeadersRow { label ->
-                    val d = drivers.firstOrNull()
-                    if (d != null) HomeLeader("Drivers", d.lastName, "${d.firstName} · ${d.constructorName}", formatTeamPoints(d.points), drivers.getOrNull(1)?.let { homeDriverGap(d.points, it.points, it.lastName) }.orEmpty(), label, Modifier.weight(1f), { onDriver(d.driverCode) }) {
-                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, getTeamColorById(d.constructorId), Modifier.size(48.dp))
-                    }
-                    val t = constructors.firstOrNull()
-                    if (t != null) HomeLeader("Constructors", homeConstructorBrand(t.teamName).displayName, "Season leader", t.points, constructors.getOrNull(1)?.let { homeConstructorGap(t.points, it.points, it.teamName) }.orEmpty(), label, Modifier.weight(1f), onTeams) {
-                        ConstructorLogo(homeConstructorBrand(t.teamName), Modifier.size(48.dp), decorative = true)
-                    }
-                }
+                HomeChampionship(drivers, constructors, profiles, onDriver, onTeams)
             }
             val last = races.filter { results[it.round]?.raceResults?.isNotEmpty() == true }.maxByOrNull { it.round }
             if (last != null) item(key = "last") {
@@ -159,6 +153,23 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     }
 }
 
+@Composable
+internal fun HomeChampionship(
+    drivers: List<DashboardStanding>, constructors: List<ConstructorStanding>, profiles: Map<String, DriverProfile>,
+    onDriver: (String) -> Unit, onTeams: () -> Unit,
+) {
+    HomeLeadersRow { label ->
+        val d = drivers.firstOrNull()
+        if (d != null) HomeLeader("Drivers", d.lastName, "${d.firstName} · ${d.constructorName}", formatTeamPoints(d.points), drivers.getOrNull(1)?.let { homeDriverGap(d.points, it.points, it.lastName) }.orEmpty(), label, Modifier.weight(1f), { onDriver(d.driverCode) }) {
+            RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, getTeamColorById(d.constructorId), Modifier.size(64.dp).testTag("championship-portrait"))
+        }
+        val t = constructors.firstOrNull()
+        if (t != null) HomeLeader("Constructors", homeConstructorBrand(t.teamName).displayName, "Season leader", t.points, constructors.getOrNull(1)?.let { homeConstructorGap(t.points, it.points, it.teamName) }.orEmpty(), label, Modifier.weight(1f), onTeams) {
+            TeamLogo(homeConstructorBrand(t.teamName), Modifier.size(72.dp).testTag("championship-logo"))
+        }
+    }
+}
+
 internal fun homeConstructorBrand(teamName: String): ConstructorBrand = ConstructorBrand.resolve(teamName)
 
 /** Decimal-string subtraction keeps "340.3 - 238.1" exact and never invents a gap from missing/invalid points. */
@@ -195,29 +206,32 @@ internal class HomeLabelFit(val size: TextUnit, val spacing: TextUnit)
 @Composable internal fun HomeLeadersRow(content: @Composable RowScope.(HomeLabelFit) -> Unit) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val textStyle = LocalTextStyle.current
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         val innerPx = with(density) { ((maxWidth - 10.dp) / 2 - 24.dp).toPx() }
-        val fit = remember(innerPx, density.density, density.fontScale) {
+        val fit = remember(innerPx, density.density, density.fontScale, textStyle) {
             fitHomeLabel({ size, spacing ->
-                measurer.measure("CONSTRUCTORS", TextStyle(fontSize = size.sp, letterSpacing = spacing.sp, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false).size.width.toFloat()
+                measurer.measure("CONSTRUCTORS", textStyle.copy(fontSize = size.sp, letterSpacing = spacing.sp, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false).size.width.toFloat()
             }, innerPx)
         }
-        // Cards have identical fixed-line structure, so equal height needs no intrinsic measurement.
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { content(HomeLabelFit(fit.first.sp, fit.second.sp)) }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { content(HomeLabelFit(fit.first.sp, fit.second.sp)) }
     }
 }
 
 @Composable internal fun HomeLeader(label: String, name: String, sub: String, points: String, gap: String, labelFit: HomeLabelFit, modifier: Modifier, onClick: () -> Unit, avatar: @Composable () -> Unit) {
-    RDCard(modifier.semantics(mergeDescendants = true) {}.clickable(onClick = rememberHapticClick(onClick = onClick))) {
-        Column(Modifier.padding(12.dp)) {
+    RDCard(modifier.fillMaxHeight().semantics(mergeDescendants = true) {}.clickable(onClick = rememberHapticClick(onClick = onClick))) {
+        Column(Modifier.fillMaxHeight().padding(12.dp)) {
             Text(label.uppercase(), color = RD.secondary, fontSize = labelFit.size, fontWeight = FontWeight.Medium, letterSpacing = labelFit.spacing, maxLines = 1, softWrap = false)
-            Spacer(Modifier.height(12.dp))
-            avatar()
-            Spacer(Modifier.height(10.dp))
-            Text(name, color = RD.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = RD.secondary, fontSize = 11.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(12.dp))
-            Text("$points pts", color = RD.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.height(72.dp), contentAlignment = Alignment.CenterStart) { avatar() }
+            Spacer(Modifier.height(8.dp))
+            Text(name, color = RD.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = RD.secondary, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
+            Text(buildAnnotatedString {
+                append(points)
+                withStyle(SpanStyle(fontSize = 14.sp, letterSpacing = 0.sp)) { append(" pts") }
+            }, color = RD.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
             Text(gap, color = if (RD.dark) Color(0xFFA3E635) else Color(0xFF3F7A0A), fontSize = 11.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
