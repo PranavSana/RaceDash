@@ -15,6 +15,7 @@ import java.util.Locale
 /** One lazy catalog. Firestore is only a community ranking projection, never the owner of race history. */
 class RaceCatalogRepository(context: Context) {
     private val assets = context.applicationContext.assets
+    val historical = HistoricalRepository(context.applicationContext)
     val activeSeason get() = FirebaseRepository.ACTIVE_SEASON
     private var index: JSONObject? = null
     private val lock = Mutex()
@@ -34,12 +35,12 @@ class RaceCatalogRepository(context: Context) {
     }
 
     /** The legacy/modern cutoff lives here, not in Composables. Current data always comes from the BFF. */
-    suspend fun season(year: Int): CatalogSeason = withContext(Dispatchers.IO) {
-        lock.withLock { cache[year] }?.let { return@withContext it }
+    suspend fun season(year: Int, refresh: Boolean = false): CatalogSeason = withContext(Dispatchers.IO) {
+        lock.withLock { cache[year] }?.takeIf { !refresh || year < OPENF1_FIRST_SEASON }?.let { return@withContext it }
         val source = lock.withLock { manifest() }
         val loaded = when (raceCatalogSource(year, activeSeason, source.getInt("legacyLastSeason"))) {
             RaceCatalogSource.KAGGLE_LEGACY -> legacy(year, source)
-            RaceCatalogSource.OPENF1 -> modern(year)
+            RaceCatalogSource.OPENF1 -> modern(year, refresh)
             RaceCatalogSource.BFF -> throw IllegalArgumentException("Use the current BFF overlay for the active season")
         }
         if (loaded.races.isNotEmpty()) lock.withLock { cache[year] = loaded }
@@ -56,7 +57,7 @@ class RaceCatalogRepository(context: Context) {
             lock.withLock { cache[season.season]?.let { cache[season.season] = it.copy(championship = loaded) } }
             loaded
         } else {
-            HistoricalRepository.championship(season.season, season.races, refresh)
+            historical.championship(season.season, season.races, refresh)
         }
     }
 
@@ -81,9 +82,9 @@ class RaceCatalogRepository(context: Context) {
         return parseLegacySeason(year, manifest, data)
     }
 
-    private suspend fun modern(year: Int): CatalogSeason {
+    private suspend fun modern(year: Int, refresh: Boolean): CatalogSeason {
         require(year < activeSeason) { "Season unavailable" }
-        return CatalogSeason(year, HistoricalRepository.meetings(year).map { meeting ->
+        return CatalogSeason(year, historical.meetings(year, refresh).map { meeting ->
             CatalogRace(RaceIdentity(year, meeting.round), meeting.name, LocalDate.parse(meeting.date),
                 CatalogCircuit(meeting.circuitKey?.toString(), meeting.circuit, meeting.location, meeting.country, meeting.circuit),
                 RaceCatalogSource.OPENF1, meeting.completed, meetingKey = meeting.key, raceSessionKey = meeting.raceSessionKey)

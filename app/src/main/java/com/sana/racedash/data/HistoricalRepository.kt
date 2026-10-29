@@ -2,6 +2,10 @@ package com.sana.racedash.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import android.content.Context
+import java.io.File
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,93 +28,93 @@ data class HistRow(
 )
 
 /**
- * Historical seasons straight from OpenF1 (free for 2023+), fetched on demand and cached in memory.
+ * Historical seasons straight from OpenF1 (free for 2023+), fetched on demand with bounded RAM and app-private persistent responses.
  * The live season keeps coming from Firebase; nothing here runs on the hourly workflow.
  */
-object HistoricalRepository {
-    private val client = OpenF1Client()
-
-    private suspend fun get(path: String): JSONArray = client.get(path)
+class HistoricalRepository internal constructor(private val client: OpenF1Client) {
+    constructor(context: Context) : this(OpenF1Client(disk = OpenF1DiskCache(File(context.applicationContext.filesDir, "openf1/v1"))))
 
     /** The same GP-session join/date/key ordering is used by the trusted community backfill. */
-    suspend fun meetings(year: Int): List<HistMeeting> {
-        val gpSessions = get("sessions?year=$year&session_name=Race").objects()
-            .filter { it.optString("session_name") == "Race" && !it.optBoolean("is_cancelled", false) }
-            .groupBy { it.getInt("meeting_key") }
-        require(gpSessions.values.none { it.size > 1 }) { "Ambiguous Grand Prix session identity" }
-        return get("meetings?year=$year").objects()
-            .filter { !it.optBoolean("is_cancelled", false) && gpSessions[it.getInt("meeting_key")]?.size == 1 }
-            .sortedWith(compareBy<JSONObject> { it.getString("date_start") }.thenBy { it.getInt("meeting_key") })
-            .mapIndexed { index, meeting ->
-                val race = gpSessions.getValue(meeting.getInt("meeting_key")).single()
-                if (year < FirebaseRepository.ACTIVE_SEASON) {
-                    require(java.time.OffsetDateTime.parse(race.getString("date_end")).year == year) { "Missing historical GP completion metadata" }
+    suspend fun meetings(year: Int, refresh: Boolean = false): List<HistMeeting> {
+        val durable = year < FirebaseRepository.ACTIVE_SEASON
+        return client.validatedBatch(durable) { fetch ->
+            val gpSessions = fetch("sessions?year=$year&session_name=Race", refresh).objects()
+                .filter { it.optString("session_name") == "Race" && !it.optBoolean("is_cancelled", false) }
+                .groupBy { it.getInt("meeting_key") }
+            require(gpSessions.values.none { it.size > 1 }) { "Ambiguous Grand Prix session identity" }
+            fetch("meetings?year=$year", refresh).objects()
+                .filter { !it.optBoolean("is_cancelled", false) && gpSessions[it.getInt("meeting_key")]?.size == 1 }
+                .sortedWith(compareBy<JSONObject> { it.getString("date_start") }.thenBy { it.getInt("meeting_key") })
+                .mapIndexed { index, meeting ->
+                    val race = gpSessions.getValue(meeting.getInt("meeting_key")).single()
+                    if (year < FirebaseRepository.ACTIVE_SEASON) {
+                        require(java.time.OffsetDateTime.parse(race.getString("date_end")).year == year) { "Missing historical GP completion metadata" }
+                    }
+                    val start = race.optString("date_start").takeIf { it.length >= 10 } ?: meeting.getString("date_start")
+                    HistMeeting(meeting.getInt("meeting_key"), index + 1, meeting.getString("meeting_name"), meeting.optString("circuit_short_name"),
+                        meeting.optString("country_name"), start.take(10), CircuitRepository.imageUrl(meeting.optString("circuit_image")),
+                        location = meeting.optString("location"), circuitKey = meeting.optInt("circuit_key").takeIf { it > 0 },
+                        raceSessionKey = race.getInt("session_key"), completed = year < FirebaseRepository.ACTIVE_SEASON)
                 }
-                val start = race.optString("date_start").takeIf { it.length >= 10 } ?: meeting.getString("date_start")
-                HistMeeting(meeting.getInt("meeting_key"), index + 1, meeting.getString("meeting_name"), meeting.optString("circuit_short_name"),
-                    meeting.optString("country_name"), start.take(10), CircuitRepository.imageUrl(meeting.optString("circuit_image")),
-                    location = meeting.optString("location"), circuitKey = meeting.optInt("circuit_key").takeIf { it > 0 },
-                    raceSessionKey = race.getInt("session_key"), completed = year < FirebaseRepository.ACTIVE_SEASON)
-            }
+        }
     }
 
-    suspend fun sessions(meetingKey: Int): List<HistSession> =
-        get("sessions?meeting_key=$meetingKey").objects()
-            .filter { !it.optBoolean("is_cancelled", false) }
-            .sortedBy { it.optString("date_start") }
-            .map { HistSession(it.getInt("session_key"), it.optString("session_name"), it.optString("date_start")) }
+    suspend fun sessions(meetingKey: Int, refresh: Boolean = false, year: Int? = null): List<HistSession> =
+        client.validatedBatch(year != FirebaseRepository.ACTIVE_SEASON) { fetch ->
+            fetch("sessions?meeting_key=$meetingKey", refresh).objects()
+                .filter { !it.optBoolean("is_cancelled", false) }
+                .sortedBy { it.optString("date_start") }
+                .map { HistSession(it.getInt("session_key"), it.optString("session_name"), it.optString("date_start")) }
+        }
 
     private class Driver(val code: String, val name: String, val team: String)
 
-    private suspend fun drivers(sessionKey: Int): Map<Int, Driver> =
-        get("drivers?session_key=$sessionKey").objects().associate {
-            it.getInt("driver_number") to Driver(it.optString("name_acronym"), it.optString("full_name"), it.optString("team_name"))
-        }
+    private fun drivers(rows: JSONArray): Map<Int, Driver> = rows.objects().associate {
+        it.getInt("driver_number") to Driver(it.optString("name_acronym"), it.optString("full_name"), it.optString("team_name"))
+    }
 
     /** Classification for any session type: race/sprint (gap, laps down), qualifying (best time, gap to pole), practice (best lap, gap). */
-    suspend fun results(session: HistSession): List<HistRow> {
-        val d = drivers(session.key)
-        val rows = get("session_result?session_key=${session.key}").objects()
-        val winnerLaps = rows.firstOrNull { it.optInt("position", 0) == 1 }?.optInt("number_of_laps") ?: 0
-        val isQuali = session.name.contains("Qualifying")
-        val isPractice = session.name.startsWith("Practice")
-        var next = (rows.mapNotNull { it.optInt("position", 0).takeIf { p -> p > 0 } }.maxOrNull() ?: 0) + 1
-        return rows.sortedBy { r -> r.optInt("position", 0).let { if (it > 0) it else Int.MAX_VALUE } }.map { r ->
-            val driver = d[r.optInt("driver_number")] ?: Driver("#${r.optInt("driver_number")}", "Driver ${r.optInt("driver_number")}", "")
-            val pos = r.optInt("position", 0).takeIf { it > 0 } ?: next++
-            val status = when { r.optBoolean("dsq") -> "DSQ"; r.optBoolean("dns") -> "DNS"; r.optBoolean("dnf") -> "DNF"; else -> "" }
-            val dur = r.opt("duration"); val gap = r.opt("gap_to_leader")
-            val (primary, secondary) = when {
-                status.isNotEmpty() -> status to ""
-                isQuali -> lastNumber(dur)?.let { lapText(it) }.orEmpty() to (lastNumber(gap)?.takeIf { it > 0 }?.let { "+%.3f".format(it) } ?: "")
-                isPractice -> (dur as? Number)?.let { lapText(it.toDouble()) }.orEmpty() to ((gap as? Number)?.toDouble()?.takeIf { it > 0 }?.let { "+%.3f".format(it) } ?: "")
-                pos == 1 -> "Winner" to ""
-                else -> {
-                    val g = gap
-                    val behind = winnerLaps - r.optInt("number_of_laps")
-                    when {
-                        g is Number -> "+%.3fs".format(g.toDouble()) to ""
-                        g is String && g.isNotBlank() && g != "null" -> g to ""
-                        behind > 0 -> "+$behind LAP${if (behind > 1) "S" else ""}" to ""
-                        else -> "" to ""
+    suspend fun results(session: HistSession, refresh: Boolean = false): List<HistRow> {
+        val durable = session.start.take(4).toIntOrNull()?.let { it < FirebaseRepository.ACTIVE_SEASON } == true
+        return client.validatedBatch(durable) { fetch ->
+            val d = drivers(fetch("drivers?session_key=${session.key}", refresh))
+            val rows = fetch("session_result?session_key=${session.key}", refresh).objects()
+            val winnerLaps = rows.firstOrNull { it.optInt("position", 0) == 1 }?.optInt("number_of_laps") ?: 0
+            val isQuali = session.name.contains("Qualifying")
+            val isPractice = session.name.startsWith("Practice")
+            var next = (rows.mapNotNull { it.optInt("position", 0).takeIf { p -> p > 0 } }.maxOrNull() ?: 0) + 1
+            rows.sortedBy { r -> r.optInt("position", 0).let { if (it > 0) it else Int.MAX_VALUE } }.map { r ->
+                val driver = d[r.optInt("driver_number")] ?: Driver("#${r.optInt("driver_number")}", "Driver ${r.optInt("driver_number")}", "")
+                val pos = r.optInt("position", 0).takeIf { it > 0 } ?: next++
+                val status = when { r.optBoolean("dsq") -> "DSQ"; r.optBoolean("dns") -> "DNS"; r.optBoolean("dnf") -> "DNF"; else -> "" }
+                val dur = r.opt("duration"); val gap = r.opt("gap_to_leader")
+                val (primary, secondary) = when {
+                    status.isNotEmpty() -> status to ""
+                    isQuali -> lastNumber(dur)?.let { lapText(it) }.orEmpty() to (lastNumber(gap)?.takeIf { it > 0 }?.let { "+%.3f".format(it) } ?: "")
+                    isPractice -> (dur as? Number)?.let { lapText(it.toDouble()) }.orEmpty() to ((gap as? Number)?.toDouble()?.takeIf { it > 0 }?.let { "+%.3f".format(it) } ?: "")
+                    pos == 1 -> "Winner" to ""
+                    else -> {
+                        val g = gap
+                        val behind = winnerLaps - r.optInt("number_of_laps")
+                        when {
+                            g is Number -> "+%.3fs".format(g.toDouble()) to ""
+                            g is String && g.isNotBlank() && g != "null" -> g to ""
+                            behind > 0 -> "+$behind LAP${if (behind > 1) "S" else ""}" to ""
+                            else -> "" to ""
+                        }
                     }
                 }
+                val pts = r.optDouble("points", 0.0)
+                HistRow(pos, driver.code, driver.name, driver.team, primary, secondary, if (pts > 0) "${pts.toInt()} pts" else "")
             }
-            val pts = r.optDouble("points", 0.0)
-            HistRow(pos, driver.code, driver.name, driver.team, primary, secondary, if (pts > 0) "${pts.toInt()} pts" else "")
         }
     }
 
     suspend fun championship(year: Int, races: List<CatalogRace>, refresh: Boolean = false): SeasonChampionship {
-        val requested = mutableListOf<String>()
-        return try {
+        return client.validatedBatch(year < FirebaseRepository.ACTIVE_SEASON) { fetch ->
             loadOpenF1Championship(year, races) { path ->
-                requested += path
-                client.get(path, refresh || (year == FirebaseRepository.ACTIVE_SEASON && path.startsWith("sessions?")))
+                fetch(path, refresh || (year == FirebaseRepository.ACTIVE_SEASON && path.startsWith("sessions?")))
             }
-        } catch (error: Exception) {
-            client.invalidate(requested)
-            throw error
         }
     }
 
@@ -138,17 +142,39 @@ internal class OpenF1Client(
             connection.disconnect()
         }
     },
-    private val pause: suspend (Long) -> Unit = { delay(it) }
+    private val pause: suspend (Long) -> Unit = { delay(it) },
+    private val disk: OpenF1DiskCache? = null
 ) {
     private val cache = object : LinkedHashMap<String, JSONArray>(96, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, JSONArray>?) = size > 96
     }
 
-    suspend fun get(path: String, refresh: Boolean = false): JSONArray {
-        synchronized(cache) {
-            if (refresh) cache.remove(path) else cache[path]?.let { return it }
-        }
-        return withContext(Dispatchers.IO) {
+    private val requests = Array(16) { Mutex() }
+
+    suspend fun get(path: String, refresh: Boolean = false, durable: Boolean = true): JSONArray = load(path, refresh, durable, null)
+
+    /** Championship responses are published only after cross-endpoint normalization succeeds. */
+    suspend fun <T> validatedBatch(durable: Boolean, block: suspend (suspend (String, Boolean) -> JSONArray) -> T): T {
+        val pending = linkedMapOf<String, JSONArray>()
+        val result = block { path, refresh -> load(path, refresh, durable, pending) }
+        withContext(Dispatchers.IO) { pending.forEach { (path, rows) -> publish(path, rows, durable) } }
+        return result
+    }
+
+    private fun publish(path: String, rows: JSONArray, durable: Boolean) {
+        synchronized(cache) { cache[path] = rows }
+        if (durable) disk?.write(path, rows)
+    }
+
+    private suspend fun load(path: String, refresh: Boolean, durable: Boolean, pending: MutableMap<String, JSONArray>?): JSONArray = withContext(Dispatchers.IO) {
+        requests[(path.hashCode() and Int.MAX_VALUE) % requests.size].withLock {
+            if (!refresh) {
+                synchronized(cache) { cache[path]?.let { return@withLock it } }
+                if (durable) disk?.read(path)?.let { rows ->
+                    synchronized(cache) { cache[path] = rows }
+                    return@withLock rows
+                }
+            }
             var wait = 1500L
             repeat(4) { attempt ->
                 val response = try { request(path) } catch (error: IOException) {
@@ -161,10 +187,12 @@ internal class OpenF1Client(
                         200 -> {
                             if (!body.trimStart().startsWith("[")) throw IOException("Invalid OpenF1 response")
                             val rows = JSONArray(body)
-                            if (rows.length() > 0) synchronized(cache) { cache[path] = rows }
-                            return@withContext rows
+                            if (rows.length() > 0) {
+                                if (pending != null) pending[path] = rows else publish(path, rows, durable)
+                            }
+                            return@withLock rows
                         }
-                        404 -> return@withContext JSONArray()
+                        404 -> return@withLock JSONArray()
                         408, 429, 500, 502, 503, 504 -> Unit
                         else -> throw IOException("OpenF1 request failed ($status)")
                     }
@@ -174,6 +202,4 @@ internal class OpenF1Client(
             throw IOException("OpenF1 is busy, try again in a moment")
         }
     }
-
-    fun invalidate(paths: List<String>) = synchronized(cache) { paths.forEach { cache.remove(it) } }
 }

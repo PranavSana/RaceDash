@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 
 class HistoricalCatalogViewModel(private val id: String, private val repository: RaceCatalogRepository) : ViewModel() {
+    val historical = repository.historical
     private val mutable = MutableStateFlow<Result<CatalogRaceDetail>>(Result.Loading)
     val state = mutable.asStateFlow()
     private val available = MutableStateFlow(false)
@@ -54,7 +55,7 @@ fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () ->
             val race = detail.race
             val community: (() -> Unit)? = if (race.completed && communityAvailable) ({ onCommunity(race.id) }) else null
             if (race.meetingKey != null) {
-                HistoricalRaceScreen(race.meetingKey, "${race.name} ${race.season}", onBack, community, race)
+                HistoricalRaceScreen(viewModel.historical, race.meetingKey, "${race.name} ${race.season}", onBack, community, race)
             } else LegacyRaceDetail(detail, onBack, community)
         }
     }

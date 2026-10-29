@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 
 private data class CatalogRequest(
     val season: Int, val races: List<Race> = emptyList(), val results: Map<Int, RoundResults> = emptyMap(),
-    val calendar: Result<List<Race>> = Result.Loading
+    val calendar: Result<List<Race>> = Result.Loading, val refresh: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -27,10 +27,13 @@ class RaceCatalogViewModel(
     val seasonError = indexFailure.asStateFlow()
     private val retryVersion = MutableStateFlow(0)
     private val championshipRetry = MutableStateFlow(0)
+    private var handledCalendarRetry = 0
 
     val calendar: StateFlow<Result<CatalogSeason>> = combine(selected, currentRaces, currentResults, currentCalendar) { year, races, results, calendar ->
         if (year == repository.activeSeason) CatalogRequest(year, races, results, calendar) else CatalogRequest(year)
-    }.distinctUntilChanged().combine(retryVersion) { request, _ -> request }
+    }.distinctUntilChanged().combine(retryVersion) { request, version ->
+        request.copy(refresh = version != handledCalendarRetry).also { handledCalendarRetry = version }
+    }
         .flatMapLatest { request ->
             flow<Result<CatalogSeason>> {
                 if (request.season == repository.activeSeason) {
@@ -41,7 +44,7 @@ class RaceCatalogViewModel(
                     }
                 } else {
                     emit(Result.Loading)
-                    emit(Result.Success(repository.season(request.season)))
+                    emit(Result.Success(repository.season(request.season, request.refresh)))
                 }
             }.catch { emit(Result.Error("Couldn’t load this season. Check your connection and try again.")) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)

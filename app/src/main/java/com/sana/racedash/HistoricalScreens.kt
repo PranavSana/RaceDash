@@ -29,12 +29,12 @@ import com.sana.racedash.ui.theme.AccentRed
 
 /** Loading / error / content wrapper for one OpenF1 request, with a retry. */
 @Composable
-private fun <T> Loaded(key: Any, load: suspend () -> T, content: @Composable (T) -> Unit) {
-    var attempt by remember { mutableIntStateOf(0) }
+private fun <T> Loaded(key: Any, load: suspend (Boolean) -> T, content: @Composable (T) -> Unit) {
+    var attempt by remember(key) { mutableIntStateOf(0) }
     var data by remember(key, attempt) { mutableStateOf<T?>(null) }
     var error by remember(key, attempt) { mutableStateOf<String?>(null) }
     LaunchedEffect(key, attempt) {
-        try { data = load() } catch (e: Exception) { error = e.message ?: "Couldn't load this data" }
+        try { data = load(attempt > 0) } catch (e: Exception) { error = e.message ?: "Couldn't load this data" }
     }
     val value = data
     when {
@@ -50,7 +50,7 @@ private fun <T> Loaded(key: Any, load: suspend () -> T, content: @Composable (T)
 
 /** A past race weekend: session pills (practice, qualifying, sprint, race) and the classification for the chosen one. */
 @Composable
-fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit, onCommunity: (() -> Unit)? = null, catalogRace: CatalogRace? = null) {
+fun HistoricalRaceScreen(repository: HistoricalRepository, meetingKey: Int, title: String, onBack: () -> Unit, onCommunity: (() -> Unit)? = null, catalogRace: CatalogRace? = null) {
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Historical results", onBack)
         RDDisplay(title, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), size = 28)
@@ -59,13 +59,13 @@ fun HistoricalRaceScreen(meetingKey: Int, title: String, onBack: () -> Unit, onC
             Caption(listOf(catalogRace.circuit.name, catalogRace.circuit.location, catalogRace.circuit.country).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = 3)
         }
         if (onCommunity != null) PillButton("Community rating", onCommunity, Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), primary = false)
-        Loaded(meetingKey, { HistoricalRepository.sessions(meetingKey) }) { sessions ->
+        Loaded(meetingKey, { refresh -> repository.sessions(meetingKey, refresh, catalogRace?.season) }) { sessions ->
             if (sessions.isEmpty()) { Caption("No sessions found", modifier = Modifier.padding(ScreenPadding)); return@Loaded }
             var selectedKey by rememberSaveable(meetingKey) { mutableIntStateOf((sessions.firstOrNull { it.name == "Race" } ?: sessions.last()).key) }
             val selected = sessions.firstOrNull { it.key == selectedKey } ?: sessions.last()
             ScrollablePills(sessions.map { it.name }, sessions.indexOf(selected), { selectedKey = sessions[it].key }, Modifier.padding(horizontal = ScreenPadding))
             Spacer(Modifier.height(8.dp))
-            Loaded(selected.key, { HistoricalRepository.results(selected) }) { rows ->
+            Loaded(selected.key, { refresh -> repository.results(selected, refresh) }) { rows ->
                 RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) {
                     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                         if (rows.isEmpty()) item { Caption("No results for this session", modifier = Modifier.padding(ScreenPadding)) }

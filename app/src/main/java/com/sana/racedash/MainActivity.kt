@@ -381,6 +381,7 @@ fun App(
             val historicalCommunity: HistoricalCommunityViewModel = viewModel(factory = communityFactory { HistoricalCommunityViewModel(meetingKey) })
             val communityId by historicalCommunity.raceId.collectAsStateWithLifecycle()
             HistoricalRaceScreen(
+                repository = dashboardViewModel.raceCatalog.historical,
                 meetingKey = meetingKey,
                 onCommunity = communityId?.let { id -> { navController.navigate("community_race/$id") } },
                 title = back.arguments?.getString("title").orEmpty(),
