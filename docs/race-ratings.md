@@ -356,3 +356,7 @@ See [comment voting schema and security](comment-voting.md). Public comments exp
 The discussion uses flat rows, capped thread rails, compact metadata/actions, direct Reply, overflow ownership/safety actions and collapse/expand. Anonymous votes preserve an intent through the existing ParticipationGate. Selection/counts are optimistic with one in-flight mutation per comment, authoritative reconciliation and rollback. A new private server read follows each confirmed write; public vote revisions keep later users' counts live without changing the edited timestamp. Only visible comment vote records are observed.
 
 Best means raw upvotes first, not net-score ranking or an opaque Reddit algorithm. Sorting is scoped to siblings and does not detach replies from parents. Both chronological alternatives retain deterministic ID ties and cursor pagination.
+
+## Selected-season championship follow-up
+
+The Races page now places outcome/standings before calendar/progress. See [season championships](season-championships.md) for the additive historical schema, final-race standings snapshots, strict 1950–2022 archive / 2023+ OpenF1 boundary, pre-1958 constructor handling and focused feature checks. The notebook remains reference-only; no Firebase projection/backend change is involved.

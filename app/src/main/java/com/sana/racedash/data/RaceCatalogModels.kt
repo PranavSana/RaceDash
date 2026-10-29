@@ -50,5 +50,5 @@ data class CatalogClassification(
     val fastestLap: Int?, val fastestLapTime: String?, val fastestLapSpeed: String?
 )
 
-data class CatalogSeason(val season: Int, val races: List<CatalogRace>, val classification: Map<String, List<CatalogClassification>> = emptyMap())
+data class CatalogSeason(val season: Int, val races: List<CatalogRace>, val classification: Map<String, List<CatalogClassification>> = emptyMap(), val championship: SeasonChampionship? = null)
 data class CatalogRaceDetail(val race: CatalogRace, val classification: List<CatalogClassification>)

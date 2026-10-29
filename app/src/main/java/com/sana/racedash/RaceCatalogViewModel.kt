@@ -26,6 +26,7 @@ class RaceCatalogViewModel(
     private val indexFailure = MutableStateFlow<String?>(null)
     val seasonError = indexFailure.asStateFlow()
     private val retryVersion = MutableStateFlow(0)
+    private val championshipRetry = MutableStateFlow(0)
 
     val calendar: StateFlow<Result<CatalogSeason>> = combine(selected, currentRaces, currentResults, currentCalendar) { year, races, results, calendar ->
         if (year == repository.activeSeason) CatalogRequest(year, races, results, calendar) else CatalogRequest(year)
@@ -45,6 +46,9 @@ class RaceCatalogViewModel(
             }.catch { emit(Result.Error("Couldn’t load this season. Check your connection and try again.")) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
+    val championship: StateFlow<Result<SeasonChampionship>> = championshipStates(calendar, selected, championshipRetry, repository::championship)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
+
     init { loadSeasons() }
     fun loadSeasons() {
         viewModelScope.launch {
@@ -57,4 +61,26 @@ class RaceCatalogViewModel(
     }
     fun select(year: Int) { if (year in available.value) selected.value = year }
     fun retry() { retryVersion.update { it + 1 } }
+    fun retryChampionship() { championshipRetry.update { it + 1 } }
+}
+
+/** Ignore calendar metadata updates; only season, completion/session identity and explicit retry reload standings. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun championshipStates(
+    calendar: Flow<Result<CatalogSeason>>, selected: Flow<Int>, retry: Flow<Int>,
+    load: suspend (CatalogSeason, Boolean) -> SeasonChampionship
+): Flow<Result<SeasonChampionship>> = flow {
+    var handledRetry = 0
+    emitAll(combine(calendar, selected, retry) { state, year, version ->
+        Triple((state as? Result.Success)?.data?.takeIf { it.season == year }, year, version)
+    }.distinctUntilChangedBy { (season, year, version) ->
+        Triple(year, season?.races?.map { Triple(it.id, it.completed, it.raceSessionKey ?: it.meetingKey) }, version)
+    }.flatMapLatest { (season, _, version) ->
+        val refresh = version != handledRetry
+        handledRetry = version
+        flow<Result<SeasonChampionship>> {
+            emit(Result.Loading)
+            if (season != null) emit(Result.Success(load(season, refresh)))
+        }.catch { emit(Result.Error("Couldn’t load championship standings. The race calendar is still available.")) }
+    })
 }

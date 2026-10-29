@@ -46,6 +46,20 @@ class RaceCatalogRepository(context: Context) {
         loaded
     }
 
+    /** Standings fail independently from the calendar; legacy values share its three-season cache. */
+    suspend fun championship(season: CatalogSeason, refresh: Boolean = false): SeasonChampionship = withContext(Dispatchers.IO) {
+        val source = lock.withLock { manifest() }
+        if (season.season <= source.getInt("legacyLastSeason")) {
+            lock.withLock { cache[season.season]?.championship }?.let { return@withContext it }
+            val data = assets.open("historical/${season.season}.json").bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+            val loaded = parseLegacyChampionship(season.season, data)
+            lock.withLock { cache[season.season]?.let { cache[season.season] = it.copy(championship = loaded) } }
+            loaded
+        } else {
+            HistoricalRepository.championship(season.season, season.races, refresh)
+        }
+    }
+
     suspend fun race(id: String): CatalogRaceDetail {
         val identity = requireNotNull(RaceIdentity.parse(id)) { "Invalid race identity" }
         val season = season(identity.season)

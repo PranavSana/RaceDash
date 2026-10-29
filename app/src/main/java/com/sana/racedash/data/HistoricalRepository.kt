@@ -7,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.ConcurrentHashMap
+import java.io.IOException
 
 /** First season OpenF1 serves without authentication (per the OpenF1 docs). */
 const val OPENF1_FIRST_SEASON = 2023
@@ -22,39 +22,15 @@ data class HistRow(
     val position: Int, val code: String, val name: String, val team: String,
     val primary: String, val secondary: String, val note: String = ""
 )
-data class HistStanding(val position: Int, val code: String, val name: String, val team: String, val points: Double)
 
 /**
  * Historical seasons straight from OpenF1 (free for 2023+), fetched on demand and cached in memory.
  * The live season keeps coming from Firebase; nothing here runs on the hourly workflow.
  */
 object HistoricalRepository {
-    private const val BASE = "https://api.openf1.org/v1"
-    private val cache = ConcurrentHashMap<String, JSONArray>()
+    private val client = OpenF1Client()
 
-    private suspend fun get(path: String): JSONArray {
-        cache[path]?.let { return it }
-        return withContext(Dispatchers.IO) {
-            var wait = 1500L
-            repeat(4) { attempt ->
-                val conn = (URL("$BASE/$path").openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 25_000 }
-                try {
-                    when (conn.responseCode) {
-                        200 -> {
-                            val body = conn.inputStream.bufferedReader().readText()
-                            val arr = if (body.trimStart().startsWith("[")) JSONArray(body) else JSONArray()
-                            cache[path] = arr
-                            return@withContext arr
-                        }
-                        404 -> return@withContext JSONArray()          // "No results found"
-                        429, 500, 502, 503 -> if (attempt < 3) { delay(wait); wait *= 2 }
-                        else -> return@withContext JSONArray()
-                    }
-                } finally { conn.disconnect() }
-            }
-            throw java.io.IOException("OpenF1 is busy, try again in a moment")
-        }
-    }
+    private suspend fun get(path: String): JSONArray = client.get(path)
 
     /** The same GP-session join/date/key ordering is used by the trusted community backfill. */
     suspend fun meetings(year: Int): List<HistMeeting> {
@@ -125,26 +101,18 @@ object HistoricalRepository {
         }
     }
 
-    suspend fun driverStandings(year: Int): List<HistStanding> {
-        val key = lastRaceSessionKey(year) ?: return emptyList()
-        val d = drivers(key)
-        return get("championship_drivers?session_key=$key").objects().map {
-            val dr = d[it.optInt("driver_number")]
-            HistStanding(it.optInt("position_current"), dr?.code ?: "#${it.optInt("driver_number")}", dr?.name.orEmpty(), dr?.team.orEmpty(), it.optDouble("points_current"))
-        }.sortedBy { it.position }
+    suspend fun championship(year: Int, races: List<CatalogRace>, refresh: Boolean = false): SeasonChampionship {
+        val requested = mutableListOf<String>()
+        return try {
+            loadOpenF1Championship(year, races) { path ->
+                requested += path
+                client.get(path, refresh || (year == FirebaseRepository.ACTIVE_SEASON && path.startsWith("sessions?")))
+            }
+        } catch (error: Exception) {
+            client.invalidate(requested)
+            throw error
+        }
     }
-
-    suspend fun teamStandings(year: Int): List<HistStanding> {
-        val key = lastRaceSessionKey(year) ?: return emptyList()
-        return get("championship_teams?session_key=$key").objects().map {
-            HistStanding(it.optInt("position_current"), "", it.optString("team_name"), it.optString("team_name"), it.optDouble("points_current"))
-        }.sortedBy { it.position }
-    }
-
-    private suspend fun lastRaceSessionKey(year: Int): Int? =
-        get("sessions?year=$year&session_name=Race").objects()
-            .filter { !it.optBoolean("is_cancelled", false) && it.optString("date_end") < java.time.Instant.now().toString() }
-            .maxByOrNull { it.optString("date_start") }?.getInt("session_key")
 
     private fun lastNumber(v: Any?): Double? = when (v) {
         is Number -> v.toDouble()
@@ -154,4 +122,58 @@ object HistoricalRepository {
 
     private fun lapText(seconds: Double): String { val m = (seconds / 60).toInt(); return "%d:%06.3f".format(m, seconds - m * 60) }
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+}
+
+/** The shared historical HTTP client: bounded successful responses, with beta endpoint retries. */
+internal class OpenF1Client(
+    private val request: suspend (String) -> Pair<Int, String> = { path ->
+        val connection = (URL("https://api.openf1.org/v1/$path").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 25_000
+        }
+        try {
+            val status = connection.responseCode
+            status to if (status == 200) connection.inputStream.bufferedReader().use { it.readText() } else ""
+        } finally {
+            connection.disconnect()
+        }
+    },
+    private val pause: suspend (Long) -> Unit = { delay(it) }
+) {
+    private val cache = object : LinkedHashMap<String, JSONArray>(96, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, JSONArray>?) = size > 96
+    }
+
+    suspend fun get(path: String, refresh: Boolean = false): JSONArray {
+        synchronized(cache) {
+            if (refresh) cache.remove(path) else cache[path]?.let { return it }
+        }
+        return withContext(Dispatchers.IO) {
+            var wait = 1500L
+            repeat(4) { attempt ->
+                val response = try { request(path) } catch (error: IOException) {
+                    if (attempt == 3) throw error
+                    null
+                }
+                if (response != null) {
+                    val (status, body) = response
+                    when (status) {
+                        200 -> {
+                            if (!body.trimStart().startsWith("[")) throw IOException("Invalid OpenF1 response")
+                            val rows = JSONArray(body)
+                            if (rows.length() > 0) synchronized(cache) { cache[path] = rows }
+                            return@withContext rows
+                        }
+                        404 -> return@withContext JSONArray()
+                        408, 429, 500, 502, 503, 504 -> Unit
+                        else -> throw IOException("OpenF1 request failed ($status)")
+                    }
+                }
+                if (attempt < 3) { pause(wait); wait *= 2 }
+            }
+            throw IOException("OpenF1 is busy, try again in a moment")
+        }
+    }
+
+    fun invalidate(paths: List<String>) = synchronized(cache) { paths.forEach { cache.remove(it) } }
 }

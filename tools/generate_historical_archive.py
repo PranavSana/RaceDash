@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the one legacy archive used by Android and the trusted catalog importer.
 
-Inputs stay external. Only the seven small identity/classification CSVs are read.
+Inputs stay external. Only identity, classification and championship standings CSVs are read.
 No notebook code, network request, Firebase access or analytics is involved.
 """
 import argparse
@@ -18,7 +18,8 @@ from zipfile import ZipFile
 FIRST_SEASON = 1950
 LAST_SEASON = 2022
 SOURCE = "kaggle_legacy"
-FILES = ("races.csv", "circuits.csv", "results.csv", "drivers.csv", "constructors.csv", "status.csv", "seasons.csv")
+FILES = ("races.csv", "circuits.csv", "results.csv", "drivers.csv", "constructors.csv", "status.csv", "seasons.csv",
+         "driver_standings.csv", "constructor_standings.csv")
 RESULT_FIELDS = ("resultId", "position", "positionOrder", "positionText", "driverId", "driverRef", "driverCode", "driverName",
                  "constructorId", "constructorRef", "constructorName", "grid", "points", "laps", "statusId", "status",
                  "time", "fastestLap", "fastestLapTime", "fastestLapSpeed")
@@ -60,6 +61,83 @@ def keyed(rows, key):
             raise ValueError(f"Duplicate {key}: {value}")
         indexed[value] = row
     return indexed
+
+
+def championships(tables, races, seasons, drivers, constructors, errors, optional_errors):
+    final_races = {year: max(rows, key=lambda race: race["round"]) for year, rows in seasons.items()}
+    snapshots = {"drivers": defaultdict(list), "constructors": defaultdict(list)}
+    latest_teams = {}
+    for year, rows in seasons.items():
+        for race in sorted(rows, key=lambda race: race["round"]):
+            for result in race["classification"]:
+                latest_teams[year, result[4]] = result[10]
+    for kind, filename, identity_key, row_key, identities, ref_key in (
+        ("drivers", "driver_standings.csv", "driverId", "driverStandingsId", drivers, "driverRef"),
+        ("constructors", "constructor_standings.csv", "constructorId", "constructorStandingsId", constructors, "constructorRef"),
+    ):
+        seen_rows, seen_competitors, seen_refs = set(), set(), set()
+        for line, row in enumerate(tables[filename], start=2):
+            try:
+                race_id = integer(row["raceId"], required=True, positive=True)
+                if race_id not in races:
+                    raise ValueError(f"Unknown raceId {race_id}")
+                year = integer(races[race_id]["year"], required=True)
+                if year not in seasons or (kind == "constructors" and year < 1958):
+                    continue
+                row_id = integer(row[row_key], required=True, positive=True)
+                if row_id in seen_rows:
+                    raise ValueError(f"Duplicate {row_key}: {row_id}")
+                seen_rows.add(row_id)
+                identity_id = integer(row[identity_key], required=True, positive=True)
+                if identity_id not in identities:
+                    raise ValueError(f"Unknown {identity_key} {identity_id}")
+                identity = identities[identity_id]
+                ref = clean(identity[ref_key])
+                name = (" ".join(filter(None, (clean(identity["forename"]), clean(identity["surname"]))))
+                        if kind == "drivers" else clean(identity["name"]))
+                if not ref or not name:
+                    raise ValueError("Missing core standings identity/ref/name")
+                if (race_id, identity_id) in seen_competitors or (race_id, ref) in seen_refs:
+                    raise ValueError(f"Duplicate standings competitor: {ref} at race {race_id}")
+                seen_competitors.add((race_id, identity_id))
+                seen_refs.add((race_id, ref))
+                position = integer(row["position"], required=True, positive=True)
+                points = decimal_text(row["points"])
+                if points is None:
+                    raise ValueError("Missing standings points")
+                try:
+                    wins = integer(row.get("wins"))
+                    if wins is not None and wins < 0:
+                        raise ValueError("Negative wins")
+                except ValueError:
+                    optional_errors.append({"file": filename, "line": line, "field": "wins"})
+                    wins = None
+                if race_id == final_races[year]["sourceRaceId"]:
+                    snapshots[kind][year].append({
+                        "id": ref, "position": position, "name": name,
+                        "code": clean(identity.get("code")) if kind == "drivers" else None,
+                        "team": latest_teams.get((year, identity_id)) if kind == "drivers" else None,
+                        "points": points, "wins": wins,
+                    })
+            except (KeyError, ValueError, InvalidOperation) as error:
+                errors.append(f"{filename}:{line}: {error}")
+    output = {}
+    for year, final in final_races.items():
+        for kind in ("drivers", "constructors"):
+            if kind == "constructors" and year < 1958:
+                continue
+            rows = snapshots[kind][year]
+            if not rows:
+                errors.append(f"Missing final {kind} snapshot for season {year}, raceId={final['sourceRaceId']}")
+            elif sum(row["position"] == 1 for row in rows) != 1:
+                errors.append(f"Final {kind} snapshot for season {year} must have exactly one position 1 champion")
+        output[year] = {
+            "schemaVersion": 1, "finalRaceId": final["sourceRaceId"], "round": final["round"],
+            "constructorsContested": year >= 1958,
+            "drivers": sorted(snapshots["drivers"][year], key=lambda row: (row["position"], row["id"])),
+            "constructors": sorted(snapshots["constructors"][year], key=lambda row: (row["position"], row["id"])),
+        }
+    return output
 
 
 def generate(archive, output):
@@ -149,6 +227,7 @@ def generate(archive, output):
             })
         except (KeyError, ValueError) as error:
             errors.append(f"races.csv raceId={race_id}: {error}")
+    championship_by_year = championships(tables, races, seasons, drivers, constructors, errors, optional_errors)
     if errors:
         raise ValueError("Core archive integrity errors; no assets written:\n" + "\n".join(errors))
     excluded = {}
@@ -177,7 +256,7 @@ def generate(archive, output):
         (output / name).write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     for season, rows in sorted(seasons.items()):
         write_json(f"{season}.json", {"schemaVersion": 1, "season": season, "source": SOURCE,
-                                   "races": sorted(rows, key=lambda r: r["round"])})
+                                   "races": sorted(rows, key=lambda r: r["round"]), "championship": championship_by_year[season]})
     write_json("seasons.json", manifest)
     report["outputFiles"] = len(seasons) + 1
     report["outputBytes"] = sum((output / f"{season}.json").stat().st_size for season in seasons) + (output / "seasons.json").stat().st_size

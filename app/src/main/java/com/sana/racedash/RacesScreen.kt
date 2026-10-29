@@ -10,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,68 +24,104 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun RacesScreen(viewModel: RaceCatalogViewModel, onRaceClick: (CatalogRace) -> Unit) {
     val calendar by viewModel.calendar.collectAsStateWithLifecycle()
+    val championship by viewModel.championship.collectAsStateWithLifecycle()
     val season by viewModel.selectedSeason.collectAsStateWithLifecycle()
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
     val seasonError by viewModel.seasonError.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var picker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("$season Calendar", onTitleClick = { picker = true })
+        RDTopBar("$season Season", onTitleClick = { picker = true })
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(seasons.take(4), key = { it }) { year ->
+            items(seasons.take(4), key = { it }, contentType = { "season-shortcut" }) { year ->
                 PillButton("$year", { viewModel.select(year) }, primary = season == year, selected = season == year)
             }
         }
         if (seasonError != null) RDState("Season list unavailable", seasonError.orEmpty(), viewModel::loadSeasons)
-        val selectedCalendar = calendar
-        val contentState = if (selectedCalendar is Result.Success && selectedCalendar.data.season != season) Result.Loading else selectedCalendar
-        when (val state = contentState) {
-            Result.Loading -> RDState("Loading calendar", "Loading the selected season.")
-            is Result.Error -> RDState("Calendar unavailable", state.message, viewModel::retry)
+        RacesSeasonContent(season, calendar, championship, filter, { filter = it }, viewModel::retry, viewModel::retryChampionship, onRaceClick)
+    }
+    if (picker) SeasonPicker(seasons, season, viewModel::select) { picker = false }
+}
+
+/** Calendar and championship are independent: either can remain useful while the other retries. */
+@Composable
+internal fun RacesSeasonContent(
+    season: Int,
+    calendar: Result<CatalogSeason>,
+    championship: Result<SeasonChampionship>,
+    filter: Int,
+    onFilterChange: (Int) -> Unit,
+    retryCalendar: () -> Unit,
+    retryChampionship: () -> Unit,
+    onRaceClick: (CatalogRace) -> Unit
+) {
+    var selectedTab by rememberSaveable(season) { mutableIntStateOf(0) }
+    var driversExpanded by rememberSaveable(season) { mutableStateOf(false) }
+    var constructorsExpanded by rememberSaveable(season) { mutableStateOf(false) }
+    val selectedCalendar = if (calendar is Result.Success && calendar.data.season != season) Result.Loading else calendar
+    val selectedChampionship = if (championship is Result.Success && championship.data.season != season) Result.Loading else championship
+    val listState = key(season) { rememberLazyListState() }
+    LazyColumn(Modifier.fillMaxSize().testTag("season-content"), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        when (val state = selectedChampionship) {
+            Result.Loading -> item(key = "championship-loading", contentType = "championship-message") {
+                ChampionshipStatus("Loading championship", "Loading the selected season's standings.")
+            }
+            is Result.Error -> item(key = "championship-error", contentType = "championship-message") {
+                ChampionshipStatus("Championship unavailable", state.message, retryChampionship)
+            }
+            is Result.Success -> seasonChampionshipItems(state.data, selectedTab,
+                if (selectedTab == 0) driversExpanded else constructorsExpanded,
+                { selectedTab = it }, { if (selectedTab == 0) driversExpanded = it else constructorsExpanded = it })
+        }
+        when (val state = selectedCalendar) {
+            Result.Loading -> item(key = "calendar-loading", contentType = "calendar-state") { RDState("Loading calendar", "Loading the selected season.") }
+            is Result.Error -> item(key = "calendar-error", contentType = "calendar-state") { RDState("Calendar unavailable", state.message, retryCalendar) }
             is Result.Success -> {
                 val races = state.data.races
-                if (races.isEmpty()) RDState("Calendar not published", "No races are available for this season.", viewModel::retry)
+                if (races.isEmpty()) item(key = "calendar-empty", contentType = "calendar-state") { RDState("Calendar not published", "No races are available for this season.", retryCalendar) }
                 else {
                     val done = races.count { it.completed }
                     val currentRaces = races.mapNotNull { it.currentRace }
                     val nextId = if (currentRaces.isEmpty()) null else nextHomeRace(currentRaces, LocalDateTime.now())?.id
                     val visible = races.filter { filter == 0 || if (filter == 1) !it.completed else it.completed }
-                    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
-                        item {
-                            RDLabel("Season progress")
-                            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
-                                RDDisplay("$done", size = 62); Text("/${races.size}", color = RD.tertiary, fontSize = 48.sp)
-                                Text(" rounds", color = RD.secondary, fontSize = 20.sp)
-                            }
-                            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    item(key = "calendar-heading", contentType = "calendar-heading") {
+                        Column(Modifier.padding(top = 24.dp)) {
+                            HorizontalDivider(color = RD.hair)
+                            RDLabel("Race calendar", Modifier.padding(top = 16.dp).semantics { heading() })
+                            Caption("$done / ${races.size} rounds complete", Modifier.padding(top = 5.dp))
+                            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 races.forEach { race ->
-                                    Box(Modifier.weight(1f).height(18.dp).background(when {
+                                    Box(Modifier.weight(1f).height(4.dp).background(when {
                                         race.completed -> RD.ink
                                         nextId != null && race.currentRace?.id == nextId -> RD.Red
                                         else -> RD.hair
                                     }, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
                                 }
                             }
-                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Caption(races.first().circuit.location.ifBlank { races.first().circuit.name }, Modifier.weight(1f))
-                                Caption(races.last().circuit.location.ifBlank { races.last().circuit.name })
-                            }
-                            ScrollablePills(listOf("All", "Upcoming", "Results"), filter, { filter = it }, Modifier.padding(vertical = 16.dp))
+                            ScrollablePills(listOf("All", "Upcoming", "Results"), filter, onFilterChange, Modifier.padding(vertical = 12.dp))
                         }
-                        if (visible.isEmpty()) item {
-                            RDState(if (filter == 1) "No upcoming races" else "No results yet",
-                                if (filter == 1 && done == races.size) "This season is complete. Browse All or Results." else "No races match this filter yet.")
-                        }
-                        items(visible, key = { it.id }) { race ->
-                            CatalogRaceCard(race, nextId != null && race.currentRace?.id == nextId) { onRaceClick(race) }
-                        }
-                        item { Spacer(Modifier.height(24.dp)) }
+                    }
+                    if (visible.isEmpty()) item(key = "calendar-filter-empty", contentType = "calendar-state") {
+                        RDState(if (filter == 1) "No upcoming races" else "No results yet",
+                            if (filter == 1 && done == races.size) "This season is complete. Browse All or Results." else "No races match this filter yet.")
+                    }
+                    items(visible, key = { it.id }, contentType = { "calendar-race" }) { race ->
+                        CatalogRaceCard(race, nextId != null && race.currentRace?.id == nextId) { onRaceClick(race) }
                     }
                 }
             }
         }
+        item(key = "season-bottom-space", contentType = "spacer") { Spacer(Modifier.height(24.dp)) }
     }
-    if (picker) SeasonPicker(seasons, season, viewModel::select) { picker = false }
+}
+
+@Composable
+private fun ChampionshipStatus(title: String, detail: String, retry: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Text(title, color = RD.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Caption(detail, Modifier.padding(top = 6.dp), maxLines = Int.MAX_VALUE)
+        if (retry != null) TextButton(onClick = retry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Retry championship", color = RD.ink) }
+    }
 }
 
 @Composable
