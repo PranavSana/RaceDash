@@ -14,9 +14,22 @@ This section supersedes the older no-comment-voting decision. See [schema, secur
 
 - Debug APK, instrumentation APK and release APK assemble successfully. Debug/release lint: zero errors and 74 existing warnings each. Release Crashlytics mapping upload was excluded; no signing setup or dependency was changed.
 
-## Rollout status at source checkpoint
+## Production rollout
 
-Personal Firebase environment verified as `racedash99`, `sanapranav@gmail.com`. The production migration dry-run scanned one comment: **one missing aggregates, zero partial, zero invalid, zero updates**. Content/metadata hashes were recorded before migration. Production deployment, migration application, index readiness and disposable smoke verification are pending at this source checkpoint and will be recorded below after execution.
+Deployed source commit: `d95c41169cf88584ebe65eabdd3e4ab909861004`. The final follow-up commit records verification only; it does not change Android or Functions source.
+
+- Personal project/account: **racedash99 / sanapranav@gmail.com**, verified before writes. Only `community:writeRaceCommunity`, `community:processCommunityDeletions` and Firestore rules were deployed through the personal Firebase CLI. The initial MCP deploy returned an empty success without changing production; direct runtime/rules verification caught this before rollout continued.
+- Both Python 3.12 Functions are **ACTIVE** with 29 October update timestamps (06:52 UTC), retaining `community-runtime@racedash99.iam.gserviceaccount.com`. The other five Functions retain their prior deployment timestamps.
+- Deployed Firestore rules source matches the committed file exactly: ruleset `bb68c856-d9fa-4c93-a8ad-9c7e513abfe8`.
+- Exactly two composite indexes were added; existing indexes were preserved. Best `CICAgNiroIEK`, Newest `CICAgLiIkYMK`, and existing Oldest `CICAgJj7z4EL` are **READY**. Real anonymous production queries for all three sorts passed.
+- Migration dry-run: scanned **1**, missing **1**, partial **0**, invalid **0**, updated **0**. Apply updated **1** comment with missing-only zero aggregates. Subsequent dry-run: scanned **1**, missing/partial/invalid/updated **0**. SHA-256 hashes of every original non-vote field match before/after; no text, identity, timestamp, parent, child-count, tombstone or moderation field changed.
+- **18 disposable production smoke assertions passed:** zero initialization; repeated desired UP no-op; UP→DOWN; NONE removal; two accounts contributing once each; owner-private viewer state; foreign/anonymous private-read denial; direct aggregate-write denial; unauthenticated callable denial; public Best/Newest/Oldest queries; deleted-comment rejection; both accounts' private-vote cleanup; correct decrements on another author's comment and final zero totals; neutral tree tombstones. Both temporary Auth accounts, usernames, profiles, private votes and deletion jobs were erased through the existing deletion flow/worker. The isolated temporary review/comments were then removed and their structural race comment count subtracted transactionally.
+- Existing Scheduler jobs remain exactly two, with unchanged schedules (catalog every 30 minutes; deletion every five minutes). No new job, Hosting deployment, billing change, catalog generation or production signing key was involved.
+- CLI Python source discovery used the existing personal OAuth login in a temporary mode-0600 ADC file, removed when deployment finished. No service-account key was created and no credentials were added to the checkout.
+
+## Delivery
+
+The personal feature branch receives the source commit and this verification follow-up, using a guarded fast-forward through the personal GitHub connection because shell Git authentication is unavailable. Required checks are rerun from the final pushed HEAD before exporting the existing-key signed debug APK to `~/Desktop/RaceDash-Community-test.apk`. The delivery report records its exact final SHA, signature, package, size and SHA-256; artifact bytes are not committed.
 
 ---
 
