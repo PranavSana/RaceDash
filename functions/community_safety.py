@@ -5,6 +5,7 @@ Imported by callables and the Admin CLI; importing never initializes Firebase.
 import hashlib
 import json
 import re
+import random
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -13,6 +14,7 @@ from pathlib import Path
 from firebase_admin import auth, firestore
 from firebase_functions import https_fn
 from google.cloud.firestore_v1.base_query import FieldFilter
+from google.api_core.exceptions import Aborted
 
 LEGAL_VERSIONS = json.loads(Path(__file__).with_name("legal_versions.json").read_text())
 REPORT_REASONS = {"harassment", "hate", "violence", "sexual", "privacy", "spam",
@@ -32,6 +34,17 @@ def identifier(value):
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
         invalid("Invalid identifier.")
     return value
+
+
+def commit_mutation(store, write):
+    # A fresh retry ID breaks lock starvation after the SDK exhausts its own bounded retries.
+    for attempt in range(2):
+        try:
+            return write(store.transaction(max_attempts=10))
+        except ValueError as error:
+            if attempt or not isinstance(error.__cause__, Aborted):
+                raise
+            time.sleep(random.uniform(.05, .15))
 
 
 def text_value(value, required=False):
@@ -196,6 +209,55 @@ def archive_ref(store, content_ref):
         hashlib.sha256(content_ref.path.encode()).hexdigest())
 
 
+def comment_vote_ref(store, uid, comment_ref):
+    return account_ref(store, uid).collection("commentVotes").document(
+        hashlib.sha256(comment_ref.path.encode()).hexdigest())
+
+
+def comment_vote_totals(comment, before, after):
+    """Desired-state deltas are shared by voting and resumable account erasure."""
+    up, down = comment.get("upvoteCount", 0), comment.get("downvoteCount", 0)
+    score = comment.get("voteScore", up - down) if type(up) is int and type(down) is int else None
+    revision = comment.get("voteRevision", 0)
+    if (type(up) is not int or type(down) is not int or min(up, down) < 0
+            or type(score) is not int or score != up - down
+            or type(revision) is not int or revision < 0
+            or before not in ("UP", "DOWN", "NONE") or after not in ("UP", "DOWN", "NONE")):
+        fail(https_fn.FunctionsErrorCode.INTERNAL, "Comment totals require administrator attention.")
+    up += int(after == "UP") - int(before == "UP")
+    down += int(after == "DOWN") - int(before == "DOWN")
+    if min(up, down) < 0:
+        fail(https_fn.FunctionsErrorCode.INTERNAL, "Comment totals require administrator attention.")
+    return {"upvoteCount": up, "downvoteCount": down, "voteScore": up - down,
+            "voteRevision": revision + int(before != after)}
+
+
+def remove_comment_vote(store, uid, vote_ref):
+    @firestore.transactional
+    def remove(tx):
+        account = account_ref(store, uid).get(transaction=tx).to_dict() or {}
+        vote = vote_ref.get(transaction=tx).to_dict()
+        if not vote:
+            return
+        if not account.get("deleting"):
+            fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "Account deletion is not in progress.")
+        # Validate private metadata before following its document path, even for Admin-written data.
+        path = vote.get("commentPath", "")
+        parts = path.split("/") if isinstance(path, str) else []
+        if (len(parts) != 6 or parts[0] != "communityRaces" or parts[2] != "reviews" or parts[4] != "comments"
+                or parts[1::2] != [vote.get("raceId"), vote.get("reviewId"), vote.get("commentId")]
+                or not all(re.fullmatch(r"[A-Za-z0-9_-]{1,128}", part) for part in parts[1::2])
+                or vote_ref.id != hashlib.sha256(path.encode()).hexdigest()
+                or vote.get("vote") not in ("UP", "DOWN")):
+            fail(https_fn.FunctionsErrorCode.INTERNAL, "Comment vote requires administrator attention.")
+        ref = store.document(path)
+        comment = ref.get(transaction=tx).to_dict()
+        if comment is not None:
+            tx.update(ref, comment_vote_totals(comment, vote["vote"], "NONE"))
+        tx.delete(vote_ref)
+    remove(store.transaction(max_attempts=10))
+
+
 def tombstone(content, is_review):
     result = {**content, "authorUid": "", "username": "", "deleted": True,
               "hidden": False, "updatedAt": firestore.SERVER_TIMESTAMP}
@@ -283,7 +345,7 @@ def suspend_account(store, uid, suspended, reason, operator):
 
 
 DELETION_PHASES = ("reviews", "comments", "reportsBy", "reportsAbout", "archives", "moderation",
-                   "incomingBlocks", "blocks", "ratings", "profile", "auth")
+                   "incomingBlocks", "blocks", "ratings", "commentVotes", "profile", "auth")
 
 
 def request_deletion(store, uid, *, channel="app", verification=""):
@@ -380,6 +442,9 @@ def continue_deletion(store, uid):
                         "lastError": error or firestore.DELETE_FIELD, "updatedAt": firestore.SERVER_TIMESTAMP})
 
     try:
+        # Jobs already past the new phase on deployment must still erase their private votes.
+        if phase in ("profile", "auth") and next(deletion_query(store, uid, "commentVotes").stream(), None):
+            phase = "commentVotes"
         if phase == "profile":
             @firestore.transactional
             def remove_profile(tx):
@@ -406,6 +471,9 @@ def continue_deletion(store, uid):
             if phase in ("reviews", "comments"):
                 for doc in docs:
                     change_content(store, doc.reference, "erase", deleting_uid=uid)
+            elif phase == "commentVotes":
+                for doc in docs:
+                    remove_comment_vote(store, uid, doc.reference)
             elif docs:
                 batch = store.batch()
                 for doc in docs:

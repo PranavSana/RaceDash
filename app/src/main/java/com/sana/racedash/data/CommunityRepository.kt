@@ -9,6 +9,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.combine
+import java.security.MessageDigest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
@@ -82,12 +84,17 @@ class CommunityRepository {
         cursor, 20, ::review
     )
 
-    private fun branchQuery(raceId: String, uid: String, parent: String) = comments(raceId, uid)
-        .whereEqualTo("parentId", parent).orderBy("createdAt").orderBy(FieldPath.documentId())
+    private fun branchQuery(raceId: String, uid: String, parent: String, sort: CommentSort): Query {
+        var query: Query = comments(raceId, uid).whereEqualTo("parentId", parent)
+        if (sort == CommentSort.BEST) query = query.orderBy("upvoteCount", Query.Direction.DESCENDING)
+            .orderBy("voteScore", Query.Direction.DESCENDING)
+        return query.orderBy("createdAt", if (sort == CommentSort.NEWEST) Query.Direction.DESCENDING else Query.Direction.ASCENDING)
+            .orderBy(FieldPath.documentId(), Query.Direction.ASCENDING)
+    }
 
-    fun branchFlow(raceId: String, uid: String, parent: String): Flow<CommunityLoad<CommunityPage<CommunityComment>>> = callbackFlow {
+    fun branchFlow(raceId: String, uid: String, parent: String, sort: CommentSort): Flow<CommunityLoad<CommunityPage<CommunityComment>>> = callbackFlow {
         trySend(CommunityLoad.Loading)
-        val registration = branchQuery(raceId, uid, parent).limit(20).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+        val registration = branchQuery(raceId, uid, parent, sort).limit(20).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
             if (error != null) trySend(CommunityLoad.Failed(communityError(error)))
             else if (snapshot != null) trySend(CommunityLoad.Ready(
                 CommunityPage(snapshot.documents.map(::comment), snapshot.documents.lastOrNull(), snapshot.size() == 20, snapshot.metadata.isFromCache),
@@ -97,8 +104,57 @@ class CommunityRepository {
         awaitClose { registration.remove() }
     }
 
-    suspend fun branchPage(raceId: String, uid: String, parent: String, cursor: DocumentSnapshot?) =
-        page(branchQuery(raceId, uid, parent), cursor, 20, ::comment)
+    suspend fun branchPage(raceId: String, uid: String, parent: String, cursor: DocumentSnapshot?, sort: CommentSort) =
+        page(branchQuery(raceId, uid, parent, sort), cursor, 20, ::comment)
+
+    fun commentVotesFlow(uid: String, raceId: String, reviewId: String, visibleIds: Set<String>): Flow<CommunityLoad<Map<String, CommentVote>>> {
+        if (visibleIds.isEmpty()) return flowOf(CommunityLoad.Ready(emptyMap()))
+        val votes = store.collection("communityAccounts").document(uid).collection("commentVotes")
+        val paths = visibleIds.associateBy { commentVoteDocumentId(commentDocumentPath(raceId, reviewId, it)) }
+        val chunks = paths.keys.sorted().chunked(30).map { ids ->
+            callbackFlow<CommunityLoad<Map<String, CommentVote>>> {
+                val registration = votes.whereIn(FieldPath.documentId(), ids).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                    if (error != null) trySend(CommunityLoad.Failed(communityError(error)))
+                    else if (snapshot != null && !snapshot.metadata.isFromCache) {
+                        val current = snapshot.documents.mapNotNull { document ->
+                            val id = paths[document.id] ?: return@mapNotNull null
+                            val expected = commentDocumentPath(raceId, reviewId, id)
+                            if (document.getString("commentPath") != expected) return@mapNotNull null
+                            val vote = when (document.getString("vote")) {
+                                "UP" -> CommentVote.UP
+                                "DOWN" -> CommentVote.DOWN
+                                else -> return@mapNotNull null
+                            }
+                            id to vote
+                        }.toMap()
+                        trySend(CommunityLoad.Ready(current))
+                    }
+                }
+                awaitClose { registration.remove() }
+            }
+        }
+        return combine(chunks) { values ->
+            values.filterIsInstance<CommunityLoad.Failed>().firstOrNull()
+                ?: CommunityLoad.Ready(values.filterIsInstance<CommunityLoad.Ready<Map<String, CommentVote>>>().flatMap { it.value.entries }.associate { it.toPair() })
+        }
+    }
+
+    suspend fun voteComment(raceId: String, reviewId: String, commentId: String, vote: CommentVote): CommentVoteResult {
+        val response = functions.getHttpsCallable("writeRaceCommunity").call(mapOf(
+            "action" to "voteComment", "raceId" to raceId, "reviewId" to reviewId,
+            "commentId" to commentId, "vote" to vote.name
+        )).await().getData() as? Map<*, *> ?: error("Invalid vote response")
+        require(response["ok"] == true && response["reviewId"] == reviewId && response["commentId"] == commentId)
+        val confirmed = CommentVote.valueOf(response["vote"] as? String ?: error("Missing vote"))
+        require(confirmed == vote)
+        fun count(key: String) = (response[key] as? Number)?.toLong() ?: error("Missing $key")
+        val up = count("upvoteCount")
+        val down = count("downvoteCount")
+        val score = count("voteScore")
+        val revision = count("voteRevision")
+        require(up >= 0 && down >= 0 && score == up - down && revision >= 0)
+        return CommentVoteResult(reviewId, commentId, confirmed, up, down, score, revision)
+    }
 
     suspend fun write(action: String, raceId: String, fields: Map<String, Any> = emptyMap()) {
         functions.getHttpsCallable("writeRaceCommunity").call(fields + mapOf("action" to action, "raceId" to raceId)).await()
@@ -144,6 +200,14 @@ class CommunityRepository {
     private fun comment(d: DocumentSnapshot) = CommunityComment(
         d.id, d.getString("authorUid").orEmpty(), d.getString("username").orEmpty(), d.getString("parentId").orEmpty(),
         d.getString("text").orEmpty(), d.getTimestamp("createdAt")?.toDate()?.time ?: 0,
-        d.getTimestamp("updatedAt")?.toDate()?.time ?: 0, d.getBoolean("deleted") == true, d.getLong("childCount") ?: 0, d.getBoolean("hidden") == true
+        d.getTimestamp("updatedAt")?.toDate()?.time ?: 0, d.getBoolean("deleted") == true, d.getLong("childCount") ?: 0, d.getBoolean("hidden") == true,
+        d.getLong("upvoteCount") ?: 0, d.getLong("downvoteCount") ?: 0, d.getLong("voteScore") ?: 0, d.getLong("voteRevision") ?: 0, d.getTimestamp("createdAt")?.nanoseconds ?: 0
     )
 }
+
+internal fun commentDocumentPath(raceId: String, reviewId: String, commentId: String) =
+    "communityRaces/$raceId/reviews/$reviewId/comments/$commentId"
+
+internal fun commentVoteDocumentId(commentPath: String): String =
+    MessageDigest.getInstance("SHA-256").digest(commentPath.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it.toInt() and 0xff) }

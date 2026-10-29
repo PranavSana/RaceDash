@@ -15,6 +15,11 @@ service cloud.firestore {
         allow read: if request.auth != null && request.auth.uid == uid;
         allow write: if false;
       }
+      // Vote identity is private; only the trusted callable may change votes or totals.
+      match /commentVotes/{voteId} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
     }
     // Reports, archives, audit events and deletion jobs use the deny-all fallback.
     match /communityUsernames/{name} { allow read, write: if false; }

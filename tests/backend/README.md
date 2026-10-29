@@ -22,7 +22,7 @@ In a terminal with Java on PATH, start the demo project (the proxy variables avo
 ```sh
 export GOOGLE_APPLICATION_CREDENTIALS=/tmp/racedash-community-tests/emulator-adc.json
 export no_proxy='*' NO_PROXY='*' OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
-/tmp/racedash-community-tests/node/node_modules/.bin/firebase emulators:start --project demo-racedash-community --config tests/backend/firebase.json --only auth,firestore,functions,database
+/tmp/racedash-community-tests/node/node_modules/.bin/firebase emulators:start --project demo-racedash-community --config firebase.emulators.json --only auth,firestore,functions,database
 ```
 
 Wait for every callable to load and **All emulators ready**, then run these sequentially in another terminal:
@@ -36,6 +36,7 @@ export GOOGLE_APPLICATION_CREDENTIALS=/tmp/racedash-community-tests/emulator-adc
 export no_proxy='*'
 /tmp/racedash-community-tests/venv/bin/python -m pytest tests/backend -q
 NODE_PATH=/tmp/racedash-community-tests/node/node_modules node --test tests/backend/firestore_rules.test.cjs
+NODE_PATH=/tmp/racedash-community-tests/node/node_modules node --test tests/backend/comment_votes_rules.test.cjs
 /tmp/racedash-community-tests/venv/bin/python -m compileall -q -x "/venv/" functions tools
 ```
 
@@ -48,3 +49,7 @@ For Android navigation and visual fixtures, first finish the destructive backend
 Run `./gradlew connectedDebugAndroidTest` with the Android emulator booted. `CommunityTestRunner` redirects Firebase before provider/Activity creation and disables RTDB disk persistence only in its test setup. Auth/Functions SDK HTTP emulator transport is blocked by the app's cleartext policy; account/consent/delete UI uses controlled `AccountState` fixtures, while real trusted behavior is exercised by the HTTP integration suite above. No production network-security exception is added. Optional instrumentation arguments `visual=true`, `theme=LIGHT|GREY|AMOLED|SYSTEM`, `config=<label>` save review screenshots under the target app's external `verification` directory; use only after generating the final Desktop APK.
 
 Native runtime/keyboard sessions run separately using the same runner with `-e native true`; add `-e manual true` to keep the real Activity open for interactive QA until its external `finish-manual` marker appears. These sessions do not use Compose test-clock hooks. Notification permission is pregranted only by instrumentation.
+
+For focused comment-voting Android integration, skip the large catalog/BFF fixture and run `python tests/backend/seed_comment_voting_android.py` with the demo/localhost environment above, then the `CommentDiscussionDataTest` and `CommentDiscussionLayoutTest` instrumentation classes. The small fixture seeds 45 root comments and two replies, plus the existing blocked-author test’s compact discussion (six roots and 27 replies). Run `CommunityPresentationTest` for the existing safety/composer/theme regressions. SDK HTTP emulator transport remains unchanged; real callable votes are exercised by Python HTTP tests, while Android verifies public queries, sort reloads, auth-gate routing and optimistic state/UI contracts.
+
+`firebase.emulators.json` lives at the project root because current Firebase CLI versions reject rules paths outside the config directory. The earlier nested config has been replaced.

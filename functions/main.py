@@ -14,7 +14,8 @@ from catalog import CURRENT_SEASON, approved_catalog_race, canonical_id, upsert_
 from community_safety import (
     fail, invalid, identifier, text_value, authenticated, require_account,
     account_ref, require_interaction, accept_terms, safety_action, adjust_rating,
-    archive_ref, tombstone, delete_account_request, continue_deletion,
+    archive_ref, tombstone, delete_account_request, continue_deletion, commit_mutation,
+    comment_vote_ref, comment_vote_totals,
 )
 
 initialize_app(options={
@@ -112,9 +113,12 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
     uid = authenticated(req)
     data = req.data
     action = data.get("action")
-    if action not in ("saveRating", "deleteRating", "addComment", "editComment", "deleteComment"):
+    if action not in ("saveRating", "deleteRating", "addComment", "editComment", "deleteComment", "voteComment"):
         invalid("Unknown community action.")
-    posting = action in ("saveRating", "addComment", "editComment")
+    if action == "voteComment" and (set(data) != {"action", "raceId", "reviewId", "commentId", "vote"}
+                                    or data.get("vote") not in ("UP", "DOWN", "NONE")):
+        invalid("Choose UP, DOWN or NONE using only the comment identifiers and vote.")
+    posting = action in ("saveRating", "addComment", "editComment", "voteComment")
     race_id = identifier(data.get("raceId"))
     race_ref = RACES.document(race_id)
     if posting:
@@ -151,6 +155,8 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
         review = review_ref.get(transaction=tx).to_dict()
         comment_ref = review_ref.collection("comments").document(comment_id) if comment_id else None
         comment = comment_ref.get(transaction=tx).to_dict() if comment_ref else None
+        vote_ref = comment_vote_ref(STORE, uid, comment_ref) if action == "voteComment" else None
+        vote = vote_ref.get(transaction=tx).to_dict() if vote_ref else None
         parent_id = comment.get("parentId", "") if action == "editComment" and comment else requested_parent
         parent_ref = review_ref.collection("comments").document(parent_id) if parent_id else None
         parent = parent_ref.get(transaction=tx).to_dict() if parent_ref else None
@@ -161,6 +167,26 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
         if posting and requested_review:
             require_interaction(STORE, tx, uid, (review or {}).get("authorUid"))
             require_interaction(STORE, tx, uid, (parent or {}).get("authorUid"))
+        if action == "voteComment":
+            if (not review or review.get("hidden")
+                    or not comment or comment.get("deleted") or comment.get("hidden")):
+                fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This comment is not available for voting.")
+            require_interaction(STORE, tx, uid, comment.get("authorUid"))
+            if vote and (vote.get("commentPath") != comment_ref.path or vote.get("vote") not in ("UP", "DOWN")):
+                fail(https_fn.FunctionsErrorCode.INTERNAL, "Comment vote requires administrator attention.")
+            before, desired = vote["vote"] if vote else "NONE", data["vote"]
+            totals = comment_vote_totals(comment, before, desired)
+            if before != desired or any(key not in comment for key in totals):
+                tx.update(comment_ref, totals)
+            if before != desired:
+                if desired == "NONE":
+                    tx.delete(vote_ref)
+                else:
+                    tx.set(vote_ref, {"commentPath": comment_ref.path, "raceId": race_id,
+                                      "reviewId": review_ref.id, "commentId": comment_id,
+                                      "vote": desired, "updatedAt": firestore.SERVER_TIMESTAMP})
+            return {"ok": True, "reviewId": review_ref.id, "commentId": comment_id,
+                    "vote": desired, **totals}
         stamp = firestore.SERVER_TIMESTAMP
         if action in ("saveRating", "deleteRating"):
             if action == "deleteRating" and not index:
@@ -170,6 +196,11 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
             if action == "saveRating" and review and review.get("hidden"):
                 fail(https_fn.FunctionsErrorCode.PERMISSION_DENIED, "This review is hidden by moderation.")
             if action == "saveRating":
+                # Identical retries need no writes to the contended race aggregate or edit timestamp.
+                if (review and not review.get("deleted") and review.get("ratingHalfSteps") == half_steps
+                        and review.get("reviewText", "") == body and review.get("hasReview") == bool(body)
+                        and review.get("feedVisible") == bool(body or review.get("commentCount", 0))):
+                    return {"ok": True, "reviewId": review_ref.id}
                 replacement = {
                     "authorUid": uid, "username": user["username"], "ratingHalfSteps": half_steps,
                     "reviewText": body, "hasReview": bool(body), "deleted": False, "hidden": False,
@@ -201,6 +232,7 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
                 "authorUid": uid, "username": user["username"], "parentId": parent_id,
                 "text": body, "createdAt": stamp, "updatedAt": stamp, "deleted": False,
                 "hidden": False, "childCount": 0,
+                "upvoteCount": 0, "downvoteCount": 0, "voteScore": 0, "voteRevision": 0,
             })
             tx.update(review_ref, {"commentCount": firestore.Increment(1), "feedVisible": True,
                                    "rootCommentCount": firestore.Increment(0 if parent_id else 1)})
@@ -222,7 +254,7 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
         return {"ok": True, "reviewId": review_ref.id}
 
     # Ratings on one race contend on its aggregate; allow a full group to serialize.
-    return write(STORE.transaction(max_attempts=10))
+    return commit_mutation(STORE, write)
 
 
 @scheduler_fn.on_schedule(schedule="every 5 minutes", timezone="UTC", timeout_sec=540)

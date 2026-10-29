@@ -76,11 +76,11 @@ Race metadata: `raceId`, `season`, `decade`, `round`, `sessionKind`, `raceName`,
 
 Review: `authorUid`, public `username`, integer `ratingHalfSteps`, `reviewText`, `hasReview`, `feedVisible`, `deleted`, `hidden`, `createdAt`, `updatedAt`, `commentCount`, `rootCommentCount`. Active values are integers 1–10; tombstones use 0 and are excluded from aggregates.
 
-Comment: `authorUid`, public `username`, `parentId` (empty string denotes root), `text`, `createdAt`, `updatedAt`, `deleted`, `hidden`, `childCount`. Review/race ownership is encoded by the path. Cross-thread parents are rejected. Parent IDs are immutable, so clients cannot move comments or construct cycles by updating them.
+Comment: `authorUid`, public `username`, `parentId` (empty string denotes root), `text`, `createdAt`, `updatedAt`, `deleted`, `hidden`, `childCount`, trusted `upvoteCount`, `downvoteCount`, `voteScore`, `voteRevision`. Review/race ownership is encoded by the path. Cross-thread parents are rejected. Parent IDs are immutable, so clients cannot move comments or construct cycles by updating them.
 
 ### Ratings, reviews, aggregates and queries
 
-`writeRaceCommunity` supports `saveRating`, `deleteRating`, `addComment`, `editComment`, `deleteComment`. Ratings are 0.5–5.0 stars in half-star increments, stored as integer 1–10. Optional reviews and comments are limited to 500 UTF-16 code units in both client and server, including emoji accounting. Blank comments are rejected. UI counters show used/maximum characters.
+`writeRaceCommunity` supports `saveRating`, `deleteRating`, `addComment`, `editComment`, `deleteComment`, `voteComment`. Ratings are 0.5–5.0 stars in half-star increments, stored as integer 1–10. Optional reviews and comments are limited to 500 UTF-16 code units in both client and server, including emoji accounting. Blank comments are rejected. UI counters show used/maximum characters.
 
 Rating creation/edit/deletion and race aggregate deltas commit in **one transaction**. Integer half-step sums avoid floating-point accumulation; displayed average is `sum / (2 * count)`. Rating-only entries affect counts/average but do not generate blank review cards. Written-review count tracks only active, nonempty reviews. No N-per-race review download or client-controlled global aggregate exists.
 
@@ -92,7 +92,7 @@ Bounded retrieval:
 
 - Rankings: 25 per server read with cursor pagination; no hub-wide listener.
 - Reviews: 20 per server read, newest creation first with opaque document-ID tie-break; refresh and cursor pagination.
-- Comments: oldest first within each parent, then ID ascending; first 20 in each expanded branch are live, further pages are 20 per server read. Children load only when expanded; indentation caps at three levels. Traversal is iterative, so storage depth does not recurse through Composables. Nodes/branches can collapse; deeper replies retain hierarchy and a depth label.
+- Comments: each new discussion defaults to Best (upvoteCount descending, voteScore descending, createdAt ascending, ID ascending). Newest and Oldest order siblings by creation time descending/ascending with ID ascending. First 20 in each expanded branch are live; further pages are 20 per server read. Sort changes cancel old pages/cursors and restart expanded branches. Children load only when expanded; indentation caps at three levels. Traversal is iterative, so storage depth does not recurse through Composables. Nodes/branches can collapse; deeper replies retain hierarchy and a depth label.
 - Open race summary, own rating and open discussion review use document listeners. Screen lifecycle stops detail/branch listeners in the background; collapsed descendants stop listening. Cache-backed snapshots are labelled as saved data; errors use app copy, never raw Firebase exception text.
 
 `firestore.rules` allows public reads only for completed GP community trees and public username/catalog documents. Private account/index/block reads require ownership. All direct writes are denied; moderation/deletion collections and unknown collections are denied. `firestore.indexes.json` contains only implemented query shapes: 18 ranking indexes (6 sorts × all/season/decade), review feed, parent/timestamp comments, and completed meeting lookup. Text bodies are exempted from indexing. Collection-group authorUid indexes for reviews/comments and targetUid for blocks support bounded erasure.
@@ -138,7 +138,7 @@ These actions have **not** been performed. Production deployment still needs sep
 - Current automatic sync follows the existing BFF's fixed 2026 season. Update `CURRENT_SEASON` with the BFF during season rollover; older catalog documents persist. Bundled historical data is populated by the follow-up below; the Firestore community projection still awaits authorized import.
 - Round reassignment is deliberately rejected for operator reconciliation instead of migrating community ownership automatically.
 - Paging is cursor-based, not a frozen ranking snapshot. Live ranking changes between page reads can change positions; deduplication prevents duplicate rows, and refresh restarts the result. Reviews and older comment pages refresh by explicit read; only first pages of expanded branches are live. Refresh/reopen a discussion for edits to older pages made by other accounts.
-- Aggregates serialize through one race document per write; this is the intentional v1 scale, not a sharded high-volume counter system. No likes, votes, moderation UI, notifications, profiles or social graph was added.
+- Aggregates serialize through one race document per write; this is the intentional v1 scale, not a sharded high-volume counter system. Reviews and race ratings have no likes/votes. Per-comment up/down voting supersedes the original no-voting decision; no karma, public voter list, vote notifications, uploaded avatars or social graph is added.
 - Username character set is ASCII letters/numbers/underscore. Immutable usernames and deleted-content tombstones intentionally have no UI migration/rename path.
 - GitHub connector/PR acceptance metadata was inaccessible; baseline selection used the fetched ancestry, recency and Claude-authored commit history instead.
 
@@ -348,3 +348,11 @@ Phases: authored reviews (subtract active rating/review aggregate contribution t
 ### Deployment handoff
 
 Deploy matching Functions (new consent/safety/deletion callables and deletion scheduler), rules and indexes only after Claude QA and explicit authorization; wait for collection-group indexes before enabling erasure. Configure Auth providers/OAuth signing identity, runtime Firestore/RTDB/Auth permissions, scheduler/billing, moderator access, mailbox and deletion monitoring. Public legal HTML source and Firebase Hosting config are prepared but unpublished; the release generator rejects unresolved placeholders. Publish the real privacy/deletion URLs and configure Play Console Data safety/deletion/UGC/content-rating/target-audience fields later. Resolve every IP/licensing blocker and reconcile packaged transitive software notices before distribution. The [release checklist](legal-hosting.md) is the authoritative handoff.
+
+## Comment voting and discussion layout (29 October 2026)
+
+See [comment voting schema and security](comment-voting.md). Public comments expose upvoteCount, downvoteCount, voteScore and voteRevision. Only the trusted writeRaceCommunity voteComment action may change these, based on the verified authenticated UID. Individual vote records are owner-private; comment rows use a locally generated monogram from the existing public username, never a profile photo.
+
+The discussion uses flat rows, capped thread rails, compact metadata/actions, direct Reply, overflow ownership/safety actions and collapse/expand. Anonymous votes preserve an intent through the existing ParticipationGate. Selection/counts are optimistic with one in-flight mutation per comment, authoritative reconciliation and rollback. A new private server read follows each confirmed write; public vote revisions keep later users' counts live without changing the edited timestamp. Only visible comment vote records are observed.
+
+Best means raw upvotes first, not net-score ranking or an opaque Reddit algorithm. Sorting is scoped to siblings and does not detach replies from parents. Both chronological alternatives retain deterministic ID ties and cursor pagination.

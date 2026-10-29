@@ -7,6 +7,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -79,22 +80,32 @@ private val reportReasons = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CommunitySafetyMenu(viewModel: AccountViewModel, target: CommunityTarget) {
+internal fun CommunitySafetyMenu(
+    viewModel: AccountViewModel, target: CommunityTarget,
+    extraItems: (@Composable (() -> Unit) -> Unit)? = null,
+    contentDescription: String = "Community safety actions",
+) {
     val account by viewModel.state.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     var reportType by remember { mutableStateOf<String?>(null) }
     var block by remember { mutableStateOf(false) }
-    if (target.authorUid.isBlank() || account.uid == target.authorUid) return
+    val safetyActions = target.authorUid.isNotBlank() && account.uid != target.authorUid
+    if (!safetyActions && extraItems == null) return
     Box {
         IconButton(onClick = rememberHapticClick { menu = true }, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Outlined.MoreHoriz, "Community safety actions", tint = RD.secondary)
+            Icon(if (target.commentId != null) Icons.Outlined.MoreVert else Icons.Outlined.MoreHoriz, contentDescription, tint = RD.secondary,
+                modifier = if (target.commentId != null) Modifier.size(18.dp) else Modifier)
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+            modifier = if (target.commentId != null) Modifier.border(1.dp, RD.hair, RD.Shape) else Modifier) {
+            extraItems?.invoke { menu = false }
+            if (safetyActions) {
             DropdownMenuItem(text = { Text(if (target.commentId == null) "Report review" else "Report comment") }, onClick = {
                 menu = false; viewModel.clearMessage(); reportType = if (target.commentId == null) "review" else "comment"
             })
             DropdownMenuItem(text = { Text("Report user") }, onClick = { menu = false; viewModel.clearMessage(); reportType = "user" })
             DropdownMenuItem(text = { Text(if (target.authorUid in account.blocked) "Unblock user" else "Block user") }, onClick = { menu = false; viewModel.clearMessage(); block = true })
+            }
         }
     }
     if ((reportType != null || block) && account.uid == null) AccountSheet(viewModel, dismissWhenReady = false) { reportType = null; block = false }

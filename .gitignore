@@ -29,3 +29,8 @@ functions/__pycache__/
 firebase-debug*.log
 **/__pycache__/
 .pytest_cache/
+
+# Local Community emulator runtime (never part of Functions source).
+/functions/venv
+/firestore-debug.log
+/database-debug.log

@@ -284,6 +284,7 @@ class CommunityPresentationTest {
         CommunityNavigationTest.captureScreen("blocked-thread")
         ui.onNodeWithText("View 27 replies").performScrollTo().performClick()
         ui.waitUntil(10_000) { discussion.state.value.branches["root-comment"]?.loading == false }
+        ui.onAllNodesWithContentDescription("Comment options").onFirst().performClick()
         ui.onNodeWithText("Collapse thread").assertExists()
         ui.runOnIdle { discussion.stop() }
     }

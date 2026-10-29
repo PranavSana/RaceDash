@@ -40,9 +40,9 @@ for raceid in ['1950-01-gp','1998-01-gp','2022-01-gp']:
  stamp=datetime(2020,1,1,tzinfo=timezone.utc)
  for i in range(6):
   deleted=i==2
-  batch.set(comments.document(f'deep-{i}'),dict(authorUid='' if deleted else users[0]['uid'],username='' if deleted else 'TracksideFan',parentId='root-comment' if i==0 else f'deep-{i-1}',text='' if deleted else f'Visual depth {i+1}. Strategy discussion remains readable at every nesting level.',createdAt=stamp,updatedAt=stamp,deleted=deleted,hidden=False,childCount=int(i<5)))
+  batch.set(comments.document(f'deep-{i}'),dict(authorUid='' if deleted else users[0]['uid'],username='' if deleted else 'TracksideFan',parentId='root-comment' if i==0 else f'deep-{i-1}',text='' if deleted else f'Visual depth {i+1}. Strategy discussion remains readable at every nesting level.',createdAt=stamp,updatedAt=stamp,deleted=deleted,hidden=False,childCount=int(i<5),upvoteCount=0,downvoteCount=0,voteScore=0,voteRevision=0))
  for i in range(25):
-  batch.set(comments.document(f'page-{i:02d}'),dict(authorUid=users[0]['uid'],username='TracksideFan',parentId='root-comment',text=f'Pagination reply {i+1}: a second perspective on this Grand Prix.',createdAt=stamp+timedelta(days=1,seconds=i),updatedAt=stamp,deleted=False,hidden=False,childCount=0))
+  batch.set(comments.document(f'page-{i:02d}'),dict(authorUid=users[0]['uid'],username='TracksideFan',parentId='root-comment',text=f'Pagination reply {i+1}: a second perspective on this Grand Prix.',createdAt=stamp+timedelta(days=1,seconds=i),updatedAt=stamp,deleted=False,hidden=False,childCount=0,upvoteCount=0,downvoteCount=0,voteScore=0,voteRevision=0))
  batch.update(comments.document('root-comment'),{'childCount':27})
  batch.update(review.reference,{'commentCount':33})
  batch.update(store.collection('communityRaces').document(raceid),{'commentCount':33})

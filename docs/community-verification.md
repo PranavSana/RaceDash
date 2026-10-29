@@ -1,3 +1,25 @@
+# Comment voting verification — 29 October 2026
+
+This section supersedes the older no-comment-voting decision. See [schema, security and rollout](comment-voting.md). Base: `e6615a84f95ea00f1153d86a47dd23ea2041a89e`, personal `PranavSana/RaceDash`, branch `feat/race-ratings-community`, isolated feature worktree. The dirty primary checkout is preserved.
+
+## Local evidence
+
+- Python backend/emulator and backfill checks: **160 passed**. Real Auth/Firestore/RTDB/Functions emulators exercise every vote transition, identical retries, concurrent same/different voters, transaction retry exhaustion, aggregate correctness, auth/current-consent/suspension, context membership, blocks, deleted/moderated comments, migration serialization and resumable deletion cleanup.
+- Firestore rules/query suites: **110 passed** (78 existing + 32 voting). Owner-private reads, denial of all direct vote/aggregate/revision writes and foreign/anonymous/group enumeration, all sibling sorts, tie-breaks and 20/20/5 cursors pass. Emulator query success alone is not evidence of production index readiness.
+- JVM: **83 passed**, zero failures/errors/skips. Includes deterministic Best/Newest/Oldest sibling merges, duplicate IDs, exact timestamp ties, optimistic toggle/rollback/receipt reconciliation, private path hashing and existing iterative depth-10,000 traversal.
+- Android: **55 focused passes** on API 35: eight comment-layout cases in Light, Grey, AMOLED, System/light and System/dark (40), three real repository/ViewModel/auth-gate integration cases, and 12 existing presentation/safety/composer regressions. Includes 320dp with 1.5× font, 48dp controls, selection semantics, collapse/expand, ownership menus, blocked/tombstone privacy and existing theme action contrast.
+- A real sort-reload integration test caught cached first-page rows surviving a sort change. The shared merge now retains displaced rows only after additional pages were loaded; the same regression passes with the final implementation.
+- Android uses SDK server queries against the local Firestore emulator. The app's existing cleartext policy still prevents Auth/Functions SDK HTTP transport; callable vote concurrency and authorization are tested through the real Python HTTP integration suite. No production network-security exception was added.
+- Focused Light and AMOLED narrow/large-text screenshots were inspected. The earlier whole-app visual campaign and historical archive generation were not rerun. No dependency changed.
+
+- Debug APK, instrumentation APK and release APK assemble successfully. Debug/release lint: zero errors and 74 existing warnings each. Release Crashlytics mapping upload was excluded; no signing setup or dependency was changed.
+
+## Rollout status at source checkpoint
+
+Personal Firebase environment verified as `racedash99`, `sanapranav@gmail.com`. The production migration dry-run scanned one comment: **one missing aggregates, zero partial, zero invalid, zero updates**. Content/metadata hashes were recorded before migration. Production deployment, migration application, index readiness and disposable smoke verification are pending at this source checkpoint and will be recorded below after execution.
+
+---
+
 # Community automated verification — 26–27 October 2026
 
 Production Firebase setup was subsequently completed separately; see

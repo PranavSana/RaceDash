@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -65,8 +66,17 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
     var initialText by rememberSaveable { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var voteRequest by remember { mutableStateOf<Pair<CommunityComment, CommentVote>?>(null) }
+    val listState = rememberLazyListState()
+    val visibleIds by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.mapNotNull { item ->
+        (item.key as? String)?.takeIf { it.startsWith("comment/") }?.removePrefix("comment/")
+    }.toSet() } }
+    LaunchedEffect(account.uid, visibleIds, voteRequest?.first?.id) {
+        viewModel.observeViewer(account.uid, visibleIds + listOfNotNull(voteRequest?.first?.id))
+    }
+    val watchedIds = visibleIds + listOfNotNull(voteRequest?.first?.id)
     var savedVersion by remember { mutableIntStateOf(state.saved) }
-    CommunityLifecycle(viewModel::start, viewModel::stop)
+    CommunityLifecycle({ viewModel.start(); viewModel.observeViewer(account.uid, watchedIds) }, viewModel::stop)
     LaunchedEffect(state.saved) {
         if (state.saved != savedVersion) { composerId = null; deleteId = null; savedVersion = state.saved }
     }
@@ -86,7 +96,7 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
             account.uid != null && account.safetyLoading -> CommunityLoading()
             account.uid != null && account.safetyError != null -> CommunityError(account.safetyError)
             else -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), state = listState, contentPadding = PaddingValues(16.dp)) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             RDLabel("${race.season} · ${race.name}", Modifier.weight(1f))
@@ -111,61 +121,67 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
                                         PillButton("Add a comment", { reply("") }, Modifier.fillMaxWidth(), primary = false)
                                 }
                                 if (state.error != null && composerId == null && deleteId == null) item { CommunityError(state.error) }
+                                if (review.commentCount > 0 || state.branches[""]?.comments?.isNotEmpty() == true) item {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${review.commentCount} comments", color = RD.secondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                        CommentSortControl(state.sort, viewModel::sort)
+                                    }
+                                }
                                 items(rows, key = { it.key }) { row ->
                                     when (row) {
                                         is DiscussionRow.Branch -> {
                                             val branch = state.branches[row.parent]
-                                            Column(Modifier.padding(start = (row.visualDepth * 12).dp)) {
+                                            ThreadRail(row.depth) { Column {
                                                 if (branch?.loading == true) CommunityLoading()
                                                 if (branch?.error != null) CommunityError(branch.error) { viewModel.expand(row.parent) }
                                                 CacheNotice(branch?.fromCache == true)
-                                                if (branch?.more == true) TextButton(onClick = { viewModel.more(row.parent) }, enabled = !branch.loading) { Text("Load more comments") }
-                                            }
+                                                if (branch?.more == true) TextButton(onClick = { viewModel.more(row.parent) }, enabled = !branch.loading,
+                                                    colors = ButtonDefaults.textButtonColors(contentColor = RD.secondary)) { Text("Load more comments", style = MaterialTheme.typography.bodySmall) }
+                                            } }
                                         }
                                         is DiscussionRow.Comment -> {
                                             val comment = row.comment
                                             val collapsed = comment.id in state.collapsed
                                             val blocked = comment.authorUid in account.blocked
-                                            Row(Modifier.fillMaxWidth().padding(start = (row.visualDepth * 12).dp)) {
-                                                if (row.depth > 0) Box(Modifier.width(2.dp).height(48.dp).background(RD.hair))
-                                                Column(Modifier.weight(1f).padding(start = if (row.depth > 0) 8.dp else 0.dp)) {
-                                                    RDCard(Modifier.fillMaxWidth()) {
-                                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                                                RDLabel(if (blocked) "Blocked user" else if (comment.deleted || comment.hidden) "Community comment" else "@${comment.username}", Modifier.weight(1f))
-                                                                if (!comment.deleted && !comment.hidden) CommunitySafetyMenu(accountViewModel, CommunityTarget(viewModel.raceId, review.id, comment.authorUid, comment.id))
-                                                            }
-                                                            Caption(communityDate(comment.createdMillis) + if (comment.updatedMillis > comment.createdMillis && !comment.deleted) " · edited" else "", maxLines = 2)
-                                                            if (row.depth > 3) Caption("Reply in this thread · level ${row.depth + 1}", maxLines = 2)
-                                                            if (!collapsed) Text(when { blocked -> "Content from a blocked user is hidden."; comment.hidden -> "Comment removed by moderation"; comment.deleted -> "Comment deleted"; else -> comment.text }, color = if (blocked || comment.hidden || comment.deleted) RD.secondary else RD.ink)
-                                                            // Actions wrap into two rows rather than squeezing deeply nested text.
-                                                            if (!collapsed && !blocked && !comment.hidden && !review.hidden && review.authorUid !in account.blocked) TextButton(onClick = { reply(comment.id) }) { Text("Reply") }
-                                                            if (!collapsed && account.uid == comment.authorUid && !comment.deleted) Row {
-                                                                TextButton(onClick = {
-                                                                    viewModel.clearError(); parentId = comment.parentId; initialText = comment.text
-                                                                    editing = true; composerId = comment.id
-                                                                }, enabled = !state.busy && !comment.hidden) { Text("Edit") }
-                                                                TextButton(onClick = { viewModel.clearError(); deleteId = comment.id }, enabled = !state.busy) { Text("Delete") }
-                                                            }
-                                                            if (comment.childCount > 0) {
-                                                                val expanded = comment.id in state.branches && comment.id !in state.collapsed
-                                                                TextButton(onClick = {
-                                                                    if (expanded) viewModel.collapse(comment.id) else viewModel.expand(comment.id)
-                                                                }, modifier = Modifier.semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }) {
-                                                                    Text(if (collapsed) "Expand comment · ${comment.childCount} replies" else if (expanded) "Collapse thread" else "View ${comment.childCount} replies")
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
+                                            val own = account.uid == comment.authorUid
+                                            val readable = !blocked && !comment.hidden && !comment.deleted
+                                            val canInteract = !review.hidden && review.authorUid !in account.blocked
+                                            val toggle = { if (comment.id in state.branches && !collapsed) viewModel.collapse(comment.id) else viewModel.expand(comment.id) }
+                                            val edit = {
+                                                viewModel.clearError(); parentId = comment.parentId; initialText = comment.text
+                                                editing = true; composerId = comment.id
+                                            }
+                                            val delete = { viewModel.clearError(); deleteId = comment.id }
+                                            val collapse: (() -> Unit)? = if (comment.childCount > 0 || readable) ({ viewModel.collapse(comment.id) }) else null
+                                            CommunityCommentRow(comment, row.depth, blocked, collapsed,
+                                                comment.id in state.branches && !collapsed, state.votingState(comment).let { vote ->
+                                                    vote.copy(busy = vote.busy || (account.uid != null && comment.id !in state.viewerVotes))
+                                                }, canInteract,
+                                                { reply(comment.id) }, { desired -> voteRequest = comment to desired }, toggle) {
+                                                if (own || comment.authorUid.isBlank()) {
+                                                    if (readable || own || collapse != null) CommentOptionsMenu(comment, readable, own, state.busy, edit, delete, collapse)
+                                                } else CommunitySafetyMenu(accountViewModel,
+                                                    CommunityTarget(viewModel.raceId, review.id, comment.authorUid, comment.id),
+                                                    extraItems = { close -> CommentMenuItems(comment, readable, false, state.busy, edit, delete, collapse, close) },
+                                                    contentDescription = "Comment options")
                                             }
                                         }
                                     }
                                 }
-                                if (review.commentCount == 0L) item { Caption("No comments yet. Start the conversation.", maxLines = 2) }
+                                if (review.commentCount == 0L && state.branches[""]?.loading == false && state.branches[""]?.comments.isNullOrEmpty()) item { Caption("No comments yet. Start the conversation.", maxLines = 2) }
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+    voteRequest?.let { (comment, desired) ->
+        ParticipationGate(accountViewModel, onDismiss = { voteRequest = null }) {
+            LaunchedEffect(comment.id, desired, account.uid, comment.id in state.viewerVotes) {
+                if (comment.id in state.viewerVotes) {
+                    viewModel.vote(comment, desired)
+                    voteRequest = null
                 }
             }
         }
