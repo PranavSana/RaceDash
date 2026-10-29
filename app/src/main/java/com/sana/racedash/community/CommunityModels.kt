@@ -22,7 +22,7 @@ sealed interface CommunityLoad<out T> {
 
 data class CommunityRace(
     val race: CatalogRace, val raceDateMillis: Long, val average: Double,
-    val ratingCount: Long, val reviewCount: Long
+    val ratingCount: Long, val reviewCount: Long, val commentCount: Long = 0
 ) {
     val id get() = race.id
     val season get() = race.season

@@ -317,7 +317,6 @@ fun App(
             val raceId = back.arguments?.getString("communityId") ?: return@composable
             val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
             RaceCommunityScreen(communityViewModel, accountViewModel,
-                onDiscussion = { reviewId -> navController.navigate("community_discussion/$raceId/$reviewId") },
                 onRaceDetails = { openCatalogRace(raceId) },
                 onBack = { navController.popBackStack() })
         }

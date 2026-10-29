@@ -72,11 +72,23 @@ class DiscussionViewModel(val raceId: String, val reviewId: String) : ViewModel(
 
     fun start() {
         stop()
+        listen()
+        reloadBranches()
+        observeViewerVotes()
+    }
+
+    /** Resume a viewport-visible root without discarding its loaded pages or scroll geometry. */
+    fun resume() {
+        if (running) return
+        listen()
+        ((state.value.branches.keys - state.value.collapsed) + "").forEach(::expand)
+        observeViewerVotes()
+    }
+
+    private fun listen() {
         running = true
         summaryJob = viewModelScope.launch { repository.raceFlow(raceId).collect { value -> mutable.update { it.copy(race = value) } } }
         reviewJob = viewModelScope.launch { repository.reviewFlow(raceId, reviewId).collect { value -> mutable.update { it.copy(review = value) } } }
-        reloadBranches()
-        observeViewerVotes()
     }
 
     fun stop() {
@@ -101,6 +113,8 @@ class DiscussionViewModel(val raceId: String, val reviewId: String) : ViewModel(
         mutable.update { it.copy(sort = sort, branches = emptyMap()) }
         if (running) expanded.forEach(::expand)
     }
+
+    fun refreshComments() = reloadBranches()
 
     fun sort(sort: CommentSort) {
         if (sort != state.value.sort) reloadBranches(sort)
@@ -255,7 +269,7 @@ class DiscussionViewModel(val raceId: String, val reviewId: String) : ViewModel(
     }
 
     private fun updateVoteCounts(parent: String, result: CommentVoteResult) {
-        if (parent !in branchGenerations) return
+        if (parent !in firstPages) return
         firstPages[parent] = firstPages[parent].orEmpty().map { it.withVoteResult(result) }
         olderPages[parent] = olderPages[parent].orEmpty().map { it.withVoteResult(result) }
         branch(parent) { it.copy(comments = merge(parent)) }

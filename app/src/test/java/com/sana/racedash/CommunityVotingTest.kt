@@ -180,4 +180,12 @@ class CommunityVotingTest {
         assertEquals("1y", commentAge(created, created + 31_536_000_000))
     }
 
+    @Test fun inlineReviewKeysKeepIdenticalCommentIdsInDifferentDiscussionsSeparate() {
+        val first = threadKey("review-a", "comment/shared-id")
+        val second = threadKey("review-b", "comment/shared-id")
+        assertNotEquals(first, second)
+        assertEquals(setOf("review-a", "review-b"), visibleThreadIds(setOf(first, second, "race-header", "comment-sort")))
+        assertEquals(setOf("review-a"), visibleThreadIds(setOf(threadKey("review-a", "review"), threadKey("review-a", "branch/"))))
+    }
+
 }

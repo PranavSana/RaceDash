@@ -73,7 +73,7 @@ internal fun ThreadRail(depth: Int, content: @Composable () -> Unit) {
 internal fun CommunityCommentRow(
     comment: CommunityComment, depth: Int, blocked: Boolean, collapsed: Boolean, expanded: Boolean,
     voting: CommentVotingState, canInteract: Boolean, onReply: () -> Unit, onVote: (CommentVote) -> Unit,
-    onToggle: () -> Unit, options: @Composable () -> Unit,
+    onToggle: () -> Unit, rating: Double? = null, showVotes: Boolean = true, options: @Composable () -> Unit,
 ) {
     val hidden = blocked || comment.deleted || comment.hidden
     val username = when { blocked -> "Blocked user"; comment.deleted || comment.hidden -> "Community comment"; else -> "@${comment.username}" }
@@ -98,6 +98,7 @@ internal fun CommunityCommentRow(
                     Text("Expand comment · ${comment.childCount} replies", color = RD.secondary, style = MaterialTheme.typography.bodySmall)
                 }
             } else {
+                if (!hidden && rating != null && rating > 0) RatingStars(rating)
                 Text(when { blocked -> "Content from a blocked user is hidden."; comment.hidden -> "Comment removed by moderation";
                     comment.deleted -> "Comment deleted"; else -> comment.text }, color = if (hidden) RD.secondary else RD.ink,
                     style = MaterialTheme.typography.bodyMedium)
@@ -112,7 +113,7 @@ internal fun CommunityCommentRow(
                             Text("Reply", style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (showVotes) Row(verticalAlignment = Alignment.CenterVertically) {
                         val enabled = !hidden && canInteract && !voting.busy
                         val accent = MaterialTheme.colorScheme.primary
                         IconButton(onClick = rememberHapticClick { onVote(if (voting.vote == CommentVote.UP) CommentVote.NONE else CommentVote.UP) },
@@ -127,6 +128,8 @@ internal fun CommunityCommentRow(
                                 contentDescription = if (voting.vote == CommentVote.DOWN) "Remove downvote" else "Downvote comment"
                                 selected = voting.vote == CommentVote.DOWN
                             }) { Icon(Icons.Outlined.ArrowDownward, null, Modifier.size(18.dp), tint = if (!hidden && voting.vote == CommentVote.DOWN) accent else RD.secondary) }
+                    } else Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
+                        Caption("${comment.childCount} ${if (comment.childCount == 1L) "reply" else "replies"}")
                     }
                 }
                 if (comment.childCount > 0 && !expanded) TextButton(onClick = rememberHapticClick(onClick = onToggle),

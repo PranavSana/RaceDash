@@ -189,7 +189,7 @@ class CommunityRepository {
             sourceRaceId = d.getLong("sourceRaceId")?.toInt(), meetingKey = d.getLong("sourceMeetingKey")?.toInt(),
             raceSessionKey = d.getLong("sourceSessionKey")?.toInt())
         return CommunityRace(race, stamp.toEpochMilli(), d.getDouble("averageRating") ?: 0.0,
-            d.getLong("ratingCount") ?: 0, d.getLong("writtenReviewCount") ?: 0)
+            d.getLong("ratingCount") ?: 0, d.getLong("writtenReviewCount") ?: 0, d.getLong("commentCount") ?: 0)
     }
     private fun review(d: DocumentSnapshot) = CommunityReview(
         d.id, d.getString("authorUid").orEmpty(), d.getString("username").orEmpty(), d.getLong("ratingHalfSteps")?.toInt() ?: 0,

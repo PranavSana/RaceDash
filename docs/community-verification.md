@@ -1,3 +1,33 @@
+# Unified Community race discussion verification — 29 October 2026
+
+Base: `3fbbc0a33ad960a37bd3830454896a8c1106641c`, personal `PranavSana/RaceDash`, branch `feat/race-ratings-community`. The isolated feature worktree started clean; the old dirty primary checkout remains untouched. A separate skills-only commit (`b95c1a1`) adds project-local source pins/ignore/usage documentation; downloaded skill packs remain ignored. See [RaceDash skill usage](codex-skills.md).
+
+## Implementation
+
+- Normal Community race entry now opens one compact race/average header, compact own-rating editor summary, flat newest-first written-review roots and inline lazy comment branches. The persistent Join action uses the existing rating/review composer and account/consent gate. Back returns to Community rankings with Community selected; the Settings gear remains in the existing shell.
+- The Android race model reads the **existing server `commentCount`** alongside `ratingCount` and `writtenReviewCount`. Counts include retained deep reply nodes/tombstones, independently of loaded pages; no client scan or backend aggregate change is needed.
+- Both normal race entry and the retained standalone compatibility route share `rememberDiscussionThread`/`discussionThreadItems`, the existing comment row, sort menu, vote controls, overflow/safety menus, composer and iterative traversal. Review roots reuse the row with stars and neutral reply counts; they have no vote controls. Identity remains a local username monogram, never an email, real name or fetched avatar.
+- Best/Newest/Oldest sort sibling child comments exactly as before. Best remains raw upvotes descending, score descending, creation ascending, ID ascending. Review roots retain newest-first order, explicitly explained above the thread. Review and comment pages remain 20; offscreen/collapsed roots pause listeners while retaining loaded pages. Private viewer votes observe only visible comment IDs plus an active vote-gate target. Lazy rows have namespaced keys and reusable content types; logical nesting remains iterative with visual indentation capped at three levels.
+- A regression test reproduced a trusted vote completion while its root was paused: the old generation guard failed to reorder retained pages. Cached-page presence now guards reconciliation, retaining vote-revision checks and the active sibling sort. Sort/refresh still clear stale pages and cursors. Other test failures caught and fixed a stale lazy-content snapshot and 40dp own-rating controls; final controls are at least 48dp.
+
+## Focused verification
+
+- JVM: **84 passed**, zero failures/errors/skips, including namespaced keys across review roots and existing sorting/voting/deep traversal tests.
+- Android API 35: **86 focused passes**. Light runs 32 cases (four unified real-query/lifecycle cases, five unified layout/safety/collapse cases, three existing comment data cases, eight existing comment layout cases, twelve existing presentation/composer/safety cases). The thirteen layout cases also pass in Grey, AMOLED, System/light and System/dark (52). Two actual MainActivity navigation runs pass in Light and AMOLED (2).
+- Actual navigation verifies no secondary Discussion gateway, real separate counts (1 rating / 1 written review / 47 structural comments), default Best, inline replies, Join/account gate/dismiss, root collapse/expand and Back/Community selection. Component fixtures cover 320dp/1.5×, 360dp and 430dp; existing deep comment/control tests cover capped rails, selected-vote semantics, rollback, overflow ownership, blocked/deleted/moderated placeholders and pagination.
+- Light/AMOLED actual race screenshots and narrow/large-text root/comment screenshots were inspected. No whole-app visual campaign, historical archive import or performance benchmark campaign was run. The new official Android performance skill and UI/UX Pro Max were used only for focused list reuse and Android touch-target review; no replacement design system/dependency was introduced.
+- `testDebugUnitTest assembleDebug assembleDebugAndroidTest` passed. `assembleRelease lintDebug lintRelease -x uploadCrashlyticsMappingFileRelease` passed; both fresh SARIF reports contain zero errors and 74 existing warnings. Release optimization ran successfully; the unrelated Crashlytics mapping upload was excluded. No dependency or signing setup changed.
+- Final read-only code review found no actionable lifecycle, pagination, ownership, safety or navigation regressions.
+- Tests use only `demo-racedash-community` and the small existing fixture (45 root comments plus two replies; the existing blocked-author fixture also retained). Android's existing cleartext policy still limits Auth/Functions SDK HTTP transport; server vote concurrency and authorization remain covered by the prior rollout evidence below, not recertified by these UI checks. No production network-security exception was added.
+
+## Backend and delivery scope
+
+Functions, Firestore rules, indexes and the trusted voting/private-record/deletion model are unchanged. No backend/rules suite rerun, migration, Firebase deployment or production data/Auth/billing/Scheduler/Hosting change was needed or performed. Task emulators were shut down and the temporary ignored venv link removed after checks.
+
+The delivery report records the final guarded personal feature push and exact pushed-HEAD debug rebuild, package/signature, size, SHA-256 and Desktop APK path. APK bytes and downloaded skills are not committed. The earlier production rollout evidence below remains historical verification of the unchanged voting backend.
+
+---
+
 # Comment voting verification — 29 October 2026
 
 This section supersedes the older no-comment-voting decision. See [schema, security and rollout](comment-voting.md). Base: `e6615a84f95ea00f1153d86a47dd23ea2041a89e`, personal `PranavSana/RaceDash`, branch `feat/race-ratings-community`, isolated feature worktree. The dirty primary checkout is preserved.

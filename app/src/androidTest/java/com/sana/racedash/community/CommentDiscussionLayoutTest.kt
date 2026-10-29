@@ -42,7 +42,7 @@ class CommentDiscussionLayoutTest {
         c: CommunityComment = comment, blocked: Boolean = false, collapsed: Boolean = false, depth: Int = 0,
         voting: CommentVotingState = CommentVotingState(upvoteCount = c.upvoteCount), onVote: (CommentVote) -> Unit = {},
         onToggle: () -> Unit = {}, options: @Composable () -> Unit = {},
-    ) { CommunityCommentRow(c, depth, blocked, collapsed, true, voting, true, {}, onVote, onToggle, options) }
+    ) { CommunityCommentRow(c, depth, blocked, collapsed, true, voting, true, {}, onVote, onToggle, options = options) }
 
     @Test fun defaultBestMenuShowsOnlyRequestedSortsAndChangesInPlace() {
         var sort by mutableStateOf(DiscussionState().sort)
@@ -146,7 +146,7 @@ class CommentDiscussionLayoutTest {
         content(width, scale) {
             CommentSortControl(CommentSort.BEST) {}
             CommunityCommentRow(c, 10_000, false, false, false, CommentVotingState(upvoteCount = 12345), true,
-                { replies++ }, {}, {}, { CommentOptionsMenu(c, true, false, false, {}, {}, {}) })
+                { replies++ }, {}, {}, options = { CommentOptionsMenu(c, true, false, false, {}, {}, {}) })
         }
         for (description in listOf("Upvote comment", "Downvote comment", "Reply to @RaceFan", "Comment options")) {
             val node = ui.onNodeWithContentDescription(description).performScrollTo().assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)

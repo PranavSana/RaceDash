@@ -1,10 +1,14 @@
 package com.sana.racedash.community
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -12,20 +16,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sana.racedash.ui.components.*
 
 @Composable
-fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: AccountViewModel, onDiscussion: (String) -> Unit, onBack: () -> Unit, onRaceDetails: (() -> Unit)? = null) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val account by accountViewModel.state.collectAsStateWithLifecycle()
+fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: AccountViewModel, onBack: () -> Unit, onRaceDetails: (() -> Unit)? = null) {
+    val observedState by viewModel.state.collectAsStateWithLifecycle()
+    val observedAccount by accountViewModel.state.collectAsStateWithLifecycle()
+    // Lazy content must use the same snapshot as its prepared thread controllers.
+    val state = observedState
+    val account = observedAccount
     var compose by rememberSaveable { mutableStateOf(false) }
     var delete by rememberSaveable { mutableStateOf(false) }
+    var sort by rememberSaveable(viewModel.raceId) { mutableStateOf(CommentSort.BEST) }
+    var collapsed by rememberSaveable(viewModel.raceId) { mutableStateOf(emptyList<String>()) }
     var savedVersion by remember { mutableIntStateOf(state.saved) }
+    val listState = rememberLazyListState()
+    val visibleKeys by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }.toSet() } }
+    val visibleRoots = visibleThreadIds(visibleKeys)
     CommunityLifecycle({ viewModel.start(account.uid) }, viewModel::stop)
     LaunchedEffect(account.uid) { viewModel.user(account.uid) }
     LaunchedEffect(state.saved) {
         if (state.saved != savedVersion) { compose = false; delete = false; savedVersion = state.saved }
     }
+    val threads = state.reviews.associate { review ->
+        review.id to key(review.id) {
+            val model: DiscussionViewModel = viewModel(key = "inline/${viewModel.raceId}/${review.id}",
+                factory = communityFactory { DiscussionViewModel(viewModel.raceId, review.id) })
+            rememberDiscussionThread(model, accountViewModel, visibleKeys,
+                active = review.id in visibleRoots && review.id !in collapsed, sort = sort, initialReview = review)
+        }
+    }
+    fun edit() { viewModel.clearError(); compose = true }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Community", onBack)
         when (val result = state.race) {
@@ -34,79 +56,114 @@ fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: Acc
             is CommunityLoad.Ready -> {
                 val race = result.value
                 if (race == null || !race.completed) RDState("Grand Prix unavailable", "This race has no community page available.")
-                else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                    LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        item {
-                            RDLabel("${race.season} · ROUND ${race.round}")
-                            RDDisplay(race.name, Modifier.padding(vertical = 12.dp), size = 32)
-                            Caption(race.circuit, maxLines = 2)
-                            if (onRaceDetails != null) TextButton(onClick = onRaceDetails) { Text("Race details") }
-                            CacheNotice(result.fromCache)
-                            RDCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    RDLabel("Community rating")
-                                    if (race.ratingCount > 0) RatingStars(race.average) else Text("Be the first to rate", color = RD.ink)
-                                    Caption("${race.ratingCount} ratings · ${race.reviewCount} written reviews", maxLines = 2)
-                                }
-                            }
-                        }
-                        item {
-                            when (val ownResult = state.own) {
-                                CommunityLoad.Loading -> CommunityLoading()
-                                is CommunityLoad.Failed -> CommunityError(ownResult.message) { viewModel.user(account.uid) }
-                                is CommunityLoad.Ready -> {
-                                    val own = ownResult.value?.takeUnless { it.deleted }
-                                    RDCard(Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            if (own != null) {
-                                                if (own.hidden) Caption("This contribution was removed by moderation.", maxLines = 3)
-                                                RDLabel("Your rating")
-                                                if (!own.hidden) {
-                                                    RatingStars(own.halfSteps / 2.0)
-                                                    if (own.text.isNotBlank()) Text(own.text, color = RD.ink)
-                                                }
-                                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                    TextButton(onClick = { viewModel.clearError(); compose = true }, enabled = !state.busy && !own.hidden) { Text("Edit") }
-                                                    TextButton(onClick = { viewModel.clearError(); delete = true }, enabled = !state.busy) { Text("Delete") }
-                                                }
-                                                CacheNotice(ownResult.fromCache)
-                                            } else PillButton("Rate this race", { viewModel.clearError(); compose = true }, Modifier.fillMaxWidth(), accent = true)
-                                        }
+                else {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                            item("race-header", contentType = "race-header") { CommunityRaceHeader(race, onRaceDetails); CacheNotice(result.fromCache) }
+                            item("own-rating", contentType = "own-rating") {
+                                when (val ownResult = state.own) {
+                                    CommunityLoad.Loading -> CommunityLoading()
+                                    is CommunityLoad.Failed -> CommunityError(ownResult.message) { viewModel.user(account.uid) }
+                                    is CommunityLoad.Ready -> {
+                                        val own = ownResult.value?.takeUnless { it.deleted }
+                                        if (own == null) TextButton(onClick = { edit() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Rate this race") }
+                                        else CompactOwnRating(own, state.busy, ::edit, { viewModel.clearError(); delete = true })
+                                        CacheNotice(ownResult.fromCache)
                                     }
                                 }
                             }
-                        }
-                        item {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                RDLabel("Reviews & discussions", Modifier.weight(1f))
-                                TextButton(onClick = viewModel::refresh, enabled = !state.reviewsLoading) { Text("Refresh") }
+                            item("comment-sort", contentType = "comment-sort") {
+                                HorizontalDivider(color = RD.hair, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Caption("${race.commentCount} comments", Modifier.weight(1f), maxLines = 2)
+                                    CommentSortControl(sort) { sort = it }
+                                    IconButton(onClick = rememberHapticClick {
+                                        threads.values.forEach { it.model.refreshComments() }; viewModel.refresh()
+                                    }, enabled = !state.reviewsLoading, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Outlined.Refresh, "Refresh conversation", Modifier.size(18.dp), tint = RD.secondary)
+                                    }
+                                }
+                                Caption("Reviews newest first · sort applies to replies", Modifier.padding(bottom = 8.dp), maxLines = 2)
+                            }
+                            if (state.error != null && !compose && !delete) item { CommunityError(state.error, viewModel::refresh) }
+                            if (state.reviewsLoading && state.reviews.isEmpty()) item { CommunityLoading() }
+                            if (!state.reviewsLoading && state.reviews.isEmpty() && state.error == null) item {
+                                Column(Modifier.padding(vertical = 12.dp)) {
+                                    Text("No discussion yet.", color = RD.ink)
+                                    Caption("Be the first to share your take.", maxLines = 2)
+                                }
+                            }
+                            if (account.uid != null && (account.safetyLoading || account.safetyError != null)) item {
+                                if (account.safetyLoading) CommunityLoading() else CommunityError(account.safetyError)
+                            } else state.reviews.forEach { initial ->
+                                val thread = threads.getValue(initial.id)
+                                val review = thread.review ?: initial
+                                item(threadKey(initial.id, "review"), contentType = "review") {
+                                    CommunityReviewThreadRoot(viewModel.raceId, review, accountViewModel, account,
+                                        initial.id in collapsed, state.busy, { thread.reply("") }, ::edit,
+                                        { viewModel.clearError(); delete = true },
+                                        { collapsed = (collapsed + initial.id).distinct() }, { collapsed = collapsed - initial.id })
+                                }
+                                if (initial.id !in collapsed) discussionThreadItems(thread, accountViewModel, depthOffset = 1)
+                            }
+                            if (state.more) item("more-reviews", contentType = "more-reviews") {
+                                TextButton(onClick = viewModel::more, enabled = !state.reviewsLoading, modifier = Modifier.heightIn(min = 48.dp),
+                                    colors = ButtonDefaults.textButtonColors(contentColor = RD.secondary)) {
+                                    Text(if (state.reviewsLoading) "Loading…" else "Load more reviews")
+                                }
                             }
                         }
-                        if (state.error != null && !compose && !delete) item { CommunityError(state.error, viewModel::refresh) }
-                        if (state.reviewsLoading && state.reviews.isEmpty()) item { CommunityLoading() }
-                        if (!state.reviewsLoading && state.reviews.isEmpty() && state.error == null) item {
-                            Caption("No written reviews yet. A rating can be posted without a review.", maxLines = 3)
-                        }
-                        if (account.uid != null && (account.safetyLoading || account.safetyError != null)) item {
-                            if (account.safetyLoading) CommunityLoading() else CommunityError(account.safetyError)
-                        } else items(state.reviews, key = { it.id }) { review ->
-                            CommunityReviewCard(review, blocked = review.authorUid in account.blocked,
-                                actions = { CommunitySafetyMenu(accountViewModel, CommunityTarget(viewModel.raceId, review.id, review.authorUid)) },
-                                onDiscussion = { onDiscussion(review.id) })
-                        }
-                        if (state.more) item { AccountAction(if (state.reviewsLoading) "Loading…" else "Load more reviews", state.reviewsLoading, viewModel::more) }
                     }
-                }
-                if (race != null && race.completed && compose) {
-                    ParticipationGate(accountViewModel, onDismiss = { compose = false }) {
+                    HorizontalDivider(color = RD.hair)
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        OutlinedButton(onClick = rememberHapticClick { edit() },
+                            enabled = !state.busy && (state.own as? CommunityLoad.Ready)?.value?.hidden != true,
+                            shape = RD.Shape, border = BorderStroke(1.dp, RD.hair),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = RD.ink),
+                            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().heightIn(min = 48.dp)) {
+                            Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                            Text("Join the conversation")
+                        }
+                    }
+                    if (compose) ParticipationGate(accountViewModel, onDismiss = { compose = false }) {
                         if (state.ownUid == account.uid && state.own is CommunityLoad.Ready)
                             ReviewComposer((state.own as CommunityLoad.Ready).value?.takeUnless { it.deleted }, state.busy, state.error, viewModel::save) { compose = false }
                         else CommunityLoading()
                     }
+                    if (delete) CommunityDeleteDialog("Delete your rating and review?", state.busy, state.error, viewModel::delete) { delete = false }
                 }
-                if (race != null && race.completed && delete) CommunityDeleteDialog("Delete your rating and review?", state.busy, state.error, viewModel::delete) { delete = false }
             }
         }
+    }
+}
+
+@Composable
+internal fun CommunityRaceHeader(race: CommunityRace, onRaceDetails: (() -> Unit)?) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        RDLabel("${race.season} · ROUND ${race.round}")
+        RDDisplay(race.name, size = 32)
+        Caption(race.race.circuit.location.ifBlank { race.circuit }, maxLines = 2)
+        if (onRaceDetails != null) TextButton(onClick = rememberHapticClick(onClick = onRaceDetails), contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text("Race details") }
+        if (race.ratingCount > 0) RatingStars(race.average) else Text("Be the first to rate", color = RD.ink)
+        fun count(value: Long, label: String) = "$value $label${if (value == 1L) "" else "s"}"
+        Caption("${count(race.ratingCount, "rating")} · ${count(race.reviewCount, "written review")} · ${count(race.commentCount, "comment")}", maxLines = Int.MAX_VALUE)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CompactOwnRating(own: CommunityReview, busy: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        RDLabel("Your rating")
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Center) {
+            if (!own.hidden) RatingStars(own.halfSteps / 2.0)
+            Row {
+                TextButton(onClick = rememberHapticClick(onClick = onEdit), enabled = !busy && !own.hidden, modifier = Modifier.heightIn(min = 48.dp)) { Text("Edit") }
+                TextButton(onClick = rememberHapticClick(onClick = onDelete), enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete") }
+            }
+        }
+        if (own.hidden) Caption("This contribution was removed by moderation.", maxLines = 3)
+        else if (own.text.isNotBlank()) Text(own.text, color = RD.secondary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
     }
 }
 
