@@ -12,6 +12,11 @@ import com.sana.racedash.legal.LocalRDLegal
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.selection.selectableGroup
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,10 +31,32 @@ fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountVie
     val updated by viewModel.lastUpdated.collectAsStateWithLifecycle()
     val prefs by viewModel.notificationPrefs.collectAsStateWithLifecycle()
     val haptics by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
-    val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
+    val notificationsAvailable by viewModel.notificationsAvailable.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "—" }
-    fun reschedule(p: NotificationPrefs) = NotificationScheduler.scheduleForCalendar(context.applicationContext, races, p)
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { viewModel.refreshNotificationAvailability() }
+    val requestPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
+        !NotificationAvailability.runtimePermissionGranted(context) && !prefs.permissionRequested
+    fun allowNotifications() {
+        if (requestPermission) {
+            scope.launch {
+                viewModel.markNotificationPermissionRequested()
+                permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            val intent = if (android.os.Build.VERSION.SDK_INT >= 26) {
+                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else {
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:${context.packageName}"))
+            }
+            context.startActivity(intent)
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Settings", onBack, onSettings = null)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -58,11 +85,33 @@ fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountVie
                 SettingToggle("Haptics", if (haptics) "Subtle feedback on taps and switches" else "Off", haptics, confirmsWhenEnabled = true) { viewModel.toggleHaptics() }
             }
             SectionHeader("Notifications")
-            RDCard(Modifier.padding(horizontal = 16.dp)) {
-                SettingToggle("Race", "1 hour before the race", prefs.notifyRace) { viewModel.setNotifyRace(it); reschedule(prefs.copy(notifyRace = it)) }
-                SettingToggle("Qualifying", "1 hour before qualifying", prefs.notifyQualifying) { viewModel.setNotifyQualifying(it); reschedule(prefs.copy(notifyQualifying = it)) }
-                SettingToggle("Sprint", "1 hour before the sprint", prefs.notifySprint) { viewModel.setNotifySprint(it); reschedule(prefs.copy(notifySprint = it)) }
-                SettingToggle("Sprint qualifying", "1 hour before sprint qualifying", prefs.notifySprintQualifying) { viewModel.setNotifySprintQualifying(it); reschedule(prefs.copy(notifySprintQualifying = it)) }
+            RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (notificationsAvailable) "Reminders available" else if (requestPermission) "Allow RaceDash notifications" else "Notifications blocked in Android settings",
+                        color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Local F1 session reminders. Android may deliver them a little late.", color = RD.secondary, fontSize = 13.sp)
+                    if (!notificationsAvailable) {
+                        TextButton(onClick = rememberHapticClick { allowNotifications() }) {
+                            Text(if (requestPermission) "Allow notifications" else "Open notification settings")
+                        }
+                    }
+                }
+                HorizontalDivider(color = RD.hair)
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RDLabel("REMIND ME BEFORE")
+                    FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NotificationLeadTime.entries.forEach { lead ->
+                            PillButton(lead.label, { viewModel.setNotificationLeadTime(lead) },
+                                Modifier.semantics { contentDescription = "${lead.label} before session"; selected = prefs.leadTime == lead },
+                                primary = prefs.leadTime == lead, selected = prefs.leadTime == lead, horizontalPadding = 12.dp)
+                        }
+                    }
+                    RDLabel("SESSIONS", Modifier.padding(top = 8.dp))
+                }
+                SettingToggle("Race", "Grand Prix reminder", prefs.notifyRace, onChange = viewModel::setNotifyRace)
+                SettingToggle("Qualifying", "Qualifying reminder", prefs.notifyQualifying, onChange = viewModel::setNotifyQualifying)
+                SettingToggle("Sprint", "Sprint reminder", prefs.notifySprint, onChange = viewModel::setNotifySprint)
+                SettingToggle("Sprint Qualifying", "Sprint grid reminder", prefs.notifySprintQualifying, onChange = viewModel::setNotifySprintQualifying)
             }
             SectionHeader("Privacy & Legal")
             RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {

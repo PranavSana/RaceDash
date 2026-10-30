@@ -3,6 +3,7 @@ package com.sana.racedash
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -11,7 +12,9 @@ data class NotificationPrefs(
     val notifyRace: Boolean = true,
     val notifyQualifying: Boolean = true,
     val notifySprint: Boolean = false,
-    val notifySprintQualifying: Boolean = false
+    val notifySprintQualifying: Boolean = false,
+    val leadTime: NotificationLeadTime = NotificationLeadTime.ONE_HOUR,
+    val permissionRequested: Boolean = false
 )
 
 private val Context.notificationDataStore by preferencesDataStore(name = "notification_preferences")
@@ -23,7 +26,9 @@ class NotificationPreferences(private val context: Context) {
             notifyRace = preferences[NOTIFY_RACE] ?: true,
             notifyQualifying = preferences[NOTIFY_QUALIFYING] ?: true,
             notifySprint = preferences[NOTIFY_SPRINT] ?: false,
-            notifySprintQualifying = preferences[NOTIFY_SPRINT_QUALIFYING] ?: false
+            notifySprintQualifying = preferences[NOTIFY_SPRINT_QUALIFYING] ?: false,
+            leadTime = NotificationLeadTime.fromMinutes(preferences[LEAD_TIME_MINUTES]),
+            permissionRequested = preferences[PERMISSION_REQUESTED] ?: false
         )
     }
 
@@ -43,7 +48,17 @@ class NotificationPreferences(private val context: Context) {
         context.notificationDataStore.edit { it[NOTIFY_SPRINT_QUALIFYING] = value }
     }
 
+    suspend fun setLeadTime(value: NotificationLeadTime) {
+        context.notificationDataStore.edit { it[LEAD_TIME_MINUTES] = value.minutes }
+    }
+
+    suspend fun markPermissionRequested() {
+        context.notificationDataStore.edit { it[PERMISSION_REQUESTED] = true }
+    }
+
     companion object {
+        val LEAD_TIME_MINUTES = intPreferencesKey("lead_time_minutes")
+        val PERMISSION_REQUESTED = booleanPreferencesKey("permission_requested")
         val NOTIFY_RACE = booleanPreferencesKey("notify_race")
         val NOTIFY_QUALIFYING = booleanPreferencesKey("notify_qualifying")
         val NOTIFY_SPRINT = booleanPreferencesKey("notify_sprint")

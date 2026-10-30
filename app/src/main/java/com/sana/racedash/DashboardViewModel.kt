@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -174,6 +175,42 @@ class DashboardViewModel(
 
     val notificationPrefs: StateFlow<NotificationPrefs> = notificationPreferences.prefs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPrefs())
+
+    private val appContext = context.applicationContext
+    private val _notificationsAvailable = MutableStateFlow(NotificationAvailability.available(appContext))
+    val notificationsAvailable = _notificationsAvailable.asStateFlow()
+
+    fun refreshNotificationAvailability() {
+        _notificationsAvailable.value = NotificationAvailability.available(appContext)
+    }
+
+    init {
+        viewModelScope.launch {
+            combine(calendarResult, notificationPreferences.prefs, notificationsAvailable) { calendar, prefs, available ->
+                when {
+                    !available -> emptyList()
+                    calendar is Result.Success -> NotificationReminderPlanner.plan(calendar.data, raceCatalog.activeSeason, prefs, java.time.Instant.now())
+                    else -> null
+                }
+            }.distinctUntilChanged().collect { plans ->
+                if (plans != null) {
+                    try {
+                        NotificationScheduler.schedule(appContext, plans)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        android.util.Log.e("RaceDash", "Could not reschedule session reminders", error)
+                    }
+                }
+            }
+        }
+    }
+
+    fun setNotificationLeadTime(value: NotificationLeadTime) {
+        viewModelScope.launch { notificationPreferences.setLeadTime(value) }
+    }
+
+    suspend fun markNotificationPermissionRequested() = notificationPreferences.markPermissionRequested()
 
     fun toggleLocalTime() {
         viewModelScope.launch { settingsPreferences.setUseLocalTime(!useLocalTime.value) }

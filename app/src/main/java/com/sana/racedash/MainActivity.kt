@@ -1,14 +1,9 @@
 package com.sana.racedash
 
 import android.content.Intent
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -255,34 +249,15 @@ fun App(
     val races by dashboardViewModel.enrichedRaces.collectAsStateWithLifecycle()
     val resultsByRound by dashboardViewModel.resultsByRound.collectAsStateWithLifecycle()
     val useLocalTime by dashboardViewModel.useLocalTime.collectAsStateWithLifecycle()
-    val notificationPrefs by dashboardViewModel.notificationPrefs.collectAsStateWithLifecycle()
-
-    // Notification permission + scheduling
     val context = LocalContext.current
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted && races.isNotEmpty()) {
-            NotificationScheduler.scheduleForCalendar(context.applicationContext, races, notificationPrefs)
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, dashboardViewModel) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) dashboardViewModel.refreshNotificationAvailability()
         }
-    }
-
-    // Schedule notifications when races load
-    LaunchedEffect(races, notificationPrefs) {
-        if (races.isEmpty()) return@LaunchedEffect
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context, Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (granted) {
-                NotificationScheduler.scheduleForCalendar(context.applicationContext, races, notificationPrefs)
-            } else {
-                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        } else {
-            // Android 12 and below — no runtime permission needed
-            NotificationScheduler.scheduleForCalendar(context.applicationContext, races, notificationPrefs)
-        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        dashboardViewModel.refreshNotificationAvailability()
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
