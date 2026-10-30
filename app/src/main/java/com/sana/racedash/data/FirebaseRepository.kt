@@ -117,7 +117,8 @@ data class WeatherSummary(
     val avgWindSpeed: Double  = 0.0,
     val wasWetRace:   Boolean = false,
     val avgHumidity:  Double  = 0.0,
-    val timeline:     List<WeatherPoint> = emptyList()
+    val timeline:     List<WeatherPoint> = emptyList(),
+    val hasWetRace: Boolean = false
 )
 
 data class SectorBest(val driverCode: String, val team: String, val s1: Double, val s2: Double, val s3: Double, val ideal: Double)
@@ -137,7 +138,8 @@ data class ChampionshipSwingEntry(
     val pointsStart:   Double = 0.0,
     val pointsCurrent: Double = 0.0,
     val pointsGained:  Double = 0.0,
-    val hasSnapshot: Boolean = false
+    val hasSnapshot: Boolean = false,
+    val hasPointsGain: Boolean = false
 )
 
 data class ChampionshipSwingData(
@@ -425,7 +427,7 @@ class FirebaseRepository {
                         }
 
                         val overtakesSnap = telSnap.child("overtakes")
-                        val overtakes = if (overtakesSnap.exists()) {
+                        val overtakes = if (overtakesSnap.child("totalOvertakes").exists()) {
                             try {
                                 val topOvertakers = overtakesSnap.child("topOvertakers").children.mapNotNull { t ->
                                     try {
@@ -452,6 +454,7 @@ class FirebaseRepository {
                                     avgAirTemp   = weatherSnap.child("avgAirTemp").getValue(Double::class.java) ?: 0.0,
                                     avgWindSpeed = weatherSnap.child("avgWindSpeed").getValue(Double::class.java) ?: 0.0,
                                     wasWetRace   = weatherSnap.child("wasWetRace").getValue(Boolean::class.java) ?: false,
+                                    hasWetRace   = weatherSnap.child("wasWetRace").getValue(Boolean::class.java) != null,
                                     avgHumidity  = weatherSnap.child("avgHumidity").getValue(Double::class.java) ?: 0.0,
                                     timeline     = weatherSnap.child("timeline").children.map { w ->
                                         WeatherPoint(
@@ -479,7 +482,9 @@ class FirebaseRepository {
                                             pointsStart   = d.child("pointsStart").getValue(Double::class.java) ?: 0.0,
                                             pointsCurrent = d.child("pointsCurrent").getValue(Double::class.java) ?: 0.0,
                                             pointsGained  = d.child("pointsGained").getValue(Double::class.java) ?: 0.0,
-                                            hasSnapshot = d.child("pointsCurrent").getValue(Double::class.java)?.isFinite() == true
+                                            hasSnapshot = d.child("pointsCurrent").getValue(Double::class.java)?.isFinite() == true,
+                                            hasPointsGain = d.child("pointsStart").getValue(Double::class.java)?.isFinite() == true &&
+                                                d.child("pointsGained").getValue(Double::class.java)?.isFinite() == true
                                         )
                                     } catch (e: Exception) { null }
                                 }

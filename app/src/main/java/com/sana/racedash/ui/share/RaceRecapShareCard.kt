@@ -3,19 +3,22 @@ package com.sana.racedash.ui.share
 import androidx.compose.runtime.Composable
 import com.sana.racedash.data.RaceRecapData
 import com.sana.racedash.getTeamColor
+import com.sana.racedash.recapNumber
 
 @Composable
 fun RaceRecapShareCard(recap: RaceRecapData) {
     ShareFrame(
-        accent = getTeamColor(recap.winnerTeam),
+        accent = getTeamColor(recap.winner.team),
         kicker = "${recap.race.shortName} · Round ${recap.race.round}",
         hero = "P1",
-        title = recap.winnerName,
-        subtitle = recap.winnerTeam
+        title = recap.winner.driverName,
+        subtitle = recap.winner.team
     ) {
-        ShareStat("Fastest lap", "${recap.fastestLapDriver} · ${recap.fastestLapTime}")
-        if (recap.biggestMoverGain > 0) ShareStat("Biggest mover", "${recap.biggestMoverName} +${recap.biggestMoverGain}")
-        if (recap.totalOvertakes > 0) ShareStat("Overtakes", "${recap.totalOvertakes}")
-        if (recap.maxTrackTemp > 0) ShareStat("Conditions", "${if (recap.wasWetRace) "Wet" else "Dry"} · ${"%.0f".format(recap.maxTrackTemp)}°C track")
+        recap.fastestLap?.let { ShareStat("Fastest lap", "${it.driverName} · ${it.lapTime}") }
+        recap.biggestMover?.let { ShareStat("Biggest mover", "${it.result.driverName} +${it.positionsGained}") }
+        recap.totalOvertakes?.let { ShareStat("Overtakes", it.toString()) }
+        val conditions = listOfNotNull(recap.wasWetRace?.let { if (it) "Wet" else "Dry" },
+            recap.maxTrackTemp?.let { "${recapNumber(it)}°C track" })
+        if (conditions.isNotEmpty()) ShareStat("Conditions", conditions.joinToString(" · "))
     }
 }

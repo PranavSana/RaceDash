@@ -150,6 +150,7 @@ fun RaceDetailScreen(
     }
 
     val telemetry       = roundResults?.telemetry ?: TelemetryData()
+    val recap = remember(race, roundResults) { roundResults?.let { computeRaceRecap(race, it) } }
     val raceIsCompleted = race.status == SessionStatus.COMPLETED ||
         (sessions.isNotEmpty() && sessions.all { it.status == SessionStatus.COMPLETED })
 
@@ -189,18 +190,11 @@ fun RaceDetailScreen(
                 RDLabel("Round ${race.round} · ${race.flagEmoji} ${race.name}", Modifier.padding(top = 16.dp))
                 if (!raceIsCompleted) RDDisplay(race.shortName, Modifier.padding(top = 12.dp))
                 RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 220.dp else 236.dp), hero = !raceIsCompleted, results = true)
-                if (raceIsCompleted) {
-                    val fastest = telemetry.fastestLaps.firstOrNull()
-                    RDCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp)) {
-                            RDLabel("Fastest lap")
-                            RDDisplay(fastest?.lapTime?.takeIf { it.isNotBlank() } ?: "—", size = 56)
-                        }
-                        HorizontalDivider(color = RD.hair)
-                        Caption(fastest?.let { "${it.driverName} · Lap ${it.lapNumber}" } ?: "Fastest lap not published for this round", Modifier.padding(14.dp), maxLines = 2)
-                    }
-                    if (roundResults?.raceResults?.isNotEmpty() == true) PillButton("Share race recap", { showRaceRecap = true }, Modifier.padding(top = 8.dp))
-                }
+            }
+
+            recap?.let { data ->
+                item(key = "race-at-a-glance") { RaceAtAGlance(data) }
+                item(key = "share-race-recap") { PillButton("Share race recap", { showRaceRecap = true }) }
             }
 
             if (race.hasFinishedGrandPrix() && roundResults?.raceResults?.isNotEmpty() == true && onCommunity != null) item {
@@ -436,7 +430,6 @@ fun RaceDetailScreen(
         }
 
         if (showRaceRecap) {
-            val recap = roundResults?.let { computeRaceRecap(race, it) }
             if (recap != null) {
                 SharePreviewDialog(
                     fileLabel = "race_recap_${race.round}",
