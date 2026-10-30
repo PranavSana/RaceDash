@@ -16,14 +16,42 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sana.racedash.R
 
+/** Export canvas: 4:5 portrait, 340x425dp. [SharePreviewDialog] exports it at a fixed 1080x1350 px. */
+internal val ShareCardWidth = 340.dp
+internal val ShareCardHeight = 425.dp
+
 /**
- * Shared look for every share card: always dark (it is exported as an image), a colour wash from [accent],
- * a small kicker, a big hero value, then free content and the RaceDash wordmark. Same 4:5 shape everywhere.
+ * The one RaceDash share-card canvas: always dark (so the exported image never depends on the app theme), a calm colour wash
+ * from [accent] (capped so white text stays readable on bright team colours), content, then the wordmark footer.
  */
+@Composable
+internal fun ShareCardBase(accent: Color, modifier: Modifier = Modifier, accentRight: Color? = null, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(6.dp)
+    fun wash(color: Color) = Brush.verticalGradient(listOf(color.copy(alpha = 0.5f), color.copy(alpha = 0.16f), Color.Transparent))
+    Box(modifier.width(ShareCardWidth).height(ShareCardHeight).clip(shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape).background(Color.Black)) {
+        // A second accent splits the wash left/right (head to head); otherwise one wash across the top.
+        if (accentRight == null) Box(Modifier.fillMaxWidth().height(190.dp).background(wash(accent)))
+        else Row(Modifier.fillMaxWidth().height(190.dp)) {
+            Box(Modifier.weight(1f).fillMaxHeight().background(wash(accent)))
+            Box(Modifier.weight(1f).fillMaxHeight().background(wash(accentRight)))
+        }
+        Column(Modifier.fillMaxSize().padding(24.dp)) {
+            content()
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.logo_racedash), contentDescription = "RaceDash", contentScale = ContentScale.Fit, modifier = Modifier.height(14.dp))
+                Text("Open in app", fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Hero layout (one big value) used by the single-subject cards. */
 @Composable
 fun ShareFrame(
     accent: Color,
@@ -34,32 +62,34 @@ fun ShareFrame(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
-    val shape = RoundedCornerShape(6.dp)
-    Box(
-        modifier.width(340.dp).height(425.dp).clip(shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape).background(Color.Black)
-    ) {
-        Box(Modifier.fillMaxWidth().height(250.dp).background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.85f), accent.copy(alpha = 0.25f), Color.Transparent))))
-        Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Text(kicker.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
-            Spacer(Modifier.height(16.dp))
-            Text(hero, fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, lineHeight = 68.sp)
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
-            Text(subtitle, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
-            Spacer(Modifier.height(12.dp))
-            content()
-            Spacer(Modifier.weight(1f))
-            Image(painterResource(R.drawable.logo_racedash), contentDescription = "RaceDash", contentScale = ContentScale.Fit, modifier = Modifier.height(18.dp))
-        }
+    ShareCardBase(accent, modifier) {
+        Text(kicker.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(16.dp))
+        Text(hero, fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, lineHeight = 68.sp)
+        Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+        Spacer(Modifier.height(12.dp))
+        content()
     }
+}
+
+/** Header for the list-style cards: small caps kicker, a title, an optional line, then a hairline. */
+@Composable
+internal fun ColumnScope.ShareHeader(kicker: String, title: String, subtitle: String? = null) {
+    Text(kicker.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 30.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+    subtitle?.let { Text(it, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
+    Spacer(Modifier.height(14.dp))
+    HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
 }
 
 /** One quiet stat: small label over a 16sp value. */
 @Composable
 fun ShareStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(vertical = 4.dp)) {
-        Text(label.uppercase(), fontSize = 13.sp, color = Color.White.copy(alpha = 0.55f))
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+        Text(label.uppercase(), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 1)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -71,6 +71,13 @@ class HeadToHeadScreenTest {
         ui.onNodeWithText("Qualifying H2H").assertDoesNotExist()
     }
 
+    @Test fun shareCardActionIsLabelledAndOpensThePreviewWithShare() {
+        ui.setContent { Harness(2026) }
+        ui.onNodeWithContentDescription("Share head to head card").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Share").assertIsDisplayed() // the preview dialog's Share button
+        ui.onNodeWithText("HEAD TO HEAD · 2026", substring = true).assertExists() // the dedicated card, not a screenshot of the screen
+    }
+
     @Test fun roundRowsSpeakBothResultsAndWhoIsAhead() {
         ui.setContent { Harness(2026) }
         val row = hasContentDescription("Round 2, Race 2. Alpha Driver did not finish. Bravo Driver P2. Bravo Driver is ahead.")

@@ -19,7 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -35,6 +38,7 @@ import kotlinx.coroutines.launch
 fun SharePreviewDialog(
     fileLabel: String,
     onDismiss: () -> Unit,
+    shareText: String? = null,
     cardContent: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -67,7 +71,9 @@ fun SharePreviewDialog(
                             drawLayer(graphicsLayer)
                         }
                 ) {
-                    cardContent()
+                    // Cards are exported images, so they ignore the user's font scale: it must not clip or reflow the card.
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f)) { cardContent() }
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -75,7 +81,7 @@ fun SharePreviewDialog(
                 Button(
                     onClick = {
                         scope.launch {
-                            shareGraphicsLayer(context, graphicsLayer, fileLabel)
+                            shareGraphicsLayer(context, graphicsLayer, fileLabel, shareText)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()

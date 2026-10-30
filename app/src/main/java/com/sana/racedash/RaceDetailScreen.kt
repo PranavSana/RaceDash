@@ -48,7 +48,10 @@ import com.sana.racedash.data.RaceControlIncident
 import com.sana.racedash.data.WeatherSummary
 import com.sana.racedash.data.computeRaceRecap
 import com.sana.racedash.ui.share.RaceRecapShareCard
+import com.sana.racedash.ui.share.RaceResultShareCard
 import com.sana.racedash.ui.share.SharePreviewDialog
+import com.sana.racedash.ui.share.raceResultShareData
+import com.sana.racedash.ui.share.raceShareCaption
 import com.sana.racedash.ui.theme.getTeamColorById
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -176,8 +179,27 @@ fun RaceDetailScreen(
                sessionName.equals("Sprint Qualifying", ignoreCase = true)
     }
 
+    // Completed race with a classified result: the top-bar share offers the result card as well as the link.
+    val resultCard = remember(race, roundResults, recap, raceIsCompleted) {
+        if (!raceIsCompleted) null
+        else roundResults?.let { raceResultShareData(race, it.raceResults, recap?.fastestLap ?: it.telemetry.fastestLaps.firstOrNull()) }
+    }
+    var shareMenu by remember { mutableStateOf(false) }
+    var showResultCard by remember { mutableStateOf(false) }
+
     Scaffold(
-        topBar = { RDTopBar(if (raceIsCompleted) "Race results" else "Race preview", onBack, onShare = onShare) },
+        topBar = {
+            Box {
+                RDTopBar(if (raceIsCompleted) "Race results" else "Race preview", onBack,
+                    onShare = if (resultCard != null) ({ shareMenu = true }) else onShare)
+                Box(Modifier.align(Alignment.TopEnd).padding(end = 58.dp, top = 48.dp)) {
+                    DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
+                        DropdownMenuItem(text = { Text("Share result card") }, onClick = { shareMenu = false; showResultCard = true })
+                        onShare?.let { DropdownMenuItem(text = { Text("Share link") }, onClick = { shareMenu = false; it() }) }
+                    }
+                }
+            }
+        },
         containerColor = Color.Transparent
     ) { padding ->
 
@@ -454,6 +476,15 @@ fun RaceDetailScreen(
                     }
                 }
             }
+        }
+
+        if (showResultCard) {
+            val card = resultCard
+            if (card != null) {
+                SharePreviewDialog(fileLabel = "race_result_${race.round}", onDismiss = { showResultCard = false }, shareText = raceShareCaption(race)) {
+                    RaceResultShareCard(card)
+                }
+            } else showResultCard = false
         }
 
         if (showRaceRecap) {

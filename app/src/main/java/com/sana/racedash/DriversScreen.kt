@@ -97,9 +97,14 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val catalog = remember { get2026Drivers().associateBy { it.code } }
     var sharing by remember { mutableStateOf<Driver?>(null) }
+    var sharingChampionship by remember { mutableStateOf(false) }
+    val championshipCard = remember(live, races) {
+        com.sana.racedash.ui.share.driversChampionshipShareData(
+            com.sana.racedash.data.FirebaseRepository.ACTIVE_SEASON, live, races.count { it.status == SessionStatus.COMPLETED }, races.size)
+    }
     fun identity(s: DashboardStanding): Driver = catalog[s.driverCode] ?: Driver(s.driverCode, s.firstName, s.lastName, profiles[s.driverCode]?.number ?: 0, "", "", s.constructorName, com.sana.racedash.ui.theme.getTeamColorById(s.constructorId))
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("Drivers' championship")
+        RDTopBar("Drivers' championship", onShare = championshipCard?.let { { sharingChampionship = true } }, shareLabel = "Share championship card")
         if (live.isEmpty()) {
             when (val result = state) {
                 is com.sana.racedash.data.Result.Error -> RDState("Standings unavailable", result.message, viewModel::refresh)
@@ -153,6 +158,14 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
             }
             item { DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value); Spacer(Modifier.height(24.dp)) }
         }
+    }
+    if (sharingChampionship) {
+        if (championshipCard != null) {
+            com.sana.racedash.ui.share.SharePreviewDialog(
+                "drivers_championship_${championshipCard.season}", { sharingChampionship = false },
+                shareText = DeepLink.shareText(DeepLinkTarget.Season(championshipCard.season), "")
+            ) { com.sana.racedash.ui.share.ChampionshipShareCard(championshipCard) }
+        } else sharingChampionship = false
     }
     sharing?.let { driver ->
         com.sana.racedash.ui.share.SharePreviewDialog("driver_${driver.code}_standing", { sharing = null }) {

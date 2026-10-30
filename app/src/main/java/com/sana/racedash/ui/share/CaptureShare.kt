@@ -42,9 +42,16 @@ fun copyText(context: Context, label: String, text: String) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
 }
 
-suspend fun shareGraphicsLayer(context: Context, graphicsLayer: GraphicsLayer, fileLabel: String) {
+/** Every card exports at the same 4:5 size regardless of the phone's density. */
+internal const val EXPORT_WIDTH_PX = 1080
+internal const val EXPORT_HEIGHT_PX = 1350
+
+/** [text] (e.g. a short caption and the canonical RaceDash link) travels with the image where the target app supports it. */
+suspend fun shareGraphicsLayer(context: Context, graphicsLayer: GraphicsLayer, fileLabel: String, text: String? = null) {
     val imageBitmap = graphicsLayer.toImageBitmap()
-    val bitmap: Bitmap = imageBitmap.asAndroidBitmap()
+    val captured: Bitmap = imageBitmap.asAndroidBitmap()
+    val bitmap = if (captured.width == EXPORT_WIDTH_PX && captured.height == EXPORT_HEIGHT_PX) captured
+        else Bitmap.createScaledBitmap(captured, EXPORT_WIDTH_PX, EXPORT_HEIGHT_PX, true)
 
     val cachePath = File(context.cacheDir, "shared_images")
     cachePath.mkdirs()
@@ -62,6 +69,8 @@ suspend fun shareGraphicsLayer(context: Context, graphicsLayer: GraphicsLayer, f
     val shareIntent = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
+        text?.let { putExtra(Intent.EXTRA_TEXT, it) }
+        clipData = ClipData.newRawUri(fileLabel, uri) // lets the chooser preview the card and grants read access
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(shareIntent, "Share via"))

@@ -32,6 +32,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sana.racedash.community.communityFactory
 import com.sana.racedash.data.*
 import com.sana.racedash.ui.components.*
+import com.sana.racedash.ui.share.HeadToHeadShareCard
+import com.sana.racedash.ui.share.SharePreviewDialog
+import com.sana.racedash.ui.share.headToHeadShareData
 import com.sana.racedash.ui.theme.getTeamColorById
 
 @Composable
@@ -72,7 +75,11 @@ internal fun HeadToHeadContent(
         val l = pair?.first; val r = pair?.second
         if (data != null && l != null && r != null) compareHeadToHead(data, l, r) else null
     }
-    Scaffold(topBar = { RDTopBar("Head to head", onBack) }, containerColor = Color.Transparent) { padding ->
+    var sharingCard by rememberSaveable { mutableStateOf(false) }
+    Scaffold(
+        topBar = { RDTopBar("Head to head", onBack, onShare = comparison?.let { { sharingCard = true } }, shareLabel = "Share head to head card") },
+        containerColor = Color.Transparent
+    ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
             item(key = "season") { SeasonRow(seasonYear) { picker = true } }
             if (data != null && comparison != null) item(key = "selectors") {
@@ -89,6 +96,14 @@ internal fun HeadToHeadContent(
         }
     }
     if (picker) SeasonPicker(seasons, seasonYear, onSeason) { picker = false }
+    if (sharingCard) {
+        if (comparison != null) {
+            SharePreviewDialog(
+                fileLabel = "h2h_${comparison.season}_${comparison.left.id}_${comparison.right.id}", onDismiss = { sharingCard = false },
+                shareText = "${comparison.left.name} vs ${comparison.right.name} — ${comparison.season} · RaceDash"
+            ) { HeadToHeadShareCard(headToHeadShareData(comparison)) }
+        } else sharingCard = false
+    }
 }
 
 /* ───────── season + driver selectors ───────── */

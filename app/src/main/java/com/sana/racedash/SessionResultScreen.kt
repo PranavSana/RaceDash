@@ -118,17 +118,15 @@ fun SessionResultScreen(
     }
 
     shareResult?.let { result ->
-        val fastestLap = roundResults?.telemetry?.fastestLaps?.firstOrNull()?.driverCode ?: ""
-        val (points, hasBonus) = computeDisplayPoints(result, fastestLap, null)
+        val fastestLaps = roundResults?.telemetry?.fastestLaps.orEmpty()
+        val (points, _) = computeDisplayPoints(result, fastestLaps.firstOrNull()?.driverCode ?: "", null)
         com.sana.racedash.ui.share.SharePreviewDialog(
             fileLabel = "race_p${result.position}_${result.driverCode}",
-            onDismiss = { shareResult = null }
+            onDismiss = { shareResult = null },
+            shareText = com.sana.racedash.ui.share.raceShareCaption(race)
         ) {
-            com.sana.racedash.ui.share.RaceResultShareCard(
-                race = race,
-                result = result,
-                points = points,
-                hasFastestLapBonus = hasBonus
+            com.sana.racedash.ui.share.DriverResultShareCard(
+                com.sana.racedash.ui.share.driverResultShareData(race, result, points, fastestLaps)
             )
         }
     }
