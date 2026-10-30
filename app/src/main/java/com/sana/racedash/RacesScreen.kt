@@ -30,6 +30,8 @@ fun RacesScreen(
 ) {
     val calendar by viewModel.calendar.collectAsStateWithLifecycle()
     val championship by viewModel.championship.collectAsStateWithLifecycle()
+    val progression by viewModel.progression.collectAsStateWithLifecycle()
+    val progressionCategory by viewModel.progressionCategory.collectAsStateWithLifecycle()
     val season by viewModel.selectedSeason.collectAsStateWithLifecycle()
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
     val seasonError by viewModel.seasonError.collectAsStateWithLifecycle()
@@ -43,7 +45,7 @@ fun RacesScreen(
             }
         }
         if (seasonError != null) RDState("Season list unavailable", seasonError.orEmpty(), viewModel::loadSeasons)
-        RacesSeasonContent(season, calendar, championship, filter, { filter = it }, viewModel::retry, viewModel::retryChampionship, onRaceClick, onDriverStanding, onConstructorStanding)
+        RacesSeasonContent(season, calendar, championship, filter, { filter = it }, viewModel::retry, viewModel::retryChampionship, onRaceClick, onDriverStanding, onConstructorStanding, progression, progressionCategory, viewModel::selectProgressionCategory, viewModel::retryProgression)
     }
     if (picker) SeasonPicker(seasons, season, viewModel::select) { picker = false }
 }
@@ -60,7 +62,11 @@ internal fun RacesSeasonContent(
     retryChampionship: () -> Unit,
     onRaceClick: (CatalogRace) -> Unit,
     onDriverStanding: (ChampionshipStanding) -> Unit = {},
-    onConstructorStanding: (ChampionshipStanding) -> Unit = {}
+    onConstructorStanding: (ChampionshipStanding) -> Unit = {},
+    progression: Result<ChampionshipProgression>? = null,
+    progressionCategory: ProgressionCategory = ProgressionCategory.DRIVERS,
+    onProgressionCategory: (ProgressionCategory) -> Unit = {},
+    retryProgression: () -> Unit = {}
 ) {
     var selectedTab by rememberSaveable(season) { mutableIntStateOf(0) }
     var driversExpanded by rememberSaveable(season) { mutableStateOf(false) }
@@ -80,6 +86,9 @@ internal fun RacesSeasonContent(
                 if (selectedTab == 0) driversExpanded else constructorsExpanded,
                 { selectedTab = it }, { if (selectedTab == 0) driversExpanded = it else constructorsExpanded = it },
                 onDriverStanding, onConstructorStanding)
+        }
+        if (progression != null) item(key = "championship-progression", contentType = "championship-progression") {
+            ChampionshipProgressionSection(season, progressionCategory, progression, onProgressionCategory, retryProgression)
         }
         when (val state = selectedCalendar) {
             Result.Loading -> item(key = "calendar-loading", contentType = "calendar-state") { RDState("Loading calendar", "Loading the selected season.") }

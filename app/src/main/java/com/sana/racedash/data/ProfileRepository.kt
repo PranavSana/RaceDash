@@ -57,6 +57,8 @@ class ProfileRepository internal constructor(
             indexes = loaded
         }
     }
+    internal suspend fun identityResolver(): ProfileIdentityResolver { initialize(); return resolver!! }
+
     suspend fun resolveDriver(name: String, canonicalId: String? = null): ProfileIdentity {
         initialize()
         return canonicalId?.let { indexes!!.getValue(ProfileKind.DRIVER).optJSONObject(it)?.identity() } ?: resolver!!.driver(name)

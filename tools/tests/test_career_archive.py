@@ -59,7 +59,7 @@ class CareerGeneratorTests(unittest.TestCase):
                 tables = historical.fixture()
                 tables["races.csv"].append({**tables["races.csv"][0], "raceId": "2", "round": "2"})
                 tables["results.csv"].append({**tables["results.csv"][0], "resultId": "2", "raceId": "2"})
-                tables["driver_standings.csv"][0]["raceId"] = "2"
+                tables["driver_standings.csv"].append({**tables["driver_standings.csv"][0], "driverStandingsId": "2", "raceId": "2"})
                 if coverage != "missing":
                     tables["qualifying.csv"].append({**tables["qualifying.csv"][0], "qualifyId": "2", "raceId": "2", "position": "2" if coverage == "no-p1" else "1"})
                 if coverage == "duplicate-p1":

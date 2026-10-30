@@ -66,6 +66,7 @@ def keyed(rows, key):
 def championships(tables, races, seasons, drivers, constructors, errors, optional_errors):
     final_races = {year: max(rows, key=lambda race: race["round"]) for year, rows in seasons.items()}
     snapshots = {"drivers": defaultdict(list), "constructors": defaultdict(list)}
+    per_race = {"drivers": defaultdict(list), "constructors": defaultdict(list)}
     latest_teams = {}
     for year, rows in seasons.items():
         for race in sorted(rows, key=lambda race: race["round"]):
@@ -76,6 +77,7 @@ def championships(tables, races, seasons, drivers, constructors, errors, optiona
         ("constructors", "constructor_standings.csv", "constructorId", "constructorStandingsId", constructors, "constructorRef"),
     ):
         seen_rows, seen_competitors, seen_refs = set(), set(), set()
+        ref_ids = {}
         for line, row in enumerate(tables[filename], start=2):
             try:
                 race_id = integer(row["raceId"], required=True, positive=True)
@@ -97,6 +99,9 @@ def championships(tables, races, seasons, drivers, constructors, errors, optiona
                         if kind == "drivers" else clean(identity["name"]))
                 if not ref or not name:
                     raise ValueError("Missing core standings identity/ref/name")
+                if ref in ref_ids and ref_ids[ref] != identity_id:
+                    raise ValueError(f"Duplicate {ref_key} {ref} for IDs {ref_ids[ref]} and {identity_id}")
+                ref_ids[ref] = identity_id
                 if (race_id, identity_id) in seen_competitors or (race_id, ref) in seen_refs:
                     raise ValueError(f"Duplicate standings competitor: {ref} at race {race_id}")
                 seen_competitors.add((race_id, identity_id))
@@ -112,6 +117,8 @@ def championships(tables, races, seasons, drivers, constructors, errors, optiona
                 except ValueError:
                     optional_errors.append({"file": filename, "line": line, "field": "wins"})
                     wins = None
+                per_race[kind][race_id].append({"id": ref, "position": position, "name": name,
+                                                "points": points, **({"code": clean(identity.get("code"))} if kind == "drivers" else {})})
                 if race_id == final_races[year]["sourceRaceId"]:
                     snapshots[kind][year].append({
                         "id": ref, "position": position, "name": name,
@@ -121,7 +128,7 @@ def championships(tables, races, seasons, drivers, constructors, errors, optiona
                     })
             except (KeyError, ValueError, InvalidOperation) as error:
                 errors.append(f"{filename}:{line}: {error}")
-    output = {}
+    output, progression = {}, {}
     for year, final in final_races.items():
         for kind in ("drivers", "constructors"):
             if kind == "constructors" and year < 1958:
@@ -137,7 +144,25 @@ def championships(tables, races, seasons, drivers, constructors, errors, optiona
             "drivers": sorted(snapshots["drivers"][year], key=lambda row: (row["position"], row["id"])),
             "constructors": sorted(snapshots["constructors"][year], key=lambda row: (row["position"], row["id"])),
         }
-    return output
+        history = {"schemaVersion": 1, "constructorsContested": year >= 1958, "drivers": [], "constructors": [], "rounds": []}
+        for race in sorted(seasons[year], key=lambda row: row["round"]):
+            snapshot = {"round": race["round"], "sourceRaceId": race["sourceRaceId"]}
+            for kind in ("drivers", "constructors"):
+                rows = sorted(per_race[kind][race["sourceRaceId"]], key=lambda row: (row["position"], row["id"]))
+                if not rows and (kind == "drivers" or year >= 1958):
+                    errors.append(f"Missing {kind} snapshot for season {year}, round={race['round']}, raceId={race['sourceRaceId']}")
+                elif rows and not any(row["position"] == 1 for row in rows):
+                    errors.append(f"{kind} snapshot for season {year}, raceId={race['sourceRaceId']} must have a position 1 leader")
+                snapshot[kind] = [[row["id"], row["position"], row["points"]] for row in rows]
+            history["rounds"].append(snapshot)
+        for kind in ("drivers", "constructors"):
+            identities = {row["id"]: {"id": row["id"], "name": row["name"],
+                                      **({"code": row["code"]} if row.get("code") else {})}
+                          for race in seasons[year] for row in per_race[kind][race["sourceRaceId"]]}
+            ordered = [row["id"] for row in output[year][kind]]
+            history[kind] = [identities[ref] for ref in ordered + sorted(identities.keys() - set(ordered))]
+        progression[year] = history
+    return output, progression
 
 
 def careers(tables, races, seasons, snapshots, drivers, constructors, errors, optional_errors):
@@ -357,7 +382,7 @@ def generate(archive, output):
             })
         except (KeyError, ValueError) as error:
             errors.append(f"races.csv raceId={race_id}: {error}")
-    championship_by_year = championships(tables, races, seasons, drivers, constructors, errors, optional_errors)
+    championship_by_year, progression_by_year = championships(tables, races, seasons, drivers, constructors, errors, optional_errors)
     career_indexes = careers(tables, races, seasons, championship_by_year, drivers, constructors, errors, optional_errors)
     if errors:
         raise ValueError("Core archive integrity errors; no assets written:\n" + "\n".join(errors))
@@ -387,7 +412,8 @@ def generate(archive, output):
         (output / name).write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     for season, rows in sorted(seasons.items()):
         write_json(f"{season}.json", {"schemaVersion": 1, "season": season, "source": SOURCE,
-                                   "races": sorted(rows, key=lambda r: r["round"]), "championship": championship_by_year[season]})
+                                   "races": sorted(rows, key=lambda r: r["round"]), "championship": championship_by_year[season],
+                                   "progression": progression_by_year[season]})
     for kind, index in career_indexes.items():
         write_json("driver_careers.json" if kind == "drivers" else "constructor_careers.json", index)
     write_json("seasons.json", manifest)

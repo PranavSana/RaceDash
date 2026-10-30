@@ -61,6 +61,18 @@ class RaceCatalogRepository(context: Context) {
         }
     }
 
+    suspend fun progression(season: CatalogSeason, category: ProgressionCategory, resolver: ProfileIdentityResolver?, refresh: Boolean = false): ChampionshipProgression = withContext(Dispatchers.IO) {
+        if (!refresh && season.season < activeSeason) lock.withLock { cache[season.season]?.progressions?.get(category) }?.let { return@withContext it }
+        val loaded = if (season.season <= 2022) {
+            val data = assets.open("historical/${season.season}.json").bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+            parseLegacyProgression(season, data, category)
+        } else historical.progression(season, category, requireNotNull(resolver), refresh)
+        if (season.season < activeSeason) lock.withLock {
+            cache[season.season]?.let { cache[season.season] = it.copy(progressions = it.progressions + (category to loaded)) }
+        }
+        loaded
+    }
+
     suspend fun race(id: String): CatalogRaceDetail {
         val identity = requireNotNull(RaceIdentity.parse(id)) { "Invalid race identity" }
         val season = season(identity.season)

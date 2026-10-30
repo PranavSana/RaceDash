@@ -186,7 +186,7 @@ fun App(
     val accountViewModel: AccountViewModel = viewModel()
     val catalogViewModel: RaceCatalogViewModel = viewModel(factory = communityFactory {
         RaceCatalogViewModel(dashboardViewModel.raceCatalog, dashboardViewModel.enrichedRaces,
-            dashboardViewModel.resultsByRound, dashboardViewModel.calendarResult)
+            dashboardViewModel.resultsByRound, dashboardViewModel.calendarResult, dashboardViewModel.careerProfiles, dashboardViewModel.driverStandings)
     })
     fun openCatalogRace(id: String) {
         val identity = RaceIdentity.parse(id) ?: return

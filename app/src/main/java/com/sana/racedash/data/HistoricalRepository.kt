@@ -126,6 +126,11 @@ class HistoricalRepository internal constructor(private val client: OpenF1Client
         }
     }
 
+    suspend fun progression(season: CatalogSeason, category: ProgressionCategory, resolver: ProfileIdentityResolver, refresh: Boolean = false): ChampionshipProgression =
+        client.validatedBatch(season.season < FirebaseRepository.ACTIVE_SEASON) { fetch ->
+            loadOpenF1Progression(season, category, resolver) { path -> fetch(path, refresh || (season.season == FirebaseRepository.ACTIVE_SEASON && path.startsWith("sessions?"))) }
+        }
+
     private fun lastNumber(v: Any?): Double? = when (v) {
         is Number -> v.toDouble()
         is JSONArray -> (0 until v.length()).mapNotNull { (v.opt(it) as? Number)?.toDouble() }.lastOrNull()

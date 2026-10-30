@@ -136,7 +136,8 @@ data class ChampionshipSwingEntry(
     val team:          String = "",
     val pointsStart:   Double = 0.0,
     val pointsCurrent: Double = 0.0,
-    val pointsGained:  Double = 0.0
+    val pointsGained:  Double = 0.0,
+    val hasSnapshot: Boolean = false
 )
 
 data class ChampionshipSwingData(
@@ -477,7 +478,8 @@ class FirebaseRepository {
                                             team          = d.child("team").getValue(String::class.java) ?: "",
                                             pointsStart   = d.child("pointsStart").getValue(Double::class.java) ?: 0.0,
                                             pointsCurrent = d.child("pointsCurrent").getValue(Double::class.java) ?: 0.0,
-                                            pointsGained  = d.child("pointsGained").getValue(Double::class.java) ?: 0.0
+                                            pointsGained  = d.child("pointsGained").getValue(Double::class.java) ?: 0.0,
+                                            hasSnapshot = d.child("pointsCurrent").getValue(Double::class.java)?.isFinite() == true
                                         )
                                     } catch (e: Exception) { null }
                                 }

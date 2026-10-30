@@ -60,3 +60,5 @@ Exact persistent-cache scope: added `data/OpenF1DiskCache.kt`, JVM tests `OpenF1
 The offline phase also passed after restarting the emulator itself. A stale emulator System UI dialog was dismissed before that rerun, and the final unobstructed offline capture was inspected; persisted data survived the restart and network remained disabled during the assertions.
 
 Career profiles now open from championship rows using canonical identities. The generated career indexes, modern/current source split, statistic definitions and curated Facts are documented in [career-data.md](career-data.md).
+
+[Championship Progression](championship-progression.md) adds official per-round points snapshots between standings and the calendar, with the existing source cutoff and shared cache.
