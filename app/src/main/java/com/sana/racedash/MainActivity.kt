@@ -48,6 +48,7 @@ import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.data.RaceIdentity
 import com.sana.racedash.data.ProfileKind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.sana.racedash.ui.theme.RaceDashTheme
 import com.sana.racedash.ui.theme.AccentRed
@@ -197,7 +198,7 @@ fun App(
     val profileScope = rememberCoroutineScope()
     val profileMessages = remember { SnackbarHostState() }
     fun openProfile(kind: ProfileKind, value: String, canonicalId: String? = null) {
-        profileScope.launch {
+        profileScope.launch(Dispatchers.Main.immediate) {
             try {
                 val identity = if (kind == ProfileKind.DRIVER) {
                     val driver = get2026Drivers().firstOrNull { it.code.equals(value, true) }

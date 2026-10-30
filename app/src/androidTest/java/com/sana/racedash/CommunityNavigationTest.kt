@@ -91,26 +91,28 @@ class CommunityNavigationTest {
 
     @Test fun calendarPickerHistoricalClassificationAndRecentShortcut() {
         tab("Races").performClick()
+        var selectedYear = 2026
         for (year in listOf(1950, 1998, 2022)) {
-            ui.onNodeWithText("Calendar", substring = true).performClick()
+            ui.onNodeWithText("$selectedYear Season").performClick()
             waitText("Choose season")
             capture("picker-$year")
             ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(year.toString()))
             ui.onAllNodesWithText(year.toString()).onLast().performClick()
-            waitText("$year Calendar")
-            ui.waitUntil(10_000) { ui.onAllNodesWithText("British", substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() || ui.onAllNodesWithText("Bahrain", substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() || ui.onAllNodesWithText("Australian", substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-            capture("calendar-$year")
+            selectedYear = year
+            waitText("$year Season")
             val first = if (year == 1950) "British" else if (year == 1998) "Australian" else "Bahrain"
+            ui.onNodeWithTag("season-content").performScrollToNode(hasText(first, substring = true))
+            capture("calendar-$year")
             ui.onNodeWithText(first, substring = true).performClick()
             waitText("Podium")
             capture("history-$year")
             ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Classification", ignoreCase = true))
             ui.onNodeWithText("Classification", ignoreCase = true).assertExists()
             ui.onNodeWithContentDescription("Back").performClick()
-            waitText("$year Calendar")
+            waitText("$year Season")
         }
         ui.onNodeWithText("2026", useUnmergedTree = true).performClick()
-        waitText("2026 Calendar")
+        waitText("2026 Season")
     }
     @Test fun everyConstructorOpensItsOwnDetailAndReturnsToTeams() {
         tab("Teams").performClick()
@@ -120,7 +122,7 @@ class CommunityNavigationTest {
             ui.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
             capture("team-list-${team.id}")
             ui.onNode(matcher).performClick()
-            waitText("Season points")
+            ui.waitUntil(20_000) { ui.onAllNodesWithTag("career-name").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             tab("Teams").assertIsSelected()
             ui.onNodeWithText(ConstructorBrand.resolve(team.id).displayName).assertExists()
             capture("team-hero-${team.id}")
@@ -158,9 +160,12 @@ class CommunityNavigationTest {
         tab("Drivers").performClick()
         waitText("Antonelli")
         ui.onNodeWithText("Antonelli").performClick()
-        waitText("Season points")
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("career-name").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        ui.onNodeWithTag("career-name").assertTextContains("Antonelli", substring = true)
         tab("Drivers").assertIsSelected()
         capture("driver-detail")
+        ui.onNodeWithContentDescription("Back").performClick()
+        tab("Drivers").assertIsSelected()
 
     }
 
