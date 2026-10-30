@@ -126,6 +126,9 @@ class HistoricalRepository internal constructor(private val client: OpenF1Client
         }
     }
 
+    suspend fun headToHead(season: CatalogSeason, standings: SeasonChampionship?, resolver: ProfileIdentityResolver, refresh: Boolean = false): H2HSeason =
+        client.validatedBatch(true) { fetch -> loadOpenF1HeadToHead(season, standings, resolver) { path -> fetch(path, refresh) } }
+
     suspend fun progression(season: CatalogSeason, category: ProgressionCategory, resolver: ProfileIdentityResolver, refresh: Boolean = false): ChampionshipProgression =
         client.validatedBatch(season.season < FirebaseRepository.ACTIVE_SEASON) { fetch ->
             loadOpenF1Progression(season, category, resolver) { path -> fetch(path, refresh || (season.season == FirebaseRepository.ACTIVE_SEASON && path.startsWith("sessions?"))) }

@@ -61,6 +61,15 @@ class RaceCatalogRepository(context: Context) {
         }
     }
 
+    /** Completed seasons only; the active season is built from live BFF state by [h2hFromCurrent]. Standings may fail independently. */
+    suspend fun headToHead(year: Int, resolver: ProfileIdentityResolver, refresh: Boolean = false): H2HSeason {
+        require(year < activeSeason) { "Use live data for the active season" }
+        val season = season(year, refresh)
+        val standings = try { championship(season, refresh) } catch (e: kotlin.coroutines.cancellation.CancellationException) { throw e } catch (_: Exception) { null }
+        return if (season.races.all { it.source == RaceCatalogSource.KAGGLE_LEGACY }) h2hFromArchive(season, standings)
+        else historical.headToHead(season, standings, resolver, refresh)
+    }
+
     suspend fun progression(season: CatalogSeason, category: ProgressionCategory, resolver: ProfileIdentityResolver?, refresh: Boolean = false): ChampionshipProgression = withContext(Dispatchers.IO) {
         if (!refresh && season.season < activeSeason) lock.withLock { cache[season.season]?.progressions?.get(category) }?.let { return@withContext it }
         val loaded = if (season.season <= 2022) {
