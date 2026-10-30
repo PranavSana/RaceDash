@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sana.racedash.ui.share.shareText
 import com.sana.racedash.data.*
 import com.sana.racedash.ui.components.RDState
 import com.sana.racedash.ui.components.RDTopBar
@@ -59,11 +61,16 @@ internal fun CareerProfileRoute(
         is Result.Error -> ProfileRouteStatus(kind, onBack, "Profile unavailable", current.message, retryProfile)
         is Result.Success -> {
             val career = current.data.profile
+            val context = LocalContext.current
+            val share = {
+                val target = if (kind == ProfileKind.DRIVER) DeepLinkTarget.Driver(career.identity.id) else DeepLinkTarget.Team(career.identity.id)
+                shareText(context, DeepLink.shareText(target, career.identity.name))
+            }
             val code = career.identity.code?.takeIf { candidate -> get2026Drivers().any { it.code.equals(candidate, true) } }
             when {
                 kind == ProfileKind.DRIVER && career.active && code != null -> DriverProfileScreen(
                     driverCode = code, viewModel = viewModel, onBack = onBack, onCompareClick = onCompare,
-                    career = career, onRetry = retryProfile, onCareerDriver = onDriver, onCareerConstructor = onConstructor)
+                    career = career, onRetry = retryProfile, onCareerDriver = onDriver, onCareerConstructor = onConstructor, onShare = share)
                 kind == ProfileKind.CONSTRUCTOR && current.data.currentTeam != null -> {
                     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
                     val results by viewModel.resultsByRound.collectAsStateWithLifecycle()
@@ -73,9 +80,9 @@ internal fun CareerProfileRoute(
                     TeamDetailScreen(team = current.data.currentTeam, races = races, constructorStandings = constructors,
                         driverStandings = drivers, resultsByRound = results, profiles = images,
                         onDriverClick = onCurrentDriver, onBack = onBack, career = career, onRetry = retryProfile,
-                        onCareerDriver = onDriver, onCareerConstructor = onConstructor)
+                        onCareerDriver = onDriver, onCareerConstructor = onConstructor, onShare = share)
                 }
-                else -> CareerProfileScreen(career, onBack, retryProfile, onDriver, onConstructor)
+                else -> CareerProfileScreen(career, onBack, retryProfile, onDriver, onConstructor, onShare = share)
             }
         }
     }

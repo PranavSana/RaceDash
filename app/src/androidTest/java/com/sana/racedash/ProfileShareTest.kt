@@ -1,0 +1,30 @@
+package com.sana.racedash
+
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import com.sana.racedash.data.CareerProfile
+import com.sana.racedash.data.ProfileIdentity
+import com.sana.racedash.data.ProfileKind
+import com.sana.racedash.ui.theme.RaceDashTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class ProfileShareTest {
+    @get:Rule val ui = createComposeRule()
+    private fun profile(kind: ProfileKind) = CareerProfile(kind, ProfileIdentity("some_id", "Some Name"), emptyList(),
+        coverageLabel = "Test", complete = true)
+
+    private fun check(kind: ProfileKind, label: String) {
+        var shares = 0
+        ui.setContent { RaceDashTheme { Surface { CareerProfileScreen(profile(kind), onBack = {}, onShare = { shares++ }) } } }
+        ui.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
+        assertEquals(1, shares)
+    }
+
+    @Test fun driverShareActionIsLabelledAndInvokesCallback() = check(ProfileKind.DRIVER, "Share driver")
+    @Test fun teamShareActionIsLabelledAndInvokesCallback() = check(ProfileKind.CONSTRUCTOR, "Share team")
+}

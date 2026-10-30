@@ -40,7 +40,8 @@ fun DriverProfileScreen(
     career: CareerProfile? = null,
     onRetry: () -> Unit = {},
     onCareerDriver: (String) -> Unit = {},
-    onCareerConstructor: (String) -> Unit = {}
+    onCareerConstructor: (String) -> Unit = {},
+    onShare: (() -> Unit)? = null
 ) {
     val standings by viewModel.driverStandings.collectAsStateWithLifecycle()
     val resultsByRound by viewModel.resultsByRound.collectAsStateWithLifecycle()
@@ -105,7 +106,7 @@ fun DriverProfileScreen(
     )
     CareerProfileScreen(
         profile = resolvedCareer, onBack = onBack, onRetry = onRetry,
-        onDriver = onCareerDriver, onConstructor = onCareerConstructor,
+        onDriver = onCareerDriver, onConstructor = onCareerConstructor, onShare = onShare,
         imageUrls = profile?.headshots.orEmpty(),
         currentSummary = {
             Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 20.dp)) {

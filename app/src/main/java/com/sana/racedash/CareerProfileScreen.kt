@@ -36,7 +36,8 @@ fun CareerProfileScreen(
     onConstructor: (String) -> Unit = {},
     imageUrls: List<String> = emptyList(),
     currentSummary: @Composable () -> Unit = {},
-    currentDetails: @Composable () -> Unit = {}
+    currentDetails: @Composable () -> Unit = {},
+    onShare: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var allSeasons by rememberSaveable(profile.identity.id) { mutableStateOf(false) }
@@ -55,7 +56,8 @@ fun CareerProfileScreen(
         }
     }
     Column(Modifier.fillMaxSize()) {
-        RDTopBar(if (profile.kind == ProfileKind.DRIVER) "Driver profile" else "Constructor profile", onBack)
+        RDTopBar(if (profile.kind == ProfileKind.DRIVER) "Driver profile" else "Constructor profile", onBack,
+            onShare = onShare, shareLabel = if (profile.kind == ProfileKind.DRIVER) "Share driver" else "Share team")
         LazyColumn(
             modifier = Modifier.fillMaxSize().testTag("career-content"),
             contentPadding = PaddingValues(bottom = 40.dp)

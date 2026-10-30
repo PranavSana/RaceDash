@@ -214,11 +214,11 @@ fun App(
     }
 
     LaunchedEffect(pendingWidgetIntent) {
-        RaceDeepLink.fromIntent(pendingWidgetIntent)?.let { identity ->
+        DeepLink.fromIntent(pendingWidgetIntent)?.let { target ->
             // Reset to Home first so Back after a link (including a second link) is always Home.
             selectedTab = BottomTab.HOME
             navController.popBackStack("home", inclusive = false)
-            openCatalogRace(identity.id)
+            navController.navigate(DeepLink.route(target, dashboardViewModel.raceCatalog.activeSeason))
             onWidgetIntentConsumed()
             return@LaunchedEffect
         }
@@ -387,7 +387,7 @@ fun App(
                     },
                     onShare = {
                         val identity = RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round)
-                        shareText(context, RaceDeepLink.shareText(identity, race.name))
+                        shareText(context, DeepLink.shareText(DeepLinkTarget.Race(identity), race.name))
                     },
                     useLocalTime = useLocalTime,
                     onBack = { navController.popBackStack() }

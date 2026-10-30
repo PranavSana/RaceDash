@@ -51,12 +51,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Race links only: racedash://race/<YYYY-RR-gp>. The path is validated strictly in RaceDeepLink. -->
+            <!-- Custom-scheme links: racedash://<race|driver|team>/<canonicalId>. The path is validated strictly in DeepLink. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="racedash" android:host="race" />
+                <data android:scheme="racedash" />
+                <data android:host="race" />
+                <data android:host="driver" />
+                <data android:host="team" />
             </intent-filter>
 
             <meta-data

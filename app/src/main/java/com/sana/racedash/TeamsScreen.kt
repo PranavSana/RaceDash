@@ -168,7 +168,8 @@ fun TeamDetailScreen(
     career: CareerProfile? = null,
     onRetry: () -> Unit = {},
     onCareerDriver: (String) -> Unit = {},
-    onCareerConstructor: (String) -> Unit = {}
+    onCareerConstructor: (String) -> Unit = {},
+    onShare: (() -> Unit)? = null
 ) {
     // Get standing from Firebase constructor standings
     val brand = ConstructorBrand.resolve(team.id)
@@ -205,7 +206,7 @@ fun TeamDetailScreen(
     )
     CareerProfileScreen(
         profile = resolvedCareer, onBack = onBack, onRetry = onRetry,
-        onDriver = onCareerDriver, onConstructor = onCareerConstructor,
+        onDriver = onCareerDriver, onConstructor = onCareerConstructor, onShare = onShare,
         currentSummary = {
             Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 20.dp)) {
                 RDLabel("Current season")
