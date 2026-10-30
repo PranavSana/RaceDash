@@ -26,6 +26,8 @@ fun RacesScreen(
     viewModel: RaceCatalogViewModel,
     onRaceClick: (CatalogRace) -> Unit,
     onShare: ((Int) -> Unit)? = null,
+    onDriverStanding: (ChampionshipStanding) -> Unit = {},
+    onConstructorStanding: (ChampionshipStanding) -> Unit = {},
     discovery: HistoricalDiscoveryViewModel? = null,
     onHistoricRace: (String) -> Unit = {}
 ) {
@@ -43,14 +45,21 @@ fun RacesScreen(
             }
         }
         if (seasonError != null) RDState("Season list unavailable", seasonError.orEmpty(), viewModel::loadSeasons)
+        // Only a historical season subscribes to standings; the active season's championship lives on Drivers.
+        val championship = if (season < viewModel.repository.activeSeason) viewModel.championship.collectAsStateWithLifecycle().value else null
         RacesSeasonContent(season, calendar, filter, { filter = it }, viewModel::retry, onRaceClick,
+            championship, viewModel::retryChampionship, onDriverStanding, onConstructorStanding,
             discoverHistory = discovery?.let { vm -> { val archive by vm.archive.collectAsStateWithLifecycle(); DiscoverHistoryRow(archive, vm::open, { vm.randomRaceId()?.let(onHistoricRace) }, vm::load) } })
     }
     if (discovery != null) HistoricalDiscoveryHost(discovery, onHistoricRace)
     if (picker) SeasonPicker(seasons, season, viewModel::select) { picker = false }
 }
 
-/** The Races tab is the race calendar (then history discovery). Championship standings and progression live on Drivers. */
+/**
+ * The active season is the race calendar, then history discovery; its championship lives on Drivers. A historical season
+ * ([championship] != null) leads with its official final standings, then the calendar, then history discovery.
+ * Championship progression is never shown here; it stays under the current Drivers standings.
+ */
 @Composable
 internal fun RacesSeasonContent(
     season: Int,
@@ -59,11 +68,32 @@ internal fun RacesSeasonContent(
     onFilterChange: (Int) -> Unit,
     retryCalendar: () -> Unit,
     onRaceClick: (CatalogRace) -> Unit,
+    championship: Result<SeasonChampionship>? = null,
+    retryChampionship: () -> Unit = {},
+    onDriverStanding: (ChampionshipStanding) -> Unit = {},
+    onConstructorStanding: (ChampionshipStanding) -> Unit = {},
     discoverHistory: (@Composable () -> Unit)? = null
 ) {
+    var selectedTab by rememberSaveable(season) { mutableIntStateOf(0) }
+    var driversExpanded by rememberSaveable(season) { mutableStateOf(false) }
+    var constructorsExpanded by rememberSaveable(season) { mutableStateOf(false) }
     val selectedCalendar = if (calendar is Result.Success && calendar.data.season != season) Result.Loading else calendar
+    val selectedChampionship = if (championship is Result.Success && championship.data.season != season) Result.Loading else championship
     val listState = key(season) { rememberLazyListState() }
     LazyColumn(Modifier.fillMaxSize().testTag("season-content"), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        when (val state = selectedChampionship) {
+            null -> Unit
+            Result.Loading -> item(key = "championship-loading", contentType = "championship-message") {
+                ChampionshipStatus("Loading championship", "Loading the selected season's standings.")
+            }
+            is Result.Error -> item(key = "championship-error", contentType = "championship-message") {
+                ChampionshipStatus("Championship unavailable", state.message, retryChampionship)
+            }
+            is Result.Success -> seasonChampionshipItems(state.data, selectedTab,
+                if (selectedTab == 0) driversExpanded else constructorsExpanded,
+                { selectedTab = it }, { if (selectedTab == 0) driversExpanded = it else constructorsExpanded = it },
+                onDriverStanding, onConstructorStanding)
+        }
         when (val state = selectedCalendar) {
             Result.Loading -> item(key = "calendar-loading", contentType = "calendar-state") { RDState("Loading calendar", "Loading the selected season.") }
             is Result.Error -> item(key = "calendar-error", contentType = "calendar-state") { RDState("Calendar unavailable", state.message, retryCalendar) }
@@ -76,8 +106,10 @@ internal fun RacesSeasonContent(
                     val nextId = if (currentRaces.isEmpty()) null else nextHomeRace(currentRaces, LocalDateTime.now())?.id
                     val visible = races.filter { filter == 0 || if (filter == 1) !it.completed else it.completed }
                     item(key = "calendar-heading", contentType = "calendar-heading") {
-                        Column(Modifier.padding(top = 8.dp)) {
-                            RDLabel("Race calendar", Modifier.semantics { heading() })
+                        // Under a historical championship the calendar is separated by a hairline; otherwise it opens the screen.
+                        Column(Modifier.padding(top = if (championship != null) 24.dp else 8.dp)) {
+                            if (championship != null) HorizontalDivider(color = RD.hair)
+                            RDLabel("Race calendar", Modifier.padding(top = if (championship != null) 16.dp else 0.dp).semantics { heading() })
                             Caption("$done / ${races.size} rounds complete", Modifier.padding(top = 5.dp))
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 races.forEach { race ->
@@ -106,6 +138,15 @@ internal fun RacesSeasonContent(
             Column(Modifier.padding(top = 16.dp)) { HorizontalDivider(color = RD.hair, modifier = Modifier.padding(bottom = 12.dp)); discoverHistory() }
         }
         item(key = "season-bottom-space", contentType = "spacer") { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun ChampionshipStatus(title: String, detail: String, retry: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Text(title, color = RD.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Caption(detail, Modifier.padding(top = 6.dp), maxLines = Int.MAX_VALUE)
+        if (retry != null) TextButton(onClick = retry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Retry championship", color = RD.ink) }
     }
 }
 

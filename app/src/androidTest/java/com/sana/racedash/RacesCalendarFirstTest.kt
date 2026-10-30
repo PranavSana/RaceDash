@@ -2,6 +2,8 @@ package com.sana.racedash
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -15,7 +17,10 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-/** Races is the race calendar: it starts with it, hosts no championship content, and History discovery follows it. */
+/**
+ * Races order by season kind. Active season: calendar, then history discovery (its championship is on Drivers).
+ * Historical season: official final standings, then calendar, then history discovery. Progression is never in Races.
+ */
 class RacesCalendarFirstTest {
     @get:Rule val ui = createComposeRule()
 
@@ -23,25 +28,43 @@ class RacesCalendarFirstTest {
         RaceIdentity(year, 1), "Australian Grand Prix", LocalDate.of(year, 3, 17),
         CatalogCircuit("albert_park", "Albert Park", "Melbourne", "Australia"), RaceCatalogSource.KAGGLE_LEGACY, true)))
 
-    private fun check(year: Int) {
+    private fun standings(year: Int) = SeasonChampionship(year, true,
+        listOf("Alpha Driver", "Bravo Driver").mapIndexed { i, name -> ChampionshipStanding("d$i", i + 1, name, team = "Team $i", points = "${100 - i * 10}", wins = 3 - i) },
+        listOf("Team 0", "Team 1").mapIndexed { i, name -> ChampionshipStanding("t$i", i + 1, name, points = "${150 - i * 20}") },
+        constructorsContested = true, snapshotRound = 1)
+
+    private fun show(year: Int, championship: SeasonChampionship?) {
         ui.setContent {
-            RaceDashTheme { Surface(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize()) {
-                    RacesSeasonContent(year, Result.Success(calendar(year)), 0, {}, {}, {}, discoverHistory = { Text("Discover slot", Modifier.testTag("discover")) })
-                }
-            } }
+            // Tall host: every lazy item is composed, so section positions can be compared directly.
+            RaceDashTheme { Surface(Modifier.fillMaxSize()) { Box(Modifier.requiredHeight(5000.dp)) {
+                RacesSeasonContent(year, Result.Success(calendar(year)), 0, {}, {}, {}, championship?.let { Result.Success(it) },
+                    discoverHistory = { Text("Discover slot", Modifier.testTag("discover")) })
+            } } }
         }
-        ui.onNodeWithText("RACE CALENDAR").assertIsDisplayed()
-        listOf("Championship progression", "Standings", "Constructors", "Drivers").forEach { ui.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
         ui.onNodeWithTag("championship-progression").assertDoesNotExist()
-        // One race keeps everything on screen, so vertical positions show the order: calendar, then its race, then discovery.
-        val calendarTop = ui.onNodeWithText("RACE CALENDAR").getUnclippedBoundsInRoot().top
-        val raceTop = ui.onNodeWithText("Australian", substring = true).getUnclippedBoundsInRoot().top
-        val discoverTop = ui.onNodeWithTag("discover").getUnclippedBoundsInRoot().top
-        assertTrue("calendar heading first", calendarTop < raceTop)
-        assertTrue("History discovery must follow the calendar", raceTop < discoverTop)
+        ui.onAllNodesWithText("Championship progression", substring = true).assertCountEquals(0)
     }
 
-    @Test fun activeSeasonStartsWithTheCalendar() = check(2026)
-    @Test fun historicalSeasonStartsWithTheCalendar() = check(2025)
+    private fun top(text: String) = ui.onNodeWithText(text, substring = true).getUnclippedBoundsInRoot().top
+
+    @Test fun activeSeasonShowsCalendarThenDiscoveryAndNoStandings() {
+        show(2026, null)
+        ui.onNodeWithText("RACE CALENDAR").assertExists()
+        listOf("Standings", "Constructors", "World Champion", "Championship leader").forEach { ui.onAllNodesWithText(it, substring = true, ignoreCase = true).assertCountEquals(0) }
+        assertTrue("calendar first", top("RACE CALENDAR") < top("Australian"))
+        assertTrue("discovery after calendar", top("Australian") < ui.onNodeWithTag("discover").getUnclippedBoundsInRoot().top)
+    }
+
+    @Test fun historicalSeasonShowsStandingsThenCalendarThenDiscovery() {
+        show(2025, standings(2025))
+        ui.onNodeWithTag("driver-champion").assertTextEquals("Alpha Driver")
+        ui.onNode(hasText("Constructors") and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).assertExists()
+        val champion = ui.onNodeWithTag("driver-champion").getUnclippedBoundsInRoot().top
+        val calendarTop = top("RACE CALENDAR")
+        val race = top("Australian")
+        val discover = ui.onNodeWithTag("discover").getUnclippedBoundsInRoot().top
+        assertTrue("standings first", champion < calendarTop)
+        assertTrue("calendar second", calendarTop < race && race < discover)
+        assertTrue("discovery last", calendarTop < discover)
+    }
 }
