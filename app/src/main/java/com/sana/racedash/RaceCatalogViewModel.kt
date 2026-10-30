@@ -72,17 +72,21 @@ class RaceCatalogViewModel(
     fun selectProgressionCategory(category: ProgressionCategory) { progressionCategoryState.value = category }
     fun retryProgression() { progressionRetry.update { it + 1 } }
 
+    // A season requested (e.g. by a deep link) before the season list has loaded is applied once it does.
+    private var requested: Int? = null
     init { loadSeasons() }
     fun loadSeasons() {
         viewModelScope.launch {
             try {
                 available.value = repository.availableSeasons()
                 indexFailure.value = null
+                requested?.takeIf { it in available.value }?.let { selected.value = it }
+                requested = null
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { indexFailure.value = "Couldn’t load the season list." }
         }
     }
-    fun select(year: Int) { if (year in available.value) selected.value = year }
+    fun select(year: Int) { if (year in available.value) { selected.value = year; requested = null } else requested = year }
     fun retry() { retryVersion.update { it + 1 } }
     fun retryChampionship() { championshipRetry.update { it + 1 } }
 }

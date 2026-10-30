@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter
 fun RacesScreen(
     viewModel: RaceCatalogViewModel,
     onRaceClick: (CatalogRace) -> Unit,
+    onShare: ((Int) -> Unit)? = null,
     onDriverStanding: (ChampionshipStanding) -> Unit = {},
     onConstructorStanding: (ChampionshipStanding) -> Unit = {}
 ) {
@@ -38,7 +39,7 @@ fun RacesScreen(
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var picker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("$season Season", onTitleClick = { picker = true })
+        RDTopBar("$season Season", onTitleClick = { picker = true }, onShare = onShare?.let { share -> { share(season) } }, shareLabel = "Share season")
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(seasons.take(4), key = { it }, contentType = { "season-shortcut" }) { year ->
                 PillButton("$year", { viewModel.select(year) }, primary = season == year, selected = season == year)

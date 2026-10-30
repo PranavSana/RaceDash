@@ -60,6 +60,7 @@
                 <data android:host="race" />
                 <data android:host="driver" />
                 <data android:host="team" />
+                <data android:host="season" />
             </intent-filter>
 
             <meta-data

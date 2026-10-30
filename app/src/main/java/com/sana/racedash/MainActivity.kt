@@ -218,7 +218,10 @@ fun App(
             // Reset to Home first so Back after a link (including a second link) is always Home.
             selectedTab = BottomTab.HOME
             navController.popBackStack("home", inclusive = false)
-            navController.navigate(DeepLink.route(target, dashboardViewModel.raceCatalog.activeSeason))
+            if (target is DeepLinkTarget.Season) {
+                selectedTab = BottomTab.RACES
+                catalogViewModel.select(target.year)
+            } else DeepLink.route(target, dashboardViewModel.raceCatalog.activeSeason)?.let { navController.navigate(it) }
             onWidgetIntentConsumed()
             return@LaunchedEffect
         }
@@ -313,6 +316,7 @@ fun App(
                             BottomTab.RACES   -> RacesScreen(
                                 viewModel = catalogViewModel,
                                 onRaceClick = { openCatalogRace(it.id) },
+                                onShare = { year -> shareText(context, DeepLink.shareText(DeepLinkTarget.Season(year), "")) },
                                 onDriverStanding = { openProfile(ProfileKind.DRIVER, it.name, it.id) },
                                 onConstructorStanding = { openProfile(ProfileKind.CONSTRUCTOR, it.name, it.id) }
                             )

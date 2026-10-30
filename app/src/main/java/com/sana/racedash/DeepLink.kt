@@ -8,6 +8,7 @@ sealed interface DeepLinkTarget {
     data class Race(val identity: RaceIdentity) : DeepLinkTarget
     data class Driver(val id: String) : DeepLinkTarget
     data class Team(val id: String) : DeepLinkTarget
+    data class Season(val year: Int) : DeepLinkTarget
 }
 
 /**
@@ -18,11 +19,14 @@ object DeepLink {
     private const val PREFIX = "racedash://"
     // Career-profile IDs (e.g. max_verstappen, red_bull, modern-oliver-bearman): never needs URL-encoding.
     private val PROFILE_ID = Regex("[a-z0-9][a-z0-9_-]{0,63}")
+    private val YEAR = Regex("[0-9]{4}")
+    private val SEASONS = 1950..2100 // same lower bound as RaceIdentity; whether a season has data is the Races tab's job
 
     fun build(target: DeepLinkTarget): String = PREFIX + when (target) {
         is DeepLinkTarget.Race -> "race/${target.identity.id}"
         is DeepLinkTarget.Driver -> "driver/${target.id}"
         is DeepLinkTarget.Team -> "team/${target.id}"
+        is DeepLinkTarget.Season -> "season/${target.year}"
     }
 
     fun parse(link: String?): DeepLinkTarget? {
@@ -33,6 +37,7 @@ object DeepLink {
             "race" -> RaceIdentity.parse(id)?.let(DeepLinkTarget::Race)
             "driver" -> id.takeIf(PROFILE_ID::matches)?.let(DeepLinkTarget::Driver)
             "team" -> id.takeIf(PROFILE_ID::matches)?.let(DeepLinkTarget::Team)
+            "season" -> id.takeIf(YEAR::matches)?.toInt()?.takeIf { it in SEASONS }?.let(DeepLinkTarget::Season)
             else -> null
         }
     }
@@ -43,11 +48,12 @@ object DeepLink {
 
     fun fromIntent(intent: Intent?): DeepLinkTarget? = fromIntentParts(intent?.action, intent?.dataString)
 
-    /** Existing nav route for a target; active-vs-historical race routing lives in [raceRoute]. */
-    fun route(target: DeepLinkTarget, activeSeason: Int): String = when (target) {
+    /** Existing nav route for a target; active-vs-historical race routing lives in [raceRoute]. A season has no route: it is a Races-tab selection. */
+    fun route(target: DeepLinkTarget, activeSeason: Int): String? = when (target) {
         is DeepLinkTarget.Race -> raceRoute(target.identity, activeSeason)
         is DeepLinkTarget.Driver -> ProfileRoutes.DRIVER.replace("{id}", target.id)
         is DeepLinkTarget.Team -> ProfileRoutes.CONSTRUCTOR.replace("{id}", target.id)
+        is DeepLinkTarget.Season -> null
     }
 
     /** [name] is the visible race/profile name; blank falls back to a generic label, never "null". */
@@ -57,6 +63,7 @@ object DeepLink {
             is DeepLinkTarget.Race -> "${title.ifEmpty { "Round ${target.identity.round}" }} — RaceDash ${target.identity.season} Round ${target.identity.round}"
             is DeepLinkTarget.Driver -> "${title.ifEmpty { "Driver" }} — RaceDash driver profile"
             is DeepLinkTarget.Team -> "${title.ifEmpty { "Team" }} — RaceDash team profile"
+            is DeepLinkTarget.Season -> "${target.year} Season — RaceDash season overview"
         }
         return "$headline\n${build(target)}"
     }

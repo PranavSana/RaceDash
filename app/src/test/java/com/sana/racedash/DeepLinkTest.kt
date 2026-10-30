@@ -117,6 +117,39 @@ class DeepLinkTest {
         listOf(miami, verstappen, redBull).forEach { assertNoJunk(DeepLink.shareText(it, " ")) }
     }
 
+    @Test fun seasonLinkBuildsParsesAndRoundTrips() {
+        val s2026 = DeepLinkTarget.Season(2026)
+        assertEquals("racedash://season/2026", DeepLink.build(s2026))
+        assertEquals(s2026, DeepLink.parse("racedash://season/2026"))
+        listOf(1950, 2019, 2026, 2100).map(DeepLinkTarget::Season).forEach { assertEquals(it, DeepLink.parse(DeepLink.build(it))) }
+        // other targets are unaffected by the new one
+        assertEquals(miami, DeepLink.parse("racedash://race/2026-05-gp"))
+        assertEquals(verstappen, DeepLink.parse("racedash://driver/max_verstappen"))
+        assertEquals(redBull, DeepLink.parse("racedash://team/red_bull"))
+    }
+
+    @Test fun malformedSeasonYearsAreRejected() {
+        listOf("racedash://season/", "racedash://season", "racedash://season/26", "racedash://season/02026",
+            "racedash://season/20x6", "racedash://season/+2026", "racedash://season/-2026", "racedash://season/1949",
+            "racedash://season/2101", "racedash://season/0000", "racedash://season/2026/", "racedash://season/2026/extra",
+            "racedash://season/2026?x=1", "racedash://season/2026-05-gp", "racedash://season/ 2026", "racedash://season/２０２６",
+            "racedash://seasons/2026", "racedash://race/2026"
+        ).forEach { assertNull("should reject: $it", DeepLink.parse(it)) }
+    }
+
+    @Test fun seasonHasNoNavRouteBecauseItIsARacesTabSelection() {
+        assertNull(DeepLink.route(DeepLinkTarget.Season(2026), activeSeason = 2026))
+        assertNull(DeepLink.route(DeepLinkTarget.Season(2019), activeSeason = 2026))
+        assertEquals(DeepLinkTarget.Season(2019), DeepLink.fromIntentParts(view, "racedash://season/2019"))
+        assertNull(DeepLink.fromIntentParts(null, "racedash://season/2019"))
+    }
+
+    @Test fun seasonShareTextIsYearContextPlusCanonicalLink() {
+        val text = DeepLink.shareText(DeepLinkTarget.Season(2019), "")
+        assertEquals("2019 Season — RaceDash season overview\nracedash://season/2019", text)
+        assertNoJunk(text)
+    }
+
     private fun assertNoJunk(text: String) {
         assertFalse(text.contains("null"))
         assertFalse(text.contains("{") || text.contains("}"))

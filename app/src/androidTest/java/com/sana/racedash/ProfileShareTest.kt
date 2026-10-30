@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import com.sana.racedash.data.CareerProfile
 import com.sana.racedash.data.ProfileIdentity
 import com.sana.racedash.data.ProfileKind
+import com.sana.racedash.ui.components.RDTopBar
 import com.sana.racedash.ui.theme.RaceDashTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -22,6 +23,14 @@ class ProfileShareTest {
         var shares = 0
         ui.setContent { RaceDashTheme { Surface { CareerProfileScreen(profile(kind), onBack = {}, onShare = { shares++ }) } } }
         ui.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
+        assertEquals(1, shares)
+    }
+
+    // RacesScreen needs a full RaceCatalogViewModel, so the season action is checked on the exact top bar it renders.
+    @Test fun seasonTopBarShareActionIsLabelledAndInvokesCallback() {
+        var shares = 0
+        ui.setContent { RaceDashTheme { Surface { RDTopBar("2026 Season", onShare = { shares++ }, shareLabel = "Share season") } } }
+        ui.onNodeWithContentDescription("Share season").assertIsDisplayed().performClick()
         assertEquals(1, shares)
     }
 
