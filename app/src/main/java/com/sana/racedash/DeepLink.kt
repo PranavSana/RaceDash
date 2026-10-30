@@ -13,17 +13,22 @@ sealed interface DeepLinkTarget {
 }
 
 /**
- * One place that builds, parses, routes and shares external links (`racedash://<kind>/<canonicalId>`).
+ * One place that builds, parses, routes and shares external links. Two spellings of the same
+ * `<kind>/<canonicalId>` path are accepted: `racedash://<kind>/<id>` and `https://racedash99.web.app/<kind>/<id>`.
  * Parsing is strict on purpose — anything that is not exactly this form is rejected, never guessed.
  */
 object DeepLink {
-    private const val PREFIX = "racedash://"
+    private const val CUSTOM = "racedash://"
+    private const val WEB = "https://racedash99.web.app/"
+    // ponytail: flip to true only after Hosting is deployed with assetlinks.json carrying the distribution
+    // signing SHA-256 (see hosting/); until then shared https links would land on a "Site Not Found" page.
+    private const val SHARE_HTTPS = false
     // Career-profile IDs (e.g. max_verstappen, red_bull, modern-oliver-bearman): never needs URL-encoding.
     private val PROFILE_ID = Regex("[a-z0-9][a-z0-9_-]{0,63}")
     private val YEAR = Regex("[0-9]{4}")
     private val SEASONS = 1950..2100 // same lower bound as RaceIdentity; whether a season has data is the Races tab's job
 
-    fun build(target: DeepLinkTarget): String = PREFIX + when (target) {
+    private fun path(target: DeepLinkTarget): String = when (target) {
         is DeepLinkTarget.Race -> "race/${target.identity.id}"
         is DeepLinkTarget.Driver -> "driver/${target.id}"
         is DeepLinkTarget.Team -> "team/${target.id}"
@@ -31,8 +36,21 @@ object DeepLink {
         is DeepLinkTarget.Community -> "community/${target.identity.id}"
     }
 
+    fun build(target: DeepLinkTarget): String = CUSTOM + path(target)
+    fun buildHttps(target: DeepLinkTarget): String = WEB + path(target)
+
+    /** The link put into outgoing share text. */
+    fun shareLink(target: DeepLinkTarget): String = if (SHARE_HTTPS) buildHttps(target) else build(target)
+
     fun parse(link: String?): DeepLinkTarget? {
-        val parts = link?.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.split('/') ?: return null
+        val rest = link?.let {
+            when {
+                it.startsWith(CUSTOM) -> it.removePrefix(CUSTOM)
+                it.startsWith(WEB) -> it.removePrefix(WEB)
+                else -> null
+            }
+        } ?: return null
+        val parts = rest.split('/')
         if (parts.size != 2) return null
         val id = parts[1]
         return when (parts[0]) {
@@ -72,7 +90,7 @@ object DeepLink {
                 if (title.isEmpty()) "RaceDash Community — $season Round $round" else "$title — RaceDash Community $season Round $round"
             }
         }
-        return "$headline\n${build(target)}"
+        return "$headline\n${shareLink(target)}"
     }
 }
 

@@ -64,6 +64,21 @@
                 <data android:host="community" />
             </intent-filter>
 
+            <!-- HTTPS App Links: https://racedash99.web.app/<kind>/<canonicalId>. Exact host, https only, no wildcards.
+                 Verification needs hosting/.well-known/assetlinks.json to carry the distribution signing SHA-256. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="racedash99.web.app" />
+                <data android:pathPrefix="/race/" />
+                <data android:pathPrefix="/driver/" />
+                <data android:pathPrefix="/team/" />
+                <data android:pathPrefix="/season/" />
+                <data android:pathPrefix="/community/" />
+            </intent-filter>
+
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />

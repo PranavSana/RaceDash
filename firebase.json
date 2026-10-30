@@ -29,13 +29,29 @@
     "public": "legal-site/public",
     "ignore": [
       "firebase.json",
-      "**/.*",
+      "**/.!(well-known)*",
       "**/node_modules/**"
     ],
     "predeploy": [
       "python3 tools/generate_legal_site.py --release"
     ],
+    "rewrites": [
+      { "source": "/race/**", "destination": "/open.html" },
+      { "source": "/driver/**", "destination": "/open.html" },
+      { "source": "/team/**", "destination": "/open.html" },
+      { "source": "/season/**", "destination": "/open.html" },
+      { "source": "/community/**", "destination": "/open.html" }
+    ],
     "headers": [
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
       {
         "source": "**",
         "headers": [

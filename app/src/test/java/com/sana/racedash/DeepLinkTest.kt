@@ -184,6 +184,64 @@ class DeepLinkTest {
         assertNoJunk(DeepLink.shareText(target, ""))
     }
 
+    private val everyTarget = listOf(
+        miami, verstappen, redBull, DeepLinkTarget.Season(2019), DeepLinkTarget.Community(RaceIdentity(2026, 5)),
+        DeepLinkTarget.Race(RaceIdentity(2019, 7)), DeepLinkTarget.Community(RaceIdentity(2008, 100))
+    )
+
+    @Test fun httpsUrlsBuildAndParseForEveryTarget() {
+        assertEquals("https://racedash99.web.app/race/2026-05-gp", DeepLink.buildHttps(miami))
+        assertEquals("https://racedash99.web.app/driver/max_verstappen", DeepLink.buildHttps(verstappen))
+        assertEquals("https://racedash99.web.app/team/red_bull", DeepLink.buildHttps(redBull))
+        assertEquals("https://racedash99.web.app/season/2019", DeepLink.buildHttps(DeepLinkTarget.Season(2019)))
+        assertEquals("https://racedash99.web.app/community/2026-05-gp", DeepLink.buildHttps(DeepLinkTarget.Community(RaceIdentity(2026, 5))))
+        everyTarget.forEach { assertEquals(it, DeepLink.parse(DeepLink.buildHttps(it))) }
+    }
+
+    @Test fun httpsAndCustomSchemeResolveToTheSameInternalTarget() {
+        everyTarget.forEach { target ->
+            assertEquals(DeepLink.parse(DeepLink.build(target)), DeepLink.parse(DeepLink.buildHttps(target)))
+            assertEquals(DeepLink.route(target, 2026), DeepLink.parse(DeepLink.buildHttps(target))?.let { DeepLink.route(it, 2026) })
+            assertEquals(target, DeepLink.fromIntentParts(view, DeepLink.buildHttps(target)))
+        }
+    }
+
+    @Test fun wrongHostSchemeOrPathIsRejectedForHttps() {
+        listOf(
+            "http://racedash99.web.app/race/2026-05-gp",                 // cleartext
+            "https://racedash99.firebaseapp.com/race/2026-05-gp",       // other Firebase domain
+            "https://example.com/race/2026-05-gp", "https://racedash99.web.app.evil.com/race/2026-05-gp",
+            "https://evil.com/racedash99.web.app/race/2026-05-gp", "https://racedash99.web.app@evil.com/race/2026-05-gp",
+            "https://user@racedash99.web.app/race/2026-05-gp", "https://racedash99.web.app:8443/race/2026-05-gp",
+            "https://RaceDash99.web.app/race/2026-05-gp", "HTTPS://racedash99.web.app/race/2026-05-gp",
+            "https://racedash99.web.app", "https://racedash99.web.app/", "https://racedash99.web.app/race", "https://racedash99.web.app/race/",
+            "https://racedash99.web.app/race/2026-5-gp", "https://racedash99.web.app/race/2026-05-gp/",
+            "https://racedash99.web.app/race/2026-05-gp/extra", "https://racedash99.web.app/race/2026-05-gp?x=1",
+            "https://racedash99.web.app/race/2026-05-gp#f", "https://racedash99.web.app//race/2026-05-gp",
+            "https://racedash99.web.app/driver/Max_Verstappen", "https://racedash99.web.app/season/26",
+            "https://racedash99.web.app/community/oops", "https://racedash99.web.app/.well-known/assetlinks.json",
+            "https://racedash99.web.app/unknown/x", "https://racedash99.web.app/index.html"
+        ).forEach { assertNull("should reject: $it", DeepLink.parse(it)) }
+    }
+
+    @Test fun customSchemeStillWorksAlongsideHttps() {
+        assertEquals(miami, DeepLink.parse("racedash://race/2026-05-gp"))
+        assertEquals(DeepLinkTarget.Season(2026), DeepLink.parse("racedash://season/2026"))
+    }
+
+    @Test fun shareTextEndsWithExactlyTheCentralShareLinkForEveryTarget() {
+        everyTarget.forEach { target ->
+            val text = DeepLink.shareText(target, "Name")
+            assertEquals(DeepLink.shareLink(target), text.lines().last())
+            assertEquals(2, text.lines().size)
+            assertEquals(target, DeepLink.parse(text.lines().last())) // the shared link always resolves back to the same target
+            assertNoJunk(text)
+        }
+    }
+
+    @Test fun shareLinkIsOneOfTheTwoCanonicalSpellings() =
+        everyTarget.forEach { assertTrue(DeepLink.shareLink(it) in listOf(DeepLink.build(it), DeepLink.buildHttps(it))) }
+
     private fun assertNoJunk(text: String) {
         assertFalse(text.contains("null"))
         assertFalse(text.contains("{") || text.contains("}"))
