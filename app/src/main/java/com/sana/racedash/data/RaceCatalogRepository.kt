@@ -34,6 +34,20 @@ class RaceCatalogRepository(context: Context) {
         }
     }
 
+    @Volatile private var archiveCache: List<ArchiveRace>? = null
+
+    /**
+     * Every bundled 1950–2022 race as a light row for history discovery. Parsed once off the main thread; it deliberately
+     * bypasses the three-season UI cache so scanning the archive never evicts the season the user is reading.
+     */
+    suspend fun archive(): List<ArchiveRace> = withContext(Dispatchers.IO) {
+        archiveCache ?: run {
+            val source = lock.withLock { manifest() }
+            val years = source.getJSONArray("seasons").let { values -> (0 until values.length()).map { values.getInt(it) } }
+            years.flatMap { archiveRaces(legacy(it, source)) }.also { archiveCache = it }
+        }
+    }
+
     /** The legacy/modern cutoff lives here, not in Composables. Current data always comes from the BFF. */
     suspend fun season(year: Int, refresh: Boolean = false): CatalogSeason = withContext(Dispatchers.IO) {
         lock.withLock { cache[year] }?.takeIf { !refresh || year < OPENF1_FIRST_SEASON }?.let { return@withContext it }

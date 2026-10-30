@@ -187,6 +187,7 @@ fun App(
         RaceCatalogViewModel(dashboardViewModel.raceCatalog, dashboardViewModel.enrichedRaces,
             dashboardViewModel.resultsByRound, dashboardViewModel.calendarResult, dashboardViewModel.careerProfiles, dashboardViewModel.driverStandings)
     })
+    val discoveryViewModel: HistoricalDiscoveryViewModel = viewModel(factory = communityFactory { HistoricalDiscoveryViewModel(dashboardViewModel.raceCatalog) })
     fun openCatalogRace(id: String) {
         val identity = RaceIdentity.parse(id) ?: return
         navController.navigate(raceRoute(identity, dashboardViewModel.raceCatalog.activeSeason))
@@ -288,14 +289,16 @@ fun App(
                                 onDriver = { openProfile(ProfileKind.DRIVER, it) },
                                 onTeam = { openProfile(ProfileKind.CONSTRUCTOR, it) },
                                 onCompare = { navController.navigate("head_to_head") },
-                                onAwards = { navController.navigate("season_awards") }
+                                onAwards = { navController.navigate("season_awards") },
+                                discovery = discoveryViewModel, onHistoricRace = ::openCatalogRace
                             )
                             BottomTab.RACES   -> RacesScreen(
                                 viewModel = catalogViewModel,
                                 onRaceClick = { openCatalogRace(it.id) },
                                 onShare = { year -> shareText(context, DeepLink.shareText(DeepLinkTarget.Season(year), "")) },
                                 onDriverStanding = { openProfile(ProfileKind.DRIVER, it.name, it.id) },
-                                onConstructorStanding = { openProfile(ProfileKind.CONSTRUCTOR, it.name, it.id) }
+                                onConstructorStanding = { openProfile(ProfileKind.CONSTRUCTOR, it.name, it.id) },
+                                discovery = discoveryViewModel, onHistoricRace = ::openCatalogRace
                             )
                             BottomTab.DRIVERS -> DriversScreen(
                                 onDriverClick = { driver -> openProfile(ProfileKind.DRIVER, driver.code) },

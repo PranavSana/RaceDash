@@ -38,7 +38,8 @@ internal fun nextHomeSession(race: Race, now: LocalDateTime): Session? =
 
 @Composable
 fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers: () -> Unit, onTeams: () -> Unit,
-                 onDriver: (String) -> Unit, onTeam: (String) -> Unit, onCompare: () -> Unit, onAwards: () -> Unit) {
+                 onDriver: (String) -> Unit, onTeam: (String) -> Unit, onCompare: () -> Unit, onAwards: () -> Unit,
+                 discovery: HistoricalDiscoveryViewModel? = null, onHistoricRace: (String) -> Unit = {}) {
     val online = rememberRDOnline()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val calendar by viewModel.calendarResult.collectAsStateWithLifecycle()
@@ -91,10 +92,15 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             item(key = "explore") {
                 SectionHeader("Explore")
                 HomeExploreRow(onCompare, onAwards)
+                if (discovery != null) {
+                    val day by discovery.day.collectAsStateWithLifecycle()
+                    day?.takeIf { it.items.isNotEmpty() }?.let { HistoryEntryRow(it, { discovery.open(DiscoverySheet.Moment) }, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) }
+                }
                 DataFreshness(updated)
             }
         }
     }
+    if (discovery != null) HistoricalDiscoveryHost(discovery, onHistoricRace)
 }
 
 @Composable private fun HomeHero(race: Race) {

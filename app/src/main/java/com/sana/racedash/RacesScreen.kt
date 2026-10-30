@@ -27,7 +27,9 @@ fun RacesScreen(
     onRaceClick: (CatalogRace) -> Unit,
     onShare: ((Int) -> Unit)? = null,
     onDriverStanding: (ChampionshipStanding) -> Unit = {},
-    onConstructorStanding: (ChampionshipStanding) -> Unit = {}
+    onConstructorStanding: (ChampionshipStanding) -> Unit = {},
+    discovery: HistoricalDiscoveryViewModel? = null,
+    onHistoricRace: (String) -> Unit = {}
 ) {
     val calendar by viewModel.calendar.collectAsStateWithLifecycle()
     val championship by viewModel.championship.collectAsStateWithLifecycle()
@@ -46,8 +48,10 @@ fun RacesScreen(
             }
         }
         if (seasonError != null) RDState("Season list unavailable", seasonError.orEmpty(), viewModel::loadSeasons)
-        RacesSeasonContent(season, calendar, championship, filter, { filter = it }, viewModel::retry, viewModel::retryChampionship, onRaceClick, onDriverStanding, onConstructorStanding, progression, progressionCategory, viewModel::selectProgressionCategory, viewModel::retryProgression)
+        RacesSeasonContent(season, calendar, championship, filter, { filter = it }, viewModel::retry, viewModel::retryChampionship, onRaceClick, onDriverStanding, onConstructorStanding, progression, progressionCategory, viewModel::selectProgressionCategory, viewModel::retryProgression,
+            discoverHistory = discovery?.let { vm -> { val archive by vm.archive.collectAsStateWithLifecycle(); DiscoverHistoryRow(archive, vm::open, { vm.randomRaceId()?.let(onHistoricRace) }, vm::load) } })
     }
+    if (discovery != null) HistoricalDiscoveryHost(discovery, onHistoricRace)
     if (picker) SeasonPicker(seasons, season, viewModel::select) { picker = false }
 }
 
@@ -67,7 +71,8 @@ internal fun RacesSeasonContent(
     progression: Result<ChampionshipProgression>? = null,
     progressionCategory: ProgressionCategory = ProgressionCategory.DRIVERS,
     onProgressionCategory: (ProgressionCategory) -> Unit = {},
-    retryProgression: () -> Unit = {}
+    retryProgression: () -> Unit = {},
+    discoverHistory: (@Composable () -> Unit)? = null
 ) {
     var selectedTab by rememberSaveable(season) { mutableIntStateOf(0) }
     var driversExpanded by rememberSaveable(season) { mutableStateOf(false) }
@@ -76,6 +81,7 @@ internal fun RacesSeasonContent(
     val selectedChampionship = if (championship is Result.Success && championship.data.season != season) Result.Loading else championship
     val listState = key(season) { rememberLazyListState() }
     LazyColumn(Modifier.fillMaxSize().testTag("season-content"), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        if (discoverHistory != null) item(key = "discover-history", contentType = "discover-history") { discoverHistory() }
         when (val state = selectedChampionship) {
             Result.Loading -> item(key = "championship-loading", contentType = "championship-message") {
                 ChampionshipStatus("Loading championship", "Loading the selected season's standings.")
