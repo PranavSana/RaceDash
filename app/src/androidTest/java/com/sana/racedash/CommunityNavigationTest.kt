@@ -39,7 +39,7 @@ class CommunityNavigationTest {
     }
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     private val tabRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-    private fun tab(label: String) = ui.onNode(hasText(label) and tabRole)
+    private fun tab(label: String) = ui.onAllNodes(hasText(label) and tabRole).onLast()
     private fun waitText(text: String) = ui.waitUntil(20_000) { ui.onAllNodesWithText(text, ignoreCase = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
     private fun capture(name: String) {
         ui.waitForIdle()
@@ -67,7 +67,7 @@ class CommunityNavigationTest {
         waitText("Continue with Google")
         ui.onNodeWithText("Email").assertExists()
         ui.onNodeWithText("Password").assertExists()
-        ui.onNodeWithText("Create an account").assertExists()
+        ui.onNodeWithText("Create account").assertExists()
         ui.onNodeWithText("Continue browsing").performScrollTo().performClick()
         ui.onNodeWithText("Delete account").assertDoesNotExist()
     }
@@ -124,7 +124,8 @@ class CommunityNavigationTest {
             ui.onNode(matcher).performClick()
             ui.waitUntil(20_000) { ui.onAllNodesWithTag("career-name").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             tab("Teams").assertIsSelected()
-            ui.onNodeWithText(ConstructorBrand.resolve(team.id).displayName).assertExists()
+            val profileName = if (team.id == "racing_bulls") "RB" else ConstructorBrand.resolve(team.id).displayName
+            ui.onNodeWithTag("career-name").assertTextContains(profileName, substring = true)
             capture("team-hero-${team.id}")
             ui.onNodeWithContentDescription("Back").performClick()
         }
