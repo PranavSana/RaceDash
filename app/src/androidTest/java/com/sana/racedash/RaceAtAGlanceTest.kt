@@ -31,6 +31,14 @@ class RaceAtAGlanceTest {
         RaceResult(2, "RUS", "George Russell", "Mercedes", "", "18", 2, "Finished"),
         RaceResult(3, "HAM", "Lewis Hamilton", "Ferrari", "", "15", 3, "Finished")))
 
+    private fun enrichedRecap() = requireNotNull(computeRaceRecap(race, results.copy(
+        qualiResults = listOf(QualiResult(1, "RUS", "George Russell", "Mercedes")),
+        telemetry = TelemetryData(fastestLaps = listOf(FastestLapData(1, "HAM", "Lewis Hamilton", "Ferrari", "1:27.123", 42)),
+            overtakes = OvertakesSummary(30, listOf(TopOvertaker("ANT", "Andrea Kimi Antonelli", "Mercedes", 8))),
+            weather = WeatherSummary(44.5, wasWetRace = true, hasWetRace = true),
+            raceControl = listOf(RaceControlIncident(10, "SafetyCar", "", "SAFETY CAR DEPLOYED"))),
+        championshipSwing = ChampionshipSwingData(listOf(ChampionshipSwingEntry("ANT", "Andrea Kimi Antonelli", "Mercedes", 100.0, 125.0, 25.0, true, true))))))
+
     @Test fun completedRaceShowsGlanceBeforeDetailedClassificationAndKeepsTabs() {
         ui.setContent { RaceDashTheme(ThemeMode.LIGHT) { Surface { RaceDetailScreen(race, results, onBack = {}) } } }
         ui.onNodeWithText("RACE AT A GLANCE").assertIsDisplayed()
@@ -57,6 +65,12 @@ class RaceAtAGlanceTest {
         ui.onNodeWithText("3 classified finishers", useUnmergedTree = true).assertExists()
         for (label in listOf("Pole", "Fastest lap", "Conditions", "Overtakes", "Race control", "CHAMPIONSHIP IMPACT"))
             ui.onNodeWithText(label, useUnmergedTree = true).assertDoesNotExist()
+        val announcements = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)).fetchSemanticsNodes()
+        assertEquals("Winner, two podium places, supplied grid-based mover and classification", 5, announcements.size)
+        announcements.forEach { node ->
+            assertTrue(node.config[SemanticsProperties.ContentDescription].all { it.isNotBlank() && !it.endsWith(", ") })
+            assertFalse(node.config.contains(SemanticsProperties.Text))
+        }
     }
 
     @Test fun genuineZeroOvertakesAndDryWeatherAreShown() {
@@ -70,13 +84,7 @@ class RaceAtAGlanceTest {
     }
 
     @Test fun completeFactsWrapAt320dpLargeFontAcrossEveryTheme() {
-        val recap = requireNotNull(computeRaceRecap(race, results.copy(
-            qualiResults = listOf(QualiResult(1, "RUS", "George Russell", "Mercedes")),
-            telemetry = TelemetryData(fastestLaps = listOf(FastestLapData(1, "HAM", "Lewis Hamilton", "Ferrari", "1:27.123", 42)),
-                overtakes = OvertakesSummary(30, listOf(TopOvertaker("ANT", "Andrea Kimi Antonelli", "Mercedes", 8))),
-                weather = WeatherSummary(44.5, wasWetRace = true, hasWetRace = true),
-                raceControl = listOf(RaceControlIncident(10, "SafetyCar", "", "SAFETY CAR DEPLOYED"))),
-            championshipSwing = ChampionshipSwingData(listOf(ChampionshipSwingEntry("ANT", "Andrea Kimi Antonelli", "Mercedes", 100.0, 125.0, 25.0, true, true))))))
+        val recap = enrichedRecap()
         var theme by mutableStateOf(ThemeMode.LIGHT)
         var width by mutableIntStateOf(320)
         var scale by mutableFloatStateOf(1.5f)
@@ -103,6 +111,27 @@ class RaceAtAGlanceTest {
                 node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
                 layouts.forEach { assertFalse("$mode / ${size}dp / $font: ${it.layoutInput.text}; width=${it.didOverflowWidth}, height=${it.didOverflowHeight}, size=${it.size}, lines=${it.lineCount}", it.hasVisualOverflow) }
             }
+        }
+    }
+
+    @Test fun factsHaveOneNaturalAnnouncementAndMeaningfulHeadings() {
+        val recap = enrichedRecap().copy(dnfCount = 1, dnsCount = 1, dsqCount = 1)
+        ui.setContent { RaceDashTheme { Surface { RaceAtAGlance(recap) } } }
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        ui.onNode(hasText("RACE AT A GLANCE") and heading).assertExists()
+        ui.onNode(hasText("CHAMPIONSHIP IMPACT") and heading).assertExists()
+        for (speech in listOf(
+            "Andrea Kimi Antonelli, winner, Mercedes",
+            "George Russell, second place, Mercedes",
+            "Lewis Hamilton, third place, Ferrari",
+            "Pole, George Russell, Mercedes",
+            "Fastest lap, Lewis Hamilton, 1 minute 27.123 seconds, lap 42",
+            "Biggest mover, Andrea Kimi Antonelli, gained 3 positions, from position 4 to position 1",
+            "Race, 3 classified finishers, 1 did not finish, 1 did not start, 1 disqualified",
+            "Andrea Kimi Antonelli, gained 25 championship points"
+        )) {
+            ui.onAllNodesWithContentDescription(speech).assertCountEquals(1)
+            ui.onNodeWithContentDescription(speech).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
         }
     }
 }
