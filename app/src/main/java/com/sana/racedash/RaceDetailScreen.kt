@@ -137,6 +137,9 @@ fun RaceDetailScreen(
     useLocalTime: Boolean = true,
     onCommunity: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onAddToCalendar: ((Session) -> Unit)? = null,
+    onShareSchedule: (() -> Unit)? = null,
+    onCopySchedule: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -236,8 +239,29 @@ fun RaceDetailScreen(
                     // SCHEDULE VIEW
                     // ════════════════════════════════════════
 
-                    item { DetailSectionHeader("Weekend Schedule") }
-                    item { Spacer(Modifier.height(4.dp)) }
+                    item {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { DetailSectionHeader("Weekend Schedule") }
+                            // One labelled menu for weekend-level actions instead of a row of icons.
+                            if (!raceIsCompleted && (onShareSchedule != null || onCopySchedule != null)) {
+                                var menu by remember { mutableStateOf(false) }
+                                Box {
+                                    IconButton(onClick = rememberHapticClick(RDHaptic.Tick) { menu = true }, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Filled.MoreVert, "${race.name} schedule actions", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                                    }
+                                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                        onShareSchedule?.let { DropdownMenuItem(text = { Text("Share schedule") }, onClick = { menu = false; it() }) }
+                                        onCopySchedule?.let { DropdownMenuItem(text = { Text("Copy schedule") }, onClick = { menu = false; it() }) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // The time zone is stated once here, not on every row.
+                    item {
+                        Text(RaceWeekend.timeZoneCaption(race, useLocalTime), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                            modifier = Modifier.padding(bottom = 4.dp))
+                    }
 
                     items(sessions.size) { i ->
                         val session = sessions[i]
@@ -253,10 +277,12 @@ fun RaceDetailScreen(
                                     if (canExpand) Modifier.clickable(onClick = rememberHapticClick { onSessionClick(session.name) }) else Modifier
                                 )
                         ) {
+                            val canAddToCalendar = onAddToCalendar != null && (session.status == SessionStatus.SCHEDULED || session.status == SessionStatus.DELAYED)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    // the 48dp calendar button supplies the row's height, keeping rows level
+                                    .padding(start = 16.dp, end = if (canAddToCalendar) 4.dp else 16.dp, top = if (canAddToCalendar) 4.dp else 14.dp, bottom = if (canAddToCalendar) 4.dp else 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Session icon
@@ -282,13 +308,7 @@ fun RaceDetailScreen(
                                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                                     )
                                     Text(
-                                        text = race.gmtOffsetSeconds.let { trackOffset ->
-                                            if (useLocalTime || trackOffset == null) {
-                                                formatDateTime(session.dateTime)
-                                            } else {
-                                                formatDateTime(session.dateTime.toTrackTime(trackOffset)) + " · track time"
-                                            }
-                                        },
+                                        text = formatDateTime(race.gmtOffsetSeconds?.takeIf { !useLocalTime }?.let { session.dateTime.toTrackTime(it) } ?: session.dateTime),
                                         fontSize = 12.sp,
                                         color = if (canExpand)
                                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
@@ -319,6 +339,12 @@ fun RaceDetailScreen(
                                     StatusPill("Done")
                                 } else {
                                     StatusPill("Upcoming")
+                                }
+                                // Only sessions that can still be attended get a calendar action; each is named for screen readers.
+                                if (canAddToCalendar) {
+                                    IconButton(onClick = rememberHapticClick(RDHaptic.Tick) { onAddToCalendar?.invoke(session) }, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Filled.DateRange, "Add ${session.name} to calendar", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                                    }
                                 }
                             }
                         }

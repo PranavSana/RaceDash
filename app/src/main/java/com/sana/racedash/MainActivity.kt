@@ -50,6 +50,8 @@ import com.sana.racedash.data.ProfileKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.sana.racedash.ui.share.addToCalendar
+import com.sana.racedash.ui.share.copyText
 import com.sana.racedash.ui.share.shareText
 import com.sana.racedash.ui.theme.RaceDashTheme
 import com.sana.racedash.ui.theme.AccentRed
@@ -398,6 +400,15 @@ fun App(
                     onShare = {
                         val identity = RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round)
                         shareText(context, DeepLink.shareText(DeepLinkTarget.Race(identity), race.name))
+                    },
+                    onAddToCalendar = { session ->
+                        addToCalendar(context, RaceWeekend.sessionEvent(race, session, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round)))
+                    },
+                    onShareSchedule = {
+                        RaceWeekend.scheduleText(race, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round), useLocalTime)?.let { shareText(context, it) }
+                    },
+                    onCopySchedule = {
+                        RaceWeekend.scheduleText(race, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round), useLocalTime)?.let { copyText(context, "Schedule", it) }
                     },
                     useLocalTime = useLocalTime,
                     onBack = { navController.popBackStack() }

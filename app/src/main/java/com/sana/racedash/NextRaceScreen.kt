@@ -106,8 +106,8 @@ data class Session(
 }
 
 /** Converts a device-local time to the track's own wall clock. */
-fun LocalDateTime.toTrackTime(offsetSeconds: Int): LocalDateTime =
-    atZone(java.time.ZoneId.systemDefault())
+fun LocalDateTime.toTrackTime(offsetSeconds: Int, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): LocalDateTime =
+    atZone(zone)
         .withZoneSameInstant(java.time.ZoneOffset.ofTotalSeconds(offsetSeconds))
         .toLocalDateTime()
 
