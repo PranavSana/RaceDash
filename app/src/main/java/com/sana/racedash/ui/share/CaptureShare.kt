@@ -9,6 +9,14 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 
+fun shareText(context: Context, text: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(intent, "Share via"))
+}
+
 suspend fun shareGraphicsLayer(context: Context, graphicsLayer: GraphicsLayer, fileLabel: String) {
     val imageBitmap = graphicsLayer.toImageBitmap()
     val bitmap: Bitmap = imageBitmap.asAndroidBitmap()

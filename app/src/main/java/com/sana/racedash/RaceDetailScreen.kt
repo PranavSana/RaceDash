@@ -136,6 +136,7 @@ fun RaceDetailScreen(
     onSessionClick: (String) -> Unit = {},
     useLocalTime: Boolean = true,
     onCommunity: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -173,7 +174,7 @@ fun RaceDetailScreen(
     }
 
     Scaffold(
-        topBar = { RDTopBar(if (raceIsCompleted) "Race results" else "Race preview", onBack) },
+        topBar = { RDTopBar(if (raceIsCompleted) "Race results" else "Race preview", onBack, onShare = onShare) },
         containerColor = Color.Transparent
     ) { padding ->
 

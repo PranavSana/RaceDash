@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -63,7 +64,7 @@ fun RDDisplay(text: String, modifier: Modifier = Modifier, size: Int = 58, cente
 }
 
 @Composable
-fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = LocalRDSettings.current, onTitleClick: (() -> Unit)? = null) {
+fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = LocalRDSettings.current, onTitleClick: (() -> Unit)? = null, onShare: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(RD.top, RD.top.copy(alpha = .94f), RD.top.copy(alpha = 0f)))).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
             Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Back", onClick = rememberHapticClick(RDHaptic.Tick, onBack)), Alignment.Center) {
@@ -77,6 +78,11 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() -> Uni
             .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f, fill = false), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (onTitleClick != null) Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 6.dp).size(16.dp), tint = RD.secondary)
+        }
+        if (onShare != null) {
+            Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Share race", onClick = rememberHapticClick(RDHaptic.Tick, onShare)), Alignment.Center) {
+                Box(Modifier.size(38.dp).background(RD.ink.copy(alpha = .10f), RD.Shape), Alignment.Center) { Icon(Icons.Outlined.Share, "Share race", Modifier.size(18.dp), tint = RD.ink) }
+            }
         }
         if (onSettings != null) {
             Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Settings", onClick = rememberHapticClick(RDHaptic.Tick, onSettings)), Alignment.Center) {

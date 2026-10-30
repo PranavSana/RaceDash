@@ -50,6 +50,7 @@ import com.sana.racedash.data.ProfileKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.sana.racedash.ui.share.shareText
 import com.sana.racedash.ui.theme.RaceDashTheme
 import com.sana.racedash.ui.theme.AccentRed
 import com.sana.racedash.ui.components.UpNextBar
@@ -60,7 +61,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingWidgetIntent = intent
+        // Recreation (rotation/process death) must not replay the launch intent's deep link.
+        if (savedInstanceState == null) pendingWidgetIntent = intent
         setContent {
             val dashboardViewModel: DashboardViewModel = viewModel(
                 factory = object : androidx.lifecycle.ViewModelProvider.Factory {
@@ -191,8 +193,7 @@ fun App(
     })
     fun openCatalogRace(id: String) {
         val identity = RaceIdentity.parse(id) ?: return
-        if (identity.season == dashboardViewModel.raceCatalog.activeSeason) navController.navigate("race_detail/${identity.round}")
-        else navController.navigate("catalog_race/$id")
+        navController.navigate(raceRoute(identity, dashboardViewModel.raceCatalog.activeSeason))
     }
     var selectedTab by rememberSaveable { mutableStateOf(BottomTab.HOME) }
     val profileScope = rememberCoroutineScope()
@@ -213,6 +214,14 @@ fun App(
     }
 
     LaunchedEffect(pendingWidgetIntent) {
+        RaceDeepLink.fromIntent(pendingWidgetIntent)?.let { identity ->
+            // Reset to Home first so Back after a link (including a second link) is always Home.
+            selectedTab = BottomTab.HOME
+            navController.popBackStack("home", inclusive = false)
+            openCatalogRace(identity.id)
+            onWidgetIntentConsumed()
+            return@LaunchedEffect
+        }
         val destination = pendingWidgetIntent?.getStringExtra(
             com.sana.racedash.widget.WIDGET_DESTINATION_EXTRA
         )
@@ -375,6 +384,10 @@ fun App(
                     },
                     onSessionClick = { sessionName ->
                         navController.navigate("session_result/${race.id}/$sessionName")
+                    },
+                    onShare = {
+                        val identity = RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round)
+                        shareText(context, RaceDeepLink.shareText(identity, race.name))
                     },
                     useLocalTime = useLocalTime,
                     onBack = { navController.popBackStack() }
