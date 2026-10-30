@@ -296,14 +296,12 @@ fun App(
                                 viewModel = catalogViewModel,
                                 onRaceClick = { openCatalogRace(it.id) },
                                 onShare = { year -> shareText(context, DeepLink.shareText(DeepLinkTarget.Season(year), "")) },
-                                onDriverStanding = { openProfile(ProfileKind.DRIVER, it.name, it.id) },
-                                onConstructorStanding = { openProfile(ProfileKind.CONSTRUCTOR, it.name, it.id) },
                                 discovery = discoveryViewModel, onHistoricRace = ::openCatalogRace
                             )
                             BottomTab.DRIVERS -> DriversScreen(
                                 onDriverClick = { driver -> openProfile(ProfileKind.DRIVER, driver.code) },
                                 onHeadToHeadClick = { navController.navigate("head_to_head") },
-                                viewModel = dashboardViewModel
+                                viewModel = dashboardViewModel, seasonCatalog = catalogViewModel
                             )
                             BottomTab.TEAMS   -> TeamsScreen(
                                 onTeamClick = { team -> openProfile(ProfileKind.CONSTRUCTOR, team.id) },

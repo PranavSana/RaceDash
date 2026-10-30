@@ -26,15 +26,10 @@ fun RacesScreen(
     viewModel: RaceCatalogViewModel,
     onRaceClick: (CatalogRace) -> Unit,
     onShare: ((Int) -> Unit)? = null,
-    onDriverStanding: (ChampionshipStanding) -> Unit = {},
-    onConstructorStanding: (ChampionshipStanding) -> Unit = {},
     discovery: HistoricalDiscoveryViewModel? = null,
     onHistoricRace: (String) -> Unit = {}
 ) {
     val calendar by viewModel.calendar.collectAsStateWithLifecycle()
-    val championship by viewModel.championship.collectAsStateWithLifecycle()
-    val progression by viewModel.progression.collectAsStateWithLifecycle()
-    val progressionCategory by viewModel.progressionCategory.collectAsStateWithLifecycle()
     val season by viewModel.selectedSeason.collectAsStateWithLifecycle()
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
     val seasonError by viewModel.seasonError.collectAsStateWithLifecycle()
@@ -48,55 +43,27 @@ fun RacesScreen(
             }
         }
         if (seasonError != null) RDState("Season list unavailable", seasonError.orEmpty(), viewModel::loadSeasons)
-        RacesSeasonContent(season, calendar, championship, filter, { filter = it }, viewModel::retry, viewModel::retryChampionship, onRaceClick, onDriverStanding, onConstructorStanding, progression, progressionCategory, viewModel::selectProgressionCategory, viewModel::retryProgression,
+        RacesSeasonContent(season, calendar, filter, { filter = it }, viewModel::retry, onRaceClick,
             discoverHistory = discovery?.let { vm -> { val archive by vm.archive.collectAsStateWithLifecycle(); DiscoverHistoryRow(archive, vm::open, { vm.randomRaceId()?.let(onHistoricRace) }, vm::load) } })
     }
     if (discovery != null) HistoricalDiscoveryHost(discovery, onHistoricRace)
     if (picker) SeasonPicker(seasons, season, viewModel::select) { picker = false }
 }
 
-/** Calendar and championship are independent: either can remain useful while the other retries. */
+/** The Races tab is the race calendar (then history discovery). Championship standings and progression live on Drivers. */
 @Composable
 internal fun RacesSeasonContent(
     season: Int,
     calendar: Result<CatalogSeason>,
-    championship: Result<SeasonChampionship>,
     filter: Int,
     onFilterChange: (Int) -> Unit,
     retryCalendar: () -> Unit,
-    retryChampionship: () -> Unit,
     onRaceClick: (CatalogRace) -> Unit,
-    onDriverStanding: (ChampionshipStanding) -> Unit = {},
-    onConstructorStanding: (ChampionshipStanding) -> Unit = {},
-    progression: Result<ChampionshipProgression>? = null,
-    progressionCategory: ProgressionCategory = ProgressionCategory.DRIVERS,
-    onProgressionCategory: (ProgressionCategory) -> Unit = {},
-    retryProgression: () -> Unit = {},
     discoverHistory: (@Composable () -> Unit)? = null
 ) {
-    var selectedTab by rememberSaveable(season) { mutableIntStateOf(0) }
-    var driversExpanded by rememberSaveable(season) { mutableStateOf(false) }
-    var constructorsExpanded by rememberSaveable(season) { mutableStateOf(false) }
     val selectedCalendar = if (calendar is Result.Success && calendar.data.season != season) Result.Loading else calendar
-    val selectedChampionship = if (championship is Result.Success && championship.data.season != season) Result.Loading else championship
     val listState = key(season) { rememberLazyListState() }
     LazyColumn(Modifier.fillMaxSize().testTag("season-content"), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
-        if (discoverHistory != null) item(key = "discover-history", contentType = "discover-history") { discoverHistory() }
-        when (val state = selectedChampionship) {
-            Result.Loading -> item(key = "championship-loading", contentType = "championship-message") {
-                ChampionshipStatus("Loading championship", "Loading the selected season's standings.")
-            }
-            is Result.Error -> item(key = "championship-error", contentType = "championship-message") {
-                ChampionshipStatus("Championship unavailable", state.message, retryChampionship)
-            }
-            is Result.Success -> seasonChampionshipItems(state.data, selectedTab,
-                if (selectedTab == 0) driversExpanded else constructorsExpanded,
-                { selectedTab = it }, { if (selectedTab == 0) driversExpanded = it else constructorsExpanded = it },
-                onDriverStanding, onConstructorStanding)
-        }
-        if (progression != null) item(key = "championship-progression", contentType = "championship-progression") {
-            ChampionshipProgressionSection(season, progressionCategory, progression, onProgressionCategory, retryProgression)
-        }
         when (val state = selectedCalendar) {
             Result.Loading -> item(key = "calendar-loading", contentType = "calendar-state") { RDState("Loading calendar", "Loading the selected season.") }
             is Result.Error -> item(key = "calendar-error", contentType = "calendar-state") { RDState("Calendar unavailable", state.message, retryCalendar) }
@@ -109,9 +76,8 @@ internal fun RacesSeasonContent(
                     val nextId = if (currentRaces.isEmpty()) null else nextHomeRace(currentRaces, LocalDateTime.now())?.id
                     val visible = races.filter { filter == 0 || if (filter == 1) !it.completed else it.completed }
                     item(key = "calendar-heading", contentType = "calendar-heading") {
-                        Column(Modifier.padding(top = 24.dp)) {
-                            HorizontalDivider(color = RD.hair)
-                            RDLabel("Race calendar", Modifier.padding(top = 16.dp).semantics { heading() })
+                        Column(Modifier.padding(top = 8.dp)) {
+                            RDLabel("Race calendar", Modifier.semantics { heading() })
                             Caption("$done / ${races.size} rounds complete", Modifier.padding(top = 5.dp))
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 races.forEach { race ->
@@ -135,16 +101,11 @@ internal fun RacesSeasonContent(
                 }
             }
         }
+        // History discovery follows the calendar; it never sits above it.
+        if (discoverHistory != null) item(key = "discover-history", contentType = "discover-history") {
+            Column(Modifier.padding(top = 16.dp)) { HorizontalDivider(color = RD.hair, modifier = Modifier.padding(bottom = 12.dp)); discoverHistory() }
+        }
         item(key = "season-bottom-space", contentType = "spacer") { Spacer(Modifier.height(24.dp)) }
-    }
-}
-
-@Composable
-private fun ChampionshipStatus(title: String, detail: String, retry: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        Text(title, color = RD.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        Caption(detail, Modifier.padding(top = 6.dp), maxLines = Int.MAX_VALUE)
-        if (retry != null) TextButton(onClick = retry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Retry championship", color = RD.ink) }
     }
 }
 

@@ -90,7 +90,7 @@ fun get2026Drivers(): List<Driver> = listOf(
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit, viewModel: DashboardViewModel) {
+fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit, viewModel: DashboardViewModel, seasonCatalog: RaceCatalogViewModel? = null) {
     val live by viewModel.driverStandings.collectAsStateWithLifecycle()
     val state by viewModel.standingsResult.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
@@ -155,6 +155,13 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
                         }
                     }
                 }
+            }
+            // Championship progression follows the complete standings list; the Races tab no longer hosts it.
+            if (seasonCatalog != null) item(key = "championship-progression", contentType = "championship-progression") {
+                val progression by seasonCatalog.progression.collectAsStateWithLifecycle()
+                val category by seasonCatalog.progressionCategory.collectAsStateWithLifecycle()
+                ChampionshipProgressionSection(com.sana.racedash.data.FirebaseRepository.ACTIVE_SEASON, category, progression,
+                    seasonCatalog::selectProgressionCategory, seasonCatalog::retryProgression)
             }
             item { DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value); Spacer(Modifier.height(24.dp)) }
         }

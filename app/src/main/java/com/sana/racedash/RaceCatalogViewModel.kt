@@ -57,7 +57,16 @@ class RaceCatalogViewModel(
     val championship: StateFlow<Result<SeasonChampionship>> = championshipStates(calendar, selected, championshipRetry, repository::championship)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
-    val progression = progressionStates(calendar, selected, progressionCategoryState, progressionRetry,
+    /** Drivers owns the championship, so progression always follows the active season, whatever season Races has selected. */
+    private val activeCalendar: Flow<Result<CatalogSeason>> = combine(currentRaces, currentResults, currentCalendar) { races, results, calendar ->
+        when {
+            races.isNotEmpty() || calendar is Result.Success -> Result.Success(repository.current(races, results))
+            calendar is Result.Error -> Result.Error("Couldn’t load the current calendar. Check your connection.")
+            else -> Result.Loading
+        }
+    }
+
+    val progression = progressionStates(activeCalendar, flowOf(repository.activeSeason), progressionCategoryState, progressionRetry,
         combine(currentResults, currentDriverStandings, currentRaces) { results, standings, races ->
             results to Result.Success(bffProgressionOrder(repository.activeSeason, standings,
                 races.isNotEmpty() && races.all { it.status == SessionStatus.COMPLETED }))
