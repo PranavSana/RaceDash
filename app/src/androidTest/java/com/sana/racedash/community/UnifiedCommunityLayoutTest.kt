@@ -59,7 +59,7 @@ class UnifiedCommunityLayoutTest {
         ui.onNodeWithContentDescription("Upvote comment").assertDoesNotExist()
         ui.onNodeWithContentDescription("Downvote comment").assertDoesNotExist()
         ui.onNodeWithText("316 replies").assertExists()
-        for (description in listOf("Reply to @RaceFan", "Comment options")) {
+        for (description in listOf("Reply to @RaceFan", "Review options")) {
             val bounds = ui.onNodeWithContentDescription(description).performScrollTo().getBoundsInRoot()
             assertTrue("$description must fit $width dp", bounds.left.value >= 0 && bounds.right.value <= width + .5f)
         }
@@ -75,8 +75,8 @@ class UnifiedCommunityLayoutTest {
         ui.onAllNodesWithText(review.text).assertCountEquals(0)
         ui.onAllNodesWithText("@RaceFan").assertCountEquals(0)
         ui.onNodeWithText("Content from a blocked user is hidden.").assertExists()
-        ui.onNodeWithText("Comment removed by moderation").assertExists()
-        ui.onNodeWithText("Comment deleted").assertExists()
+        ui.onNodeWithText("Review removed by moderation").assertExists()
+        ui.onNodeWithText("Review deleted").assertExists()
         ui.onAllNodesWithContentDescription("Upvote comment").assertCountEquals(0)
     }
     @Test fun reviewRootCollapsesAndExpandsWithoutInventingReviewVotes() {
@@ -84,10 +84,10 @@ class UnifiedCommunityLayoutTest {
         var collapsed by mutableStateOf(false)
         content { CommunityReviewThreadRoot(race.id, review, account, owner, collapsed, false,
             {}, {}, {}, { collapsed = true }, { collapsed = false }) }
-        ui.onNodeWithContentDescription("Comment options").performClick()
+        ui.onNodeWithContentDescription("Review options").performClick()
         ui.onNodeWithText("Collapse thread").performClick()
         ui.onNodeWithText(review.text).assertDoesNotExist()
-        ui.onNodeWithText("Expand comment · 316 replies").performClick()
+        ui.onNodeWithText("Expand review · 316 replies").performClick()
         ui.onNodeWithText(review.text).assertExists()
         ui.onNodeWithContentDescription("Upvote comment").assertDoesNotExist()
     }

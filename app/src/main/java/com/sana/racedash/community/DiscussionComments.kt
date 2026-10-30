@@ -58,7 +58,7 @@ internal fun CommentSortControl(sort: CommentSort, onSelect: (CommentSort) -> Un
 /** Rails span the entire row, including actions; storage depth never changes available reading width after level three. */
 @Composable
 internal fun ThreadRail(depth: Int, content: @Composable () -> Unit) {
-    val hair = RD.hair
+    val hair = RD.tertiary.copy(alpha = .35f)
     val visible = depth.coerceIn(0, 3)
     Box(Modifier.fillMaxWidth().drawBehind {
         repeat(visible) { level ->
@@ -73,23 +73,18 @@ internal fun ThreadRail(depth: Int, content: @Composable () -> Unit) {
 internal fun CommunityCommentRow(
     comment: CommunityComment, depth: Int, blocked: Boolean, collapsed: Boolean, expanded: Boolean,
     voting: CommentVotingState, canInteract: Boolean, onReply: () -> Unit, onVote: (CommentVote) -> Unit,
-    onToggle: () -> Unit, rating: Double? = null, showVotes: Boolean = true, options: @Composable () -> Unit,
+    onToggle: () -> Unit, rating: Double? = null, showVotes: Boolean = true, tags: List<String> = emptyList(), options: @Composable () -> Unit,
 ) {
     val hidden = blocked || comment.deleted || comment.hidden
     val username = when { blocked -> "Blocked user"; comment.deleted || comment.hidden -> "Community comment"; else -> "@${comment.username}" }
-    val initial = if (hidden) "–" else comment.username.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "•"
     val time = commentAge(comment.createdMillis, System.currentTimeMillis())
     ThreadRail(depth) {
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics { isTraversalGroup = true }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(24.dp).background(RD.ink.copy(alpha = .07f), CircleShape).clearAndSetSemantics {}, Alignment.Center) {
-                    Text(initial, color = RD.secondary, style = MaterialTheme.typography.labelMedium)
-                }
-                Spacer(Modifier.width(6.dp))
-                Text(username, color = RD.secondary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f))
+                Text(authorLine(username, if (hidden) emptyList() else tags), color = RD.secondary, style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium, maxLines = 2, modifier = Modifier.weight(1f))
                 if (!hidden) Text("$time${if (comment.updatedMillis > comment.createdMillis) " · edited" else ""}",
-                    color = RD.secondary, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 4.dp))
+                    color = RD.secondary, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 8.dp))
             }
             if (depth > 3) Caption("Reply in this thread · level ${depth + 1}", maxLines = Int.MAX_VALUE)
             if (collapsed) {
@@ -102,6 +97,7 @@ internal fun CommunityCommentRow(
                 Text(when { blocked -> "Content from a blocked user is hidden."; comment.hidden -> "Comment removed by moderation";
                     comment.deleted -> "Comment deleted"; else -> comment.text }, color = if (hidden) RD.secondary else RD.ink,
                     style = MaterialTheme.typography.bodyMedium)
+                if (blocked) Caption("Open the options menu to unblock this user.", maxLines = 2)
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Top) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         options()
@@ -132,14 +128,20 @@ internal fun CommunityCommentRow(
                         Caption("${comment.childCount} ${if (comment.childCount == 1L) "reply" else "replies"}")
                     }
                 }
-                if (comment.childCount > 0 && !expanded) TextButton(onClick = rememberHapticClick(onClick = onToggle),
+                if (comment.childCount > 0) TextButton(onClick = rememberHapticClick(onClick = onToggle),
                     modifier = Modifier.heightIn(min = 48.dp).semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
                     contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.textButtonColors(contentColor = RD.secondary)) {
-                    Text("View ${comment.childCount} replies", style = MaterialTheme.typography.bodySmall)
+                    Text("${if (expanded) "Hide" else "View"} ${replyCountLabel(comment.childCount)}", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
     }
+}
+
+/** "@name · You · Review author": tags are words, never colour alone. */
+internal fun authorLine(name: String, tags: List<String>) = androidx.compose.ui.text.buildAnnotatedString {
+    append(name)
+    tags.forEach { append(" · "); append(it) }
 }
 
 @Composable
@@ -159,12 +161,12 @@ internal fun CommentMenuItems(
 @Composable
 internal fun CommentOptionsMenu(
     comment: CommunityComment, readable: Boolean, own: Boolean, busy: Boolean,
-    onEdit: () -> Unit, onDelete: () -> Unit, onCollapse: (() -> Unit)?,
+    onEdit: () -> Unit, onDelete: () -> Unit, onCollapse: (() -> Unit)?, contentDescription: String = "Comment options",
 ) {
     var show by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = rememberHapticClick { show = true }, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Outlined.MoreVert, "Comment options", tint = RD.secondary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.MoreVert, contentDescription, tint = RD.secondary, modifier = Modifier.size(18.dp))
         }
         DropdownMenu(show, { show = false }, modifier = Modifier.border(1.dp, RD.hair, RD.Shape)) {
             CommentMenuItems(comment, readable, own, busy, onEdit, onDelete, onCollapse) { show = false }

@@ -100,6 +100,7 @@ internal fun CommunitySafetyMenu(
             modifier = if (target.commentId != null) Modifier.border(1.dp, RD.hair, RD.Shape) else Modifier) {
             extraItems?.invoke { menu = false }
             if (safetyActions) {
+            if (extraItems != null) HorizontalDivider(color = RD.hair) // content actions above, safety actions below
             DropdownMenuItem(text = { Text(if (target.commentId == null) "Report review" else "Report comment") }, onClick = {
                 menu = false; viewModel.clearMessage(); reportType = if (target.commentId == null) "review" else "comment"
             })

@@ -1,12 +1,18 @@
 package com.sana.racedash.community
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.ui.components.*
@@ -115,7 +121,8 @@ internal fun LazyListScope.discussionThreadItems(ui: DiscussionThreadUi, account
                 CommunityCommentRow(comment, row.depth + depthOffset, blocked, collapsed,
                     comment.id in state.branches && !collapsed, state.votingState(comment).let { vote ->
                         vote.copy(busy = vote.busy || (account.uid != null && comment.id !in state.viewerVotes))
-                    }, canInteract, { ui.reply(comment.id) }, { ui.vote(comment, it) }, toggle) {
+                    }, canInteract, { ui.reply(comment.id) }, { ui.vote(comment, it) }, toggle,
+                    tags = if (readable) authorTags(comment.authorUid, account.uid, review?.authorUid) else emptyList()) {
                     if (own || comment.authorUid.isBlank()) {
                         if (readable || own || collapse != null) CommentOptionsMenu(comment, readable, own, state.busy,
                             { ui.edit(comment) }, { ui.delete(comment) }, collapse)
@@ -140,11 +147,69 @@ internal fun CommunityReviewThreadRoot(
     val blocked = review.authorUid in account.blocked
     val own = account.uid == review.authorUid
     val readable = !blocked && !review.hidden && !review.deleted
-    CommunityCommentRow(comment, 0, blocked, collapsed, true, CommentVotingState(), true,
-        onReply, {}, onExpand, rating = review.halfSteps / 2.0, showVotes = false) {
-        if (own || review.authorUid.isBlank()) CommentOptionsMenu(comment, readable, own, busy, onEdit, onDelete, onCollapse)
+    CommunityReviewRoot(review, blocked, collapsed, authorTags(review.authorUid, account.uid, null), onReply, onCollapse, onExpand) {
+        if (own || review.authorUid.isBlank()) CommentOptionsMenu(comment, readable, own, busy, onEdit, onDelete, onCollapse, "Review options")
         else CommunitySafetyMenu(accountViewModel, CommunityTarget(raceId, review.id, review.authorUid),
             extraItems = { close -> CommentMenuItems(comment, readable, false, busy, onEdit, onDelete, onCollapse, close) },
-            contentDescription = "Comment options")
+            contentDescription = "Review options")
+    }
+}
+
+/**
+ * A review root reads as the start of the discussion: hairline above, author and date, rating, the text, then reply actions.
+ * Replies below it are indented with thread rails, so a root never needs a card around it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CommunityReviewRoot(
+    review: CommunityReview, blocked: Boolean, collapsed: Boolean, tags: List<String>,
+    onReply: () -> Unit, onCollapse: () -> Unit, onExpand: () -> Unit, options: @Composable () -> Unit,
+) {
+    val hidden = blocked || review.deleted || review.hidden
+    val name = when { blocked -> "Blocked user"; hidden -> "Community review"; else -> "@${review.username}" }
+    val replies = review.commentCount
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).semantics { isTraversalGroup = true }) {
+        HorizontalDivider(color = RD.hair)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(authorLine(name, if (hidden) emptyList() else tags), color = if (hidden) RD.secondary else RD.ink,
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                if (!hidden) Caption(communityDate(review.createdMillis) + if (review.updatedMillis > review.createdMillis) " · edited" else "", maxLines = 2)
+            }
+            options()
+        }
+        if (collapsed) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onExpand)
+                .semantics { stateDescription = "Collapsed" }, Alignment.CenterStart) {
+                Text("Expand review · ${replyCountLabel(replies)}", color = RD.secondary, style = MaterialTheme.typography.bodySmall)
+            }
+        } else {
+            Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!hidden && review.halfSteps > 0) RatingStars(review.halfSteps / 2.0)
+                Text(when { blocked -> "Content from a blocked user is hidden."; review.hidden -> "Review removed by moderation"
+                    review.deleted || review.text.isBlank() -> "Review deleted"; else -> review.text },
+                    color = if (hidden || review.text.isBlank()) RD.secondary else RD.ink, style = MaterialTheme.typography.bodyLarge)
+                if (blocked) Caption("Open the options menu to unblock this user.", maxLines = 2)
+            }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!blocked && !review.hidden) TextButton(onClick = rememberHapticClick(onClick = onReply),
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Reply to $name" },
+                        contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.textButtonColors(contentColor = RD.secondary)) {
+                        Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (replies == 0L) "Start the discussion" else "Reply", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (replies > 0) TextButton(onClick = rememberHapticClick(onClick = onCollapse),
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { stateDescription = "Expanded" },
+                        contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.textButtonColors(contentColor = RD.secondary)) {
+                        Text("Hide replies", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
+                    Caption(if (replies == 0L) "No replies yet" else replyCountLabel(replies))
+                }
+            }
+        }
     }
 }
