@@ -34,6 +34,13 @@ class ProfileShareTest {
         assertEquals(1, shares)
     }
 
+    @Test fun communityTopBarShareActionIsLabelledAndInvokesCallback() {
+        var shares = 0
+        ui.setContent { RaceDashTheme { Surface { RDTopBar("Community", onShare = { shares++ }, shareLabel = "Share Community") } } }
+        ui.onNodeWithContentDescription("Share Community").assertIsDisplayed().performClick()
+        assertEquals(1, shares)
+    }
+
     @Test fun driverShareActionIsLabelledAndInvokesCallback() = check(ProfileKind.DRIVER, "Share driver")
     @Test fun teamShareActionIsLabelledAndInvokesCallback() = check(ProfileKind.CONSTRUCTOR, "Share team")
 }

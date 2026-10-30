@@ -20,7 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sana.racedash.ui.components.*
 
 @Composable
-fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: AccountViewModel, onBack: () -> Unit, onRaceDetails: (() -> Unit)? = null) {
+fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: AccountViewModel, onBack: () -> Unit, onRaceDetails: (() -> Unit)? = null, onShare: (() -> Unit)? = null) {
     val observedState by viewModel.state.collectAsStateWithLifecycle()
     val observedAccount by accountViewModel.state.collectAsStateWithLifecycle()
     // Lazy content must use the same snapshot as its prepared thread controllers.
@@ -49,7 +49,7 @@ fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: Acc
     }
     fun edit() { viewModel.clearError(); compose = true }
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("Community", onBack)
+        RDTopBar("Community", onBack, onShare = onShare, shareLabel = "Share Community")
         when (val result = state.race) {
             CommunityLoad.Loading -> CommunityLoading()
             is CommunityLoad.Failed -> CommunityError(result.message) { viewModel.start(account.uid) }

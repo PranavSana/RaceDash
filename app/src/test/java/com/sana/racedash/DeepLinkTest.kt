@@ -150,6 +150,40 @@ class DeepLinkTest {
         assertNoJunk(text)
     }
 
+    @Test fun communityLinkBuildsParsesAndRoundTrips() {
+        val community = DeepLinkTarget.Community(RaceIdentity(2026, 5))
+        assertEquals("racedash://community/2026-05-gp", DeepLink.build(community))
+        assertEquals(community, DeepLink.parse("racedash://community/2026-05-gp"))
+        assertEquals(community, DeepLink.fromIntentParts(view, "racedash://community/2026-05-gp"))
+        listOf(RaceIdentity(1950, 1), RaceIdentity(2019, 7), RaceIdentity(2026, 24)).map(DeepLinkTarget::Community)
+            .forEach { assertEquals(it, DeepLink.parse(DeepLink.build(it))) }
+        // a community link is a different target from the race link with the same ID
+        assertFalse(DeepLink.parse("racedash://community/2026-05-gp") == miami)
+        assertEquals(miami, DeepLink.parse("racedash://race/2026-05-gp"))
+        assertEquals(verstappen, DeepLink.parse("racedash://driver/max_verstappen"))
+        assertEquals(DeepLinkTarget.Season(2026), DeepLink.parse("racedash://season/2026"))
+    }
+
+    @Test fun malformedCommunityIdsAreRejected() {
+        listOf("racedash://community/", "racedash://community", "racedash://community/2026-5-gp", "racedash://community/2026-00-gp",
+            "racedash://community/1949-01-gp", "racedash://community/2026", "racedash://community/max_verstappen",
+            "racedash://community/2026-05-gp/", "racedash://community/2026-05-gp/reviews/abc", "racedash://community/2026-05-gp?x=1",
+            "racedash://community/2026-05-gp#c", "racedash://community/ 2026-05-gp", "racedash://communities/2026-05-gp"
+        ).forEach { assertNull("should reject: $it", DeepLink.parse(it)) }
+    }
+
+    @Test fun canonicalCommunityIdRoutesToExistingCommunityRouteForAnySeason() {
+        assertEquals("community_race/2026-05-gp", DeepLink.route(DeepLinkTarget.Community(RaceIdentity(2026, 5)), activeSeason = 2026))
+        assertEquals("community_race/2019-07-gp", DeepLink.route(DeepLinkTarget.Community(RaceIdentity(2019, 7)), activeSeason = 2026))
+    }
+
+    @Test fun communityShareTextUsesRaceContextAndCanonicalLink() {
+        val target = DeepLinkTarget.Community(RaceIdentity(2026, 5))
+        assertEquals("Miami Grand Prix — RaceDash Community 2026 Round 5\nracedash://community/2026-05-gp", DeepLink.shareText(target, " Miami Grand Prix "))
+        assertEquals("RaceDash Community — 2026 Round 5\nracedash://community/2026-05-gp", DeepLink.shareText(target, ""))
+        assertNoJunk(DeepLink.shareText(target, ""))
+    }
+
     private fun assertNoJunk(text: String) {
         assertFalse(text.contains("null"))
         assertFalse(text.contains("{") || text.contains("}"))

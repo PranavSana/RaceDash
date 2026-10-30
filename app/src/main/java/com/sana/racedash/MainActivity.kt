@@ -350,6 +350,12 @@ fun App(
             val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
             RaceCommunityScreen(communityViewModel, accountViewModel,
                 onRaceDetails = { openCatalogRace(raceId) },
+                onShare = RaceIdentity.parse(raceId)?.let { identity ->
+                    {
+                        val name = races.firstOrNull { identity.season == dashboardViewModel.raceCatalog.activeSeason && it.round == identity.round }?.name.orEmpty()
+                        shareText(context, DeepLink.shareText(DeepLinkTarget.Community(identity), name))
+                    }
+                },
                 onBack = { navController.popBackStack() })
         }
         composable("community_discussion/{communityId}/{reviewId}", arguments = listOf(

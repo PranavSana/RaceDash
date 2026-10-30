@@ -9,6 +9,7 @@ sealed interface DeepLinkTarget {
     data class Driver(val id: String) : DeepLinkTarget
     data class Team(val id: String) : DeepLinkTarget
     data class Season(val year: Int) : DeepLinkTarget
+    data class Community(val identity: RaceIdentity) : DeepLinkTarget
 }
 
 /**
@@ -27,6 +28,7 @@ object DeepLink {
         is DeepLinkTarget.Driver -> "driver/${target.id}"
         is DeepLinkTarget.Team -> "team/${target.id}"
         is DeepLinkTarget.Season -> "season/${target.year}"
+        is DeepLinkTarget.Community -> "community/${target.identity.id}"
     }
 
     fun parse(link: String?): DeepLinkTarget? {
@@ -37,6 +39,7 @@ object DeepLink {
             "race" -> RaceIdentity.parse(id)?.let(DeepLinkTarget::Race)
             "driver" -> id.takeIf(PROFILE_ID::matches)?.let(DeepLinkTarget::Driver)
             "team" -> id.takeIf(PROFILE_ID::matches)?.let(DeepLinkTarget::Team)
+            "community" -> RaceIdentity.parse(id)?.let(DeepLinkTarget::Community)
             "season" -> id.takeIf(YEAR::matches)?.toInt()?.takeIf { it in SEASONS }?.let(DeepLinkTarget::Season)
             else -> null
         }
@@ -54,6 +57,7 @@ object DeepLink {
         is DeepLinkTarget.Driver -> ProfileRoutes.DRIVER.replace("{id}", target.id)
         is DeepLinkTarget.Team -> ProfileRoutes.CONSTRUCTOR.replace("{id}", target.id)
         is DeepLinkTarget.Season -> null
+        is DeepLinkTarget.Community -> "community_race/${target.identity.id}"
     }
 
     /** [name] is the visible race/profile name; blank falls back to a generic label, never "null". */
@@ -64,6 +68,9 @@ object DeepLink {
             is DeepLinkTarget.Driver -> "${title.ifEmpty { "Driver" }} — RaceDash driver profile"
             is DeepLinkTarget.Team -> "${title.ifEmpty { "Team" }} — RaceDash team profile"
             is DeepLinkTarget.Season -> "${target.year} Season — RaceDash season overview"
+            is DeepLinkTarget.Community -> with(target.identity) {
+                if (title.isEmpty()) "RaceDash Community — $season Round $round" else "$title — RaceDash Community $season Round $round"
+            }
         }
         return "$headline\n${build(target)}"
     }
