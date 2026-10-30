@@ -43,7 +43,7 @@ import java.time.LocalDateTime
    DRIVER MODEL  (2026 grid — identity only)
    Numbers, teams and colours mirror OpenF1's driver profiles. Season and career
    statistics are deliberately NOT stored here: they go stale, so they are
-   computed from live race results or kept in data/DriverCareerStats.kt.
+   computed from published race results and the generated career-profile repository.
 ───────────────────────────────────────────── */
 
 data class Driver(

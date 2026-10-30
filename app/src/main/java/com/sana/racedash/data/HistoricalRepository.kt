@@ -118,6 +118,14 @@ class HistoricalRepository internal constructor(private val client: OpenF1Client
         }
     }
 
+    suspend fun careerSeason(season: CatalogSeason, resolver: ProfileIdentityResolver, refresh: Boolean = false): ModernCareerSeason {
+        require(season.season in OPENF1_FIRST_SEASON until FirebaseRepository.ACTIVE_SEASON)
+        val standings = championship(season.season, season.races, refresh)
+        return client.validatedBatch(true, publishIf = { result, path -> path in result.validatedPaths }) { fetch ->
+            loadModernCareerSeason(season, standings, resolver) { path -> fetch(path, refresh) }
+        }
+    }
+
     private fun lastNumber(v: Any?): Double? = when (v) {
         is Number -> v.toDouble()
         is JSONArray -> (0 until v.length()).mapNotNull { (v.opt(it) as? Number)?.toDouble() }.lastOrNull()
@@ -154,10 +162,10 @@ internal class OpenF1Client(
     suspend fun get(path: String, refresh: Boolean = false, durable: Boolean = true): JSONArray = load(path, refresh, durable, null)
 
     /** Championship responses are published only after cross-endpoint normalization succeeds. */
-    suspend fun <T> validatedBatch(durable: Boolean, block: suspend (suspend (String, Boolean) -> JSONArray) -> T): T {
+    suspend fun <T> validatedBatch(durable: Boolean, publishIf: (T, String) -> Boolean = { _, _ -> true }, block: suspend (suspend (String, Boolean) -> JSONArray) -> T): T {
         val pending = linkedMapOf<String, JSONArray>()
         val result = block { path, refresh -> load(path, refresh, durable, pending) }
-        withContext(Dispatchers.IO) { pending.forEach { (path, rows) -> publish(path, rows, durable) } }
+        withContext(Dispatchers.IO) { pending.forEach { (path, rows) -> if (publishIf(result, path)) publish(path, rows, durable) } }
         return result
     }
 

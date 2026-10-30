@@ -1,0 +1,871 @@
+{
+  "schemaVersion": 1,
+  "facts": [
+    {
+      "id": "vettel-two-teams-first-wins",
+      "title": "Two maiden victories",
+      "text": "Sebastian Vettel gave Toro Rosso its first Grand Prix victory at Monza in 2008, then delivered Red Bull Racing’s first win in China in 2009.",
+      "driverIds": [
+        "vettel"
+      ],
+      "constructorIds": [
+        "toro_rosso",
+        "red_bull"
+      ],
+      "seasons": [
+        2008,
+        2009
+      ],
+      "raceIds": [
+        "2008-14-gp",
+        "2009-03-gp"
+      ],
+      "category": "milestone",
+      "sources": [
+        {
+          "title": "Formula 1 — Sebastian Vettel, Hall of Fame",
+          "url": "https://www.formula1.com/en/information/drivers-hall-of-fame-sebastian-vettel.GBy6vPkxKOKUV89QOhZe5"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "rosberg-title-retirement-2016",
+      "title": "Champion, then retirement",
+      "text": "Nico Rosberg announced his retirement on 2 December 2016, five days after securing the world championship in Abu Dhabi.",
+      "driverIds": [
+        "rosberg"
+      ],
+      "constructorIds": [
+        "mercedes"
+      ],
+      "seasons": [
+        2016
+      ],
+      "raceIds": [
+        "2016-21-gp"
+      ],
+      "category": "career",
+      "sources": [
+        {
+          "title": "Formula 1 — Rosberg announces his retirement from F1 racing",
+          "url": "https://www.formula1.com/en/latest/article/rosberg-announces-his-retirement-from-f1-racing.5ZWcPPPCsc3kpreN6tKdqs"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "force-india-pole-before-points",
+      "title": "Pole before points",
+      "text": "Giancarlo Fisichella put Force India on pole at the 2009 Belgian Grand Prix before the constructor had scored a championship point. His second place the next day brought its first points and podium.",
+      "driverIds": [
+        "fisichella"
+      ],
+      "constructorIds": [
+        "force_india"
+      ],
+      "seasons": [
+        2009
+      ],
+      "raceIds": [
+        "2009-12-gp"
+      ],
+      "category": "first",
+      "sources": [
+        {
+          "title": "Formula 1 — From backmarker brilliance to stand-in stars",
+          "url": "https://www.formula1.com/en/latest/article/from-backmarker-brilliance-to-stand-in-stars-10-times-f1-drivers-put.K0ACeH79CgDnRTwIhis0K"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "winkelhock-sole-race-lead",
+      "title": "One race, a spell in front",
+      "text": "Markus Winkelhock led the field for Spyker at the restart of the 2007 European Grand Prix. It was his only Formula 1 Grand Prix.",
+      "driverIds": [
+        "markus_winkelhock"
+      ],
+      "constructorIds": [
+        "spyker"
+      ],
+      "seasons": [
+        2007
+      ],
+      "raceIds": [
+        "2007-10-gp"
+      ],
+      "category": "career",
+      "sources": [
+        {
+          "title": "Formula 1 — Nürburgring 2007: When Markus Winkelhock led a Grand Prix",
+          "url": "https://www.formula1.com/en/video/nuerburgring-2007-when-markus-winkelhock-led-a-grand-prix.1687507295365046965"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "brawn-one-season-double",
+      "title": "One season, two titles",
+      "text": "Brawn GP contested one Formula 1 season, in 2009, and won both championships: Jenson Button took the drivers’ title and Brawn the constructors’ crown.",
+      "driverIds": [
+        "button",
+        "barrichello"
+      ],
+      "constructorIds": [
+        "brawn"
+      ],
+      "seasons": [
+        2009
+      ],
+      "raceIds": [],
+      "category": "milestone",
+      "sources": [
+        {
+          "title": "Formula 1 — The 75 best drivers, cars, innovations, teams and key figures in F1 history",
+          "url": "https://www.formula1.com/en/latest/article/the-75-best-drivers-cars-innovations-teams-and-key-figures-in-f1-history.6VcYXd7l9aI6fysNWtxFja"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "tyrrell-six-wheels-sweden",
+      "title": "Six wheels to victory",
+      "text": "Jody Scheckter won the 1976 Swedish Grand Prix in Tyrrell’s six-wheeled P34, with team mate Patrick Depailler completing a one-two.",
+      "driverIds": [
+        "scheckter",
+        "depailler"
+      ],
+      "constructorIds": [
+        "tyrrell"
+      ],
+      "seasons": [
+        1976
+      ],
+      "raceIds": [
+        "1976-07-gp"
+      ],
+      "category": "innovation",
+      "sources": [
+        {
+          "title": "Formula 1 — Six appeal — 6 fascinating facts about Tyrrell’s six-wheeler",
+          "url": "https://www.formula1.com/en/latest/article/six-fascinating-facts-tyrrell-p34.5Eqy5lE9SsSLmF9an1Ak5g"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "jerez-three-identical-times",
+      "title": "Three drivers, one time",
+      "text": "Jacques Villeneuve, Michael Schumacher and Heinz-Harald Frentzen each set 1:21.072 in qualifying at Jerez in 1997. Villeneuve took pole because he recorded the time first.",
+      "driverIds": [
+        "villeneuve",
+        "michael_schumacher",
+        "frentzen"
+      ],
+      "constructorIds": [
+        "williams",
+        "ferrari"
+      ],
+      "seasons": [
+        1997
+      ],
+      "raceIds": [
+        "1997-17-gp"
+      ],
+      "category": "record",
+      "sources": [
+        {
+          "title": "Formula 1 — Strange but true: F1’s weirdest and most amazing records",
+          "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "lauda-half-point-title",
+      "title": "Half a point apart",
+      "text": "Niki Lauda beat McLaren team mate Alain Prost to the 1984 world championship by half a point. Prost’s victory in the rain-shortened Monaco race had earned 4.5 points.",
+      "driverIds": [
+        "lauda",
+        "prost"
+      ],
+      "constructorIds": [
+        "mclaren"
+      ],
+      "seasons": [
+        1984
+      ],
+      "raceIds": [
+        "1984-06-gp"
+      ],
+      "category": "championship",
+      "sources": [
+        {
+          "title": "Formula 1 — How Niki Lauda’s final title-winning car changed F1",
+          "url": "https://www.formula1.com/en/latest/article/how-niki-laudas-final-title-winning-car-the-1984-mclaren-mp4-2-changed-f1.7vGiQXahtUbaKo70ZJ8OGQ"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "lombardi-half-point-spain",
+      "title": "A breakthrough half point",
+      "text": "Lella Lombardi scored half a championship point for March at the shortened 1975 Spanish Grand Prix, in just her second Grand Prix start.",
+      "driverIds": [
+        "lombardi"
+      ],
+      "constructorIds": [
+        "march"
+      ],
+      "seasons": [
+        1975
+      ],
+      "raceIds": [
+        "1975-04-gp"
+      ],
+      "category": "milestone",
+      "sources": [
+        {
+          "title": "Formula 1 — Trailblazing racer Lella Lombardi remembered",
+          "url": "https://www.formula1.com/en/latest/article/trailblazing-racer-lella-lombardi-remembered-30-years-on-from-her-death.6zz9pupcxc97yy5SEL1kkR"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "monaco-three-finishers",
+      "title": "Three cars at the flag",
+      "text": "Only Olivier Panis, David Coulthard and Johnny Herbert finished the 1996 Monaco Grand Prix. They filled the podium, while 18 of the 21 starters recorded a DNF.",
+      "driverIds": [
+        "panis",
+        "coulthard",
+        "herbert"
+      ],
+      "constructorIds": [
+        "ligier",
+        "mclaren",
+        "sauber"
+      ],
+      "seasons": [
+        1996
+      ],
+      "raceIds": [
+        "1996-06-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "FIA — 2017 Monaco Grand Prix preview",
+          "url": "https://www.fia.com/sites/default/files/2017_monaco_preview.pdf"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "coulthard-borrowed-helmet",
+      "title": "A rival’s spare helmet",
+      "text": "David Coulthard raced to second at Monaco in 1996 wearing Michael Schumacher’s spare helmet. His own visor had been misting up in the pre-race warm-up.",
+      "driverIds": [
+        "coulthard",
+        "michael_schumacher"
+      ],
+      "constructorIds": [
+        "mclaren",
+        "ferrari"
+      ],
+      "seasons": [
+        1996
+      ],
+      "raceIds": [
+        "1996-06-gp"
+      ],
+      "category": "equipment",
+      "sources": [
+        {
+          "title": "Formula 1 — Six times F1 drivers have worn tribute helmets",
+          "url": "https://www.formula1.com/en/latest/article/six-times-f1-drivers-have-worn-tribute-helmets.4BZuCoIAqA6We2gEk6Msk4"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "montoya-poles-without-wins-2002",
+      "title": "Seven poles, no wins",
+      "text": "Juan Pablo Montoya and Michael Schumacher each took seven pole positions in 2002. Montoya ended the season without a win; Schumacher won 11 races.",
+      "driverIds": [
+        "montoya",
+        "michael_schumacher"
+      ],
+      "constructorIds": [
+        "williams",
+        "ferrari"
+      ],
+      "seasons": [
+        2002
+      ],
+      "raceIds": [],
+      "category": "season",
+      "sources": [
+        {
+          "title": "Formula 1 — 2002 pole position results",
+          "url": "https://www.formula1.com/en/results/2002/awards/pole-positions"
+        },
+        {
+          "title": "Formula 1 — 2002 race results",
+          "url": "https://www.formula1.com/en/results/2002/races"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "suzuka-benetton-one-two-1990",
+      "title": "An unusual Suzuka podium",
+      "text": "Nelson Piquet and Roberto Moreno gave Benetton a one-two at the 1990 Japanese Grand Prix. Third for Larrousse was Aguri Suzuki’s sole Formula 1 podium.",
+      "driverIds": [
+        "piquet",
+        "moreno",
+        "suzuki"
+      ],
+      "constructorIds": [
+        "benetton",
+        "larrousse"
+      ],
+      "seasons": [
+        1990
+      ],
+      "raceIds": [
+        "1990-15-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "Formula 1 — From Senna vs Prost to 130R — why Suzuka is so special",
+          "url": "https://www.formula1.com/en/latest/article/tremayne-from-senna-vs-prost-to-130r-why-suzuka-is-so-special-for-f1-fans.3nEHghWwsKcnf7pcbhqgQt"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "hunt-sixty-nine-points",
+      "title": "A one-point championship",
+      "text": "James Hunt won the 1976 drivers’ championship with 69 points, one more than Niki Lauda.",
+      "driverIds": [
+        "hunt",
+        "lauda"
+      ],
+      "constructorIds": [
+        "mclaren",
+        "ferrari"
+      ],
+      "seasons": [
+        1976
+      ],
+      "raceIds": [],
+      "category": "championship",
+      "sources": [
+        {
+          "title": "FIA — 2016 German Grand Prix media kit",
+          "url": "https://www.fia.com/sites/default/files/final_din_a4_media_kit_english_26.07.2016.pdf"
+        },
+        {
+          "title": "Formula 1 — 1976 drivers’ standings",
+          "url": "https://www.formula1.com/en/results/1976/drivers"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "grosjean-first-driver-of-day",
+      "title": "The first fan vote",
+      "text": "Romain Grosjean won the inaugural Driver of the Day award at the 2016 Australian Grand Prix, where he finished sixth for Haas.",
+      "driverIds": [
+        "grosjean"
+      ],
+      "constructorIds": [
+        "haas"
+      ],
+      "seasons": [
+        2016
+      ],
+      "raceIds": [
+        "2016-01-gp"
+      ],
+      "category": "first",
+      "sources": [
+        {
+          "title": "Formula 1 — 2016 predictions: how Australia compared to fans’ expectations",
+          "url": "https://www.formula1.com/en/latest/article/f1-2016-predictions-australia-fans-expectations.3ssR3OzzyTkRpQOe5RDFXq.3ssR3OzzyTkRpQOe5RDFXq"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "senna-monaco-lead-lost",
+      "title": "Monaco’s missing winner",
+      "text": "Ayrton Senna outqualified Alain Prost by 1.4 seconds at Monaco in 1988, then crashed at Portier while leading the race. Prost went on to win.",
+      "driverIds": [
+        "senna",
+        "prost"
+      ],
+      "constructorIds": [
+        "mclaren"
+      ],
+      "seasons": [
+        1988
+      ],
+      "raceIds": [
+        "1988-03-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "Formula 1 — Moments in Time — Ayrton Senna",
+          "url": "https://www.formula1.com/en/latest/article/moments-in-time-ayrton-senna.5hUILgBi61MBdBR0btxAPe.5hUILgBi61MBdBR0btxAPe"
+        },
+        {
+          "title": "Formula 1 — 1988 Monaco race result",
+          "url": "https://www.formula1.com/en/results/1988/races/529/monaco/race-result"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "keke-one-win-title",
+      "title": "Champion with one win",
+      "text": "Keke Rosberg won the 1982 world championship with a single victory that season: the Swiss Grand Prix, held at Dijon in France.",
+      "driverIds": [
+        "keke_rosberg"
+      ],
+      "constructorIds": [
+        "williams"
+      ],
+      "seasons": [
+        1982
+      ],
+      "raceIds": [
+        "1982-14-gp"
+      ],
+      "category": "championship",
+      "sources": [
+        {
+          "title": "Formula 1 — Keke Rosberg, Hall of Fame",
+          "url": "https://www.formula1.com/en/information/drivers-hall-of-fame-keke-rosberg.5oGvi8v8jkuvLTXHTgm0bt"
+        },
+        {
+          "title": "Formula 1 — The most dramatic drivers’ title comebacks",
+          "url": "https://www.formula1.com/en/latest/article/from-championship-glory-with-one-race-win-to-triumphing-by-a-single-point.1RIhF9ajXQ2yrGxiaRHkhn"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "rindt-posthumous-title",
+      "title": "A title after tragedy",
+      "text": "Jochen Rindt became the 1970 world champion posthumously. He was leading the standings when he died during practice for the Italian Grand Prix, and no rival surpassed his points total.",
+      "driverIds": [
+        "rindt"
+      ],
+      "constructorIds": [
+        "team_lotus"
+      ],
+      "seasons": [
+        1970
+      ],
+      "raceIds": [
+        "1970-10-gp"
+      ],
+      "category": "championship",
+      "sources": [
+        {
+          "title": "Formula 1 — Jochen Rindt, Hall of Fame",
+          "url": "https://www.formula1.com/en/information/drivers-hall-of-fame-jochen-rindt.297CPloKgJFry8fsI3oVyx"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "senna-prost-dropped-scores",
+      "title": "When not every point counted",
+      "text": "Alain Prost scored 105 points to Ayrton Senna’s 94 in 1988, but the rules discarded some results. Their championship totals became 87 and 90 respectively, making Senna champion.",
+      "driverIds": [
+        "prost",
+        "senna"
+      ],
+      "constructorIds": [
+        "mclaren"
+      ],
+      "seasons": [
+        1988
+      ],
+      "raceIds": [],
+      "category": "championship",
+      "sources": [
+        {
+          "title": "Formula 1 — Remembering an emotional Monza one-two for Ferrari",
+          "url": "https://www.formula1.com/en/latest/article/ferrari%27s-divine-deliverance-remembering-an-emotional-monza-1-2-for-the.7upr6UiYRa4sEcE6AkuySi"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "title-rivals-no-shared-podium",
+      "title": "Rivals apart on the rostrum",
+      "text": "Michael Schumacher and Jacques Villeneuve never shared a podium during the 17 races of the 1997 season, despite winning 12 of those races between them.",
+      "driverIds": [
+        "michael_schumacher",
+        "villeneuve"
+      ],
+      "constructorIds": [
+        "ferrari",
+        "williams"
+      ],
+      "seasons": [
+        1997
+      ],
+      "raceIds": [],
+      "category": "season",
+      "sources": [
+        {
+          "title": "Formula 1 — Strange but true: F1’s weirdest and most amazing records",
+          "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "fisichella-delayed-first-win",
+      "title": "The trophy changed hands",
+      "text": "Kimi Räikkönen was initially awarded the 2003 Brazilian Grand Prix, but a review of the timing gave victory to Giancarlo Fisichella. Räikkönen handed over the winner’s trophy at the next round in Imola.",
+      "driverIds": [
+        "raikkonen",
+        "fisichella"
+      ],
+      "constructorIds": [
+        "mclaren",
+        "jordan"
+      ],
+      "seasons": [
+        2003
+      ],
+      "raceIds": [
+        "2003-03-gp",
+        "2003-04-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "Formula 1 — 8 crazy post-race moments across F1 history",
+          "url": "https://www.formula1.com/en/latest/article/from-sennas-suspended-ban-to-vettels-victory-antics-8-crazy-post-race.2Pssou2f1Rh9Iv99fpfcNR"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "indianapolis-six-starters",
+      "title": "A six-car Grand Prix",
+      "text": "Only six drivers started the 2005 United States Grand Prix: the Ferrari, Jordan and Minardi pairs.",
+      "driverIds": [
+        "michael_schumacher",
+        "barrichello",
+        "monteiro",
+        "karthikeyan",
+        "albers",
+        "friesacher"
+      ],
+      "constructorIds": [
+        "ferrari",
+        "jordan",
+        "minardi"
+      ],
+      "seasons": [
+        2005
+      ],
+      "raceIds": [
+        "2005-09-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "Formula 1 — The Big Quiz — United States Grand Prix",
+          "url": "https://www.formula1.com/en/latest/article/the-big-quiz-usa.70aoDUMCFTN3LRFrZYlZGS"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "heyer-unqualified-race",
+      "title": "A start without qualifying",
+      "text": "Hans Heyer joined the 1977 German Grand Prix in a Penske despite failing to qualify. He retired after nine laps with gearbox trouble and was disqualified.",
+      "driverIds": [
+        "heyer"
+      ],
+      "constructorIds": [
+        "penske"
+      ],
+      "seasons": [
+        1977
+      ],
+      "raceIds": [
+        "1977-11-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "Formula 1 — Strange but true: F1’s weirdest and most amazing records",
+          "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "inoue-medical-car-hungary",
+      "title": "An unexpected rescue-car encounter",
+      "text": "Taki Inoue was clipped by the medical car at the 1995 Hungarian Grand Prix while trying to put out a fire on his Footwork. He escaped injury.",
+      "driverIds": [
+        "inoue"
+      ],
+      "constructorIds": [
+        "footwork"
+      ],
+      "seasons": [
+        1995
+      ],
+      "raceIds": [
+        "1995-10-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "Formula 1 — 30 memorable Hungarian Grand Prix moments",
+          "url": "https://www.formula1.com/en/latest/article/30-memorable-hungarian-grand-prix-moments-.4r4Ejop9lVaZTD3hpWLDBx"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "borgudd-abba-logo",
+      "title": "Pop music on an ATS",
+      "text": "Drummer Slim Borgudd carried ABBA’s name on his Formula 1 car with the band’s permission, without a sponsorship payment. He scored a point for ATS by finishing sixth at Silverstone in 1981.",
+      "driverIds": [
+        "borgudd"
+      ],
+      "constructorIds": [
+        "ats"
+      ],
+      "seasons": [
+        1981
+      ],
+      "raceIds": [
+        "1981-09-gp"
+      ],
+      "category": "career",
+      "sources": [
+        {
+          "title": "Formula 1 — 12 of Formula 1’s quirkiest collaborations",
+          "url": "https://www.formula1.com/en/latest/article/chocolate-cars-diamond-heists-and-star-wars-12-of-f1s-quirkiest-collaborations.3YcYHS0qeJ4uPoWoztUGAp.3YcYHS0qeJ4uPoWoztUGAp"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "canada-first-safety-car",
+      "title": "The first Safety Car mix-up",
+      "text": "Formula 1 first used a Safety Car at the 1973 Canadian Grand Prix. It picked up the wrong leader, and Peter Revson’s victory was confirmed only after hours of checking.",
+      "driverIds": [
+        "revson"
+      ],
+      "constructorIds": [
+        "mclaren"
+      ],
+      "seasons": [
+        1973
+      ],
+      "raceIds": [
+        "1973-14-gp"
+      ],
+      "category": "first",
+      "sources": [
+        {
+          "title": "Formula 1 — The 50-year history of the Safety Car’s evolution",
+          "url": "https://www.formula1.com/en/latest/article/timeline-the-50-year-history-of-the-safety-cars-evolution-in-formula-1.3pYd8T6uM4dVWnp1VQ30Vz"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "pease-black-flag-canada",
+      "title": "Too slow to continue",
+      "text": "Al Pease was black-flagged for driving too slowly at the 1969 Canadian Grand Prix. Formula 1’s retrospective attributes his difficulties largely to outdated machinery.",
+      "driverIds": [
+        "pease"
+      ],
+      "constructorIds": [
+        "eagle-climax"
+      ],
+      "seasons": [
+        1969
+      ],
+      "raceIds": [
+        "1969-09-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "Formula 1 — The Canadian racers Stroll is following to F1",
+          "url": "https://www.formula1.com/en/latest/article/in-their-wheeltracks-the-canadian-racers-stroll-is-following-to.6U37kfTiZAtLHlVVw4rOFm.6U37kfTiZAtLHlVVw4rOFm"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "senna-poles-fastest-laps",
+      "title": "Two different measures of speed",
+      "text": "Ayrton Senna’s Formula 1 career produced 65 pole positions but 19 fastest race laps.",
+      "driverIds": [
+        "senna"
+      ],
+      "constructorIds": [],
+      "seasons": [
+        1984,
+        1985,
+        1986,
+        1987,
+        1988,
+        1989,
+        1990,
+        1991,
+        1992,
+        1993,
+        1994
+      ],
+      "raceIds": [],
+      "category": "career",
+      "sources": [
+        {
+          "title": "Formula 1 — Vital Statistics — Ayrton Senna edition",
+          "url": "https://www.formula1.com/en/latest/article/vital-statistics-ayrton-senna-edition.3FeFGQfeljXvziRTfVuUYF.3FeFGQfeljXvziRTfVuUYF"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "valencia-all-twenty-four-finished",
+      "title": "Every starter finished",
+      "text": "All 24 starters finished the 2011 European Grand Prix in Valencia. HRT’s Narain Karthikeyan was classified 24th.",
+      "driverIds": [
+        "karthikeyan"
+      ],
+      "constructorIds": [
+        "hrt"
+      ],
+      "seasons": [
+        2011
+      ],
+      "raceIds": [
+        "2011-08-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "Formula 1 — Strange but true: F1’s weirdest and most amazing records",
+          "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "senna-donington-pit-lane-lap",
+      "title": "Fastest via the pit lane",
+      "text": "Ayrton Senna set the fastest lap of the 1993 European Grand Prix on a lap that took him through Donington’s pit lane. With no pit-lane speed limit then, he drove through without stopping when his crew was not ready.",
+      "driverIds": [
+        "senna"
+      ],
+      "constructorIds": [
+        "mclaren"
+      ],
+      "seasons": [
+        1993
+      ],
+      "raceIds": [
+        "1993-03-gp"
+      ],
+      "category": "race",
+      "sources": [
+        {
+          "title": "Formula 1 — Strange but true: F1’s weirdest and most amazing records",
+          "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "hamilton-fifteen-winning-seasons",
+      "title": "Fifteen winning seasons in a row",
+      "text": "Lewis Hamilton won at least one Grand Prix in each of his first 15 Formula 1 seasons, from 2007 through 2021. That run ended with a winless 2022 season.",
+      "driverIds": [
+        "hamilton"
+      ],
+      "constructorIds": [
+        "mclaren",
+        "mercedes"
+      ],
+      "seasons": [
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022
+      ],
+      "raceIds": [],
+      "category": "career",
+      "sources": [
+        {
+          "title": "Formula 1 — Hamilton’s career ahead of his 300th Grand Prix",
+          "url": "https://www.formula1.com/en/latest/article/in-numbers-the-incredible-stats-from-lewis-hamiltons-career-as-he-prepares.SmV2Phd1UXvzBubQNl4Md"
+        },
+        {
+          "title": "Formula 1 — 40 times Lewis Hamilton showed he was an F1 icon",
+          "url": "https://www.formula1.com/en/latest/article/lewis-hamilton-40-birthday-f1-icon-mclaren-mercedes-ferrari.7xouhy1Guqt84fydAPyGny"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    },
+    {
+      "id": "vettel-debut-speeding-fine",
+      "title": "A fine on the first Friday",
+      "text": "Sebastian Vettel was fined for pit-lane speeding during his Formula 1 weekend debut for BMW Sauber at the 2006 Turkish Grand Prix.",
+      "driverIds": [
+        "vettel"
+      ],
+      "constructorIds": [
+        "bmw_sauber"
+      ],
+      "seasons": [
+        2006
+      ],
+      "raceIds": [
+        "2006-14-gp"
+      ],
+      "category": "career",
+      "sources": [
+        {
+          "title": "Formula 1 — Mike Krack on his mission to win",
+          "url": "https://www.formula1.com/en/latest/article/we-have-all-the-ingredients-to-be-successful-aston-martins-new-team-boss.3TsbvIkHXeLW90CSnycBLT"
+        }
+      ],
+      "verifiedAt": "2026-10-30"
+    }
+  ]
+}

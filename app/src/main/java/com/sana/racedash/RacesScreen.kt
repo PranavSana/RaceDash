@@ -22,7 +22,12 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun RacesScreen(viewModel: RaceCatalogViewModel, onRaceClick: (CatalogRace) -> Unit) {
+fun RacesScreen(
+    viewModel: RaceCatalogViewModel,
+    onRaceClick: (CatalogRace) -> Unit,
+    onDriverStanding: (ChampionshipStanding) -> Unit = {},
+    onConstructorStanding: (ChampionshipStanding) -> Unit = {}
+) {
     val calendar by viewModel.calendar.collectAsStateWithLifecycle()
     val championship by viewModel.championship.collectAsStateWithLifecycle()
     val season by viewModel.selectedSeason.collectAsStateWithLifecycle()
@@ -38,7 +43,7 @@ fun RacesScreen(viewModel: RaceCatalogViewModel, onRaceClick: (CatalogRace) -> U
             }
         }
         if (seasonError != null) RDState("Season list unavailable", seasonError.orEmpty(), viewModel::loadSeasons)
-        RacesSeasonContent(season, calendar, championship, filter, { filter = it }, viewModel::retry, viewModel::retryChampionship, onRaceClick)
+        RacesSeasonContent(season, calendar, championship, filter, { filter = it }, viewModel::retry, viewModel::retryChampionship, onRaceClick, onDriverStanding, onConstructorStanding)
     }
     if (picker) SeasonPicker(seasons, season, viewModel::select) { picker = false }
 }
@@ -53,7 +58,9 @@ internal fun RacesSeasonContent(
     onFilterChange: (Int) -> Unit,
     retryCalendar: () -> Unit,
     retryChampionship: () -> Unit,
-    onRaceClick: (CatalogRace) -> Unit
+    onRaceClick: (CatalogRace) -> Unit,
+    onDriverStanding: (ChampionshipStanding) -> Unit = {},
+    onConstructorStanding: (ChampionshipStanding) -> Unit = {}
 ) {
     var selectedTab by rememberSaveable(season) { mutableIntStateOf(0) }
     var driversExpanded by rememberSaveable(season) { mutableStateOf(false) }
@@ -71,7 +78,8 @@ internal fun RacesSeasonContent(
             }
             is Result.Success -> seasonChampionshipItems(state.data, selectedTab,
                 if (selectedTab == 0) driversExpanded else constructorsExpanded,
-                { selectedTab = it }, { if (selectedTab == 0) driversExpanded = it else constructorsExpanded = it })
+                { selectedTab = it }, { if (selectedTab == 0) driversExpanded = it else constructorsExpanded = it },
+                onDriverStanding, onConstructorStanding)
         }
         when (val state = selectedCalendar) {
             Result.Loading -> item(key = "calendar-loading", contentType = "calendar-state") { RDState("Loading calendar", "Loading the selected season.") }

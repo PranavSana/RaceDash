@@ -1,0 +1,1245 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-10-30",
+  "input": {
+    "name": "reddit.csv",
+    "role": "Candidate discovery only; raw scraped markup, executable-looking text and account metadata were never executed or shipped.",
+    "claimColumns": [
+      "py-0",
+      "py-0 2",
+      "py-0 7"
+    ],
+    "rowNumbering": "CSV header is row 1; rows below are 1-based file rows."
+  },
+  "method": "Each accepted claim was independently checked against the linked official Formula 1 or FIA source. Text is original concise editorial wording; omissions and corrections are recorded per candidate. Constructor identities follow archive IDs, without successor-team aggregation.",
+  "counts": {
+    "reviewedRows": 121,
+    "acceptedRows": 31,
+    "rejectedRows": 90,
+    "shippedFacts": 32
+  },
+  "candidates": [
+    {
+      "row": 2,
+      "candidate": "Discussion moderation notice",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 3,
+      "candidate": "Two maiden victories",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "vettel-two-teams-first-wins",
+          "sha256": "728afa8c85c0f2c8c08ca9a3818325fe1a9e54847f85fe221073ce9710a1d310",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/information/drivers-hall-of-fame-sebastian-vettel.GBy6vPkxKOKUV89QOhZe5",
+              "evidence": "Hall of Fame profile describes maiden Toro Rosso win at Monza in 2008 and Red Bull’s first victory in China in 2009."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 4,
+      "candidate": "Button’s claimed 70-place penalty in Mexico",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 5,
+      "candidate": "Brundle’s podiums without leading a lap",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 6,
+      "candidate": "One season, two titles",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "brawn-one-season-double",
+          "sha256": "98de74682aac129ebadfab7a10073d94c1d8ea529e08065a2a2e236b2ae283ea",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/the-75-best-drivers-cars-innovations-teams-and-key-figures-in-f1-history.6VcYXd7l9aI6fysNWtxFja",
+              "evidence": "Brawn GP sections establish both titles in its sole 2009 season."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 7,
+      "candidate": "Vettel practice debut and aviation fuel comparison",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 8,
+      "candidate": "Suzuka party anecdote",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 9,
+      "candidate": "Musician backing Damon Hill’s junior career",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 10,
+      "candidate": "Car component count and energy drink launch coincidence",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 11,
+      "candidate": "Senna and Berger hotel prank",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 12,
+      "candidate": "Pop music on an ATS",
+      "decision": "accepted",
+      "reason": "Avoided calling him a permanent member of ABBA; retained the supported logo and racing details.",
+      "facts": [
+        {
+          "id": "borgudd-abba-logo",
+          "sha256": "7ef3353387e91934ebcda0f16670fb63576a2de485d446de1058116d8158a808",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/chocolate-cars-diamond-heists-and-star-wars-12-of-f1s-quirkiest-collaborations.3YcYHS0qeJ4uPoWoztUGAp.3YcYHS0qeJ4uPoWoztUGAp",
+              "evidence": "Borgudd x ABBA section identifies session work, permission to use the name without payment and sixth at Silverstone."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 13,
+      "candidate": "Rodríguez and Jones national-anthem anecdotes",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 14,
+      "candidate": "Champion, then retirement",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "rosberg-title-retirement-2016",
+          "sha256": "b9670b00a51344a9066c15e1d35adc28d390c311c6325fd4397aa7c04b881c1f",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/rosberg-announces-his-retirement-from-f1-racing.5ZWcPPPCsc3kpreN6tKdqs",
+              "evidence": "Dated 2 December 2016; identifies title-clinching Abu Dhabi race on 27 November."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 15,
+      "candidate": "A start without qualifying",
+      "decision": "accepted",
+      "reason": "Removed the contradictory DNS label and all-time superlative; preserved the independently documented sequence.",
+      "facts": [
+        {
+          "id": "heyer-unqualified-race",
+          "sha256": "bc55001796fd6a53a6178d8c61416541a216c9ced2839a874f131044097010b7",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV",
+              "evidence": "Heyer section describes failed qualification, illegal participation, nine laps, gearbox failure and disqualification."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 16,
+      "candidate": "Schumacher award ceremony anecdote",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 17,
+      "candidate": "One race, a spell in front",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "winkelhock-sole-race-lead",
+          "sha256": "35c2d1d8986e323ace27e506c2b2f5005761aff97f26ddd03f9011b74463c5d3",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/video/nuerburgring-2007-when-markus-winkelhock-led-a-grand-prix.1687507295365046965",
+              "evidence": "Video description explicitly identifies Spyker, the European GP restart and Winkelhock’s sole Grand Prix."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 18,
+      "candidate": "Hamilton racing several Schumacher relatives",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 19,
+      "candidate": "An unusual Suzuka podium",
+      "decision": "accepted",
+      "reason": "Retained the distinctive historical podium; omitted an unverified all-time claim about European drivers.",
+      "facts": [
+        {
+          "id": "suzuka-benetton-one-two-1990",
+          "sha256": "ef03be92365bf957ed4519bf6ec8249ee9c218727dd58467d88a9189230de438",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/tremayne-from-senna-vs-prost-to-130r-why-suzuka-is-so-special-for-f1-fans.3nEHghWwsKcnf7pcbhqgQt",
+              "evidence": "A podium for the home hero section establishes all three drivers, teams and Suzuki’s sole podium."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 20,
+      "candidate": "Chapman and a loudspeaker at Long Beach",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 21,
+      "candidate": "Pole before points",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "force-india-pole-before-points",
+          "sha256": "763d6adfa9c12ddc24d33b0f6c33dc8d0f86bbf5b24916f52af80b4c47797b05",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/from-backmarker-brilliance-to-stand-in-stars-10-times-f1-drivers-put.K0ACeH79CgDnRTwIhis0K",
+              "evidence": "Spa pole and second-place finish described; Force India had scored no points before this weekend."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 22,
+      "candidate": "Nissany’s grip complaint",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 23,
+      "candidate": "Drivers’ private interests and social-media activity",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 24,
+      "candidate": "A one-point championship",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "hunt-sixty-nine-points",
+          "sha256": "13cb43ea679a8395aa2c6031cfbbe29987f03a12bd35bec7455f8cc48744e1a4",
+          "verification": [
+            {
+              "url": "https://www.fia.com/sites/default/files/final_din_a4_media_kit_english_26.07.2016.pdf",
+              "evidence": "Championship winners table gives Hunt 69 points in 1976."
+            },
+            {
+              "url": "https://www.formula1.com/en/results/1976/drivers",
+              "evidence": "Final standings list Hunt 69 and Lauda 68."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 25,
+      "candidate": "Heyer non-qualification story",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 15.",
+      "facts": []
+    },
+    {
+      "row": 26,
+      "candidate": "Drivers’ musical recordings",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 27,
+      "candidate": "Every starter finished",
+      "decision": "accepted",
+      "reason": "Bounded the statement to the race rather than retaining a changing all-time record.",
+      "facts": [
+        {
+          "id": "valencia-all-twenty-four-finished",
+          "sha256": "544e3a9125a960392e96f33e3143b9c4c1a3974dc7000472176ac8cbad43de68",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV",
+              "evidence": "Lowest finish section records all 24 cars running at the flag and Karthikeyan in 24th."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 28,
+      "candidate": "Three cars at the flag",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "monaco-three-finishers",
+          "sha256": "87c557510156878f091145fb12c81f9466abeeb5f4f98a7b2d134573e8e32c14",
+          "verification": [
+            {
+              "url": "https://www.fia.com/sites/default/files/2017_monaco_preview.pdf",
+              "evidence": "Historical notes explicitly distinguish the three finishers from other classified cars and state 18 DNFs from 21 starters."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 29,
+      "candidate": "Claim that a commentator followed the discussion",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 30,
+      "candidate": "Schumacher and Gachot at Le Mans",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 31,
+      "candidate": "Räikkönen’s share of all Grands Prix",
+      "decision": "rejected",
+      "reason": "Time-sensitive or obsolete statement; not independently established in a suitable bounded form.",
+      "facts": []
+    },
+    {
+      "row": 32,
+      "candidate": "Fisichella victories outside Europe",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 33,
+      "candidate": "Hamilton’s road car impounded",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 34,
+      "candidate": "Bottas animal trivia",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 35,
+      "candidate": "Daly mining in Australia",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 36,
+      "candidate": "Too slow to continue",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "pease-black-flag-canada",
+          "sha256": "645cf9b753a83a91de719f43b2e945d8ff4707670cddd900138cad209902aa0e",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/in-their-wheeltracks-the-canadian-racers-stroll-is-following-to.6U37kfTiZAtLHlVVw4rOFm.6U37kfTiZAtLHlVVw4rOFm",
+              "evidence": "Pease section records the slow-driving black flag and contextualizes the equipment limitations."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 37,
+      "candidate": "Seven poles, no wins",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "montoya-poles-without-wins-2002",
+          "sha256": "366b32c6b2bc31a31303d7f7c3becc966a8c62724a13e5aaf926ab376a5b6125",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/results/2002/awards/pole-positions",
+              "evidence": "Counting the listed pole winners gives seven each for Montoya and Schumacher."
+            },
+            {
+              "url": "https://www.formula1.com/en/results/2002/races",
+              "evidence": "Complete season winners list gives zero Montoya victories and 11 for Schumacher."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 38,
+      "candidate": "The first fan vote",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "grosjean-first-driver-of-day",
+          "sha256": "8be6bf3742f255c63a28b49d5f421cf094bbce2bc71eb700ac28e6f6ad01019e",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/f1-2016-predictions-australia-fans-expectations.3ssR3OzzyTkRpQOe5RDFXq.3ssR3OzzyTkRpQOe5RDFXq",
+              "evidence": "Haas section identifies Grosjean as inaugural award winner and sixth-place finisher."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 39,
+      "candidate": "Hamilton stopping at his former team’s garage",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 40,
+      "candidate": "Alonso and Real Madrid",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 41,
+      "candidate": "Latest Ferrari drivers’ champion",
+      "decision": "rejected",
+      "reason": "Time-sensitive or obsolete statement; not independently established in a suitable bounded form.",
+      "facts": []
+    },
+    {
+      "row": 42,
+      "candidate": "Brawn’s one-season championship success",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 6.",
+      "facts": []
+    },
+    {
+      "row": 43,
+      "candidate": "Villeneuve’s Indianapolis recovery",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 44,
+      "candidate": "Stroll finishing positions and championship coincidences",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 45,
+      "candidate": "Doornbos business anecdote",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 46,
+      "candidate": "Parallel career narratives for Hamilton and Schumacher",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 47,
+      "candidate": "Hamilton all-time finishing-position ranks",
+      "decision": "rejected",
+      "reason": "Time-sensitive or obsolete statement; not independently established in a suitable bounded form.",
+      "facts": []
+    },
+    {
+      "row": 48,
+      "candidate": "McLaren’s share of laps led in 1988",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 49,
+      "candidate": "Duplicate Bottas animal trivia",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 34.",
+      "facts": []
+    },
+    {
+      "row": 50,
+      "candidate": "Monaco’s missing winner",
+      "decision": "accepted",
+      "reason": "Retained verified sporting events; omitted the unsupported detail about walking home.",
+      "facts": [
+        {
+          "id": "senna-monaco-lead-lost",
+          "sha256": "14cd76cbff774cc9a22fe5b3de25477bdf60639edc5fb5795b09b67d3ccb4023",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/moments-in-time-ayrton-senna.5hUILgBi61MBdBR0btxAPe.5hUILgBi61MBdBR0btxAPe",
+              "evidence": "Monaco section states the 1.4-second qualifying gap and crash from the lead at Portier."
+            },
+            {
+              "url": "https://www.formula1.com/en/results/1988/races/529/monaco/race-result",
+              "evidence": "Official result identifies Prost as winner."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 51,
+      "candidate": "A fine on the first Friday",
+      "decision": "accepted",
+      "reason": "Official retrospectives disagree on six versus nine seconds; omitted elapsed time and retained the corroborated fine.",
+      "facts": [
+        {
+          "id": "vettel-debut-speeding-fine",
+          "sha256": "ed12884d525990c4318b7fcfe489f15541fc4fa6bc7cc63e3ba23c4084086078",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/we-have-all-the-ingredients-to-be-successful-aston-martins-new-team-boss.3TsbvIkHXeLW90CSnycBLT",
+              "evidence": "Teaming up with Vettel again section identifies BMW Sauber, Turkey 2006 and the pit-lane speeding fine."
+            },
+            {
+              "url": "https://www.formula1.com/en/latest/article/5-reasons-were-excited-f1-is-going-back-to-istanbul-park-including-the.2pD5aqM9MhnT5iHsLXEkHS/",
+              "evidence": "A second official retrospective gives nine seconds rather than six, so the published fact deliberately omits elapsed time."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 52,
+      "candidate": "Rivals apart on the rostrum",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "title-rivals-no-shared-podium",
+          "sha256": "09aea404f0e22077b159c9014471e639a550e53c826a84e799e08c4418d5b407",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV",
+              "evidence": "The best of rivals section gives 17 rounds, 12 combined wins and no shared podium."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 53,
+      "candidate": "Team principal’s celebrity marriage",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 54,
+      "candidate": "Reaction without a checkable claim",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 55,
+      "candidate": "Fifteen winning seasons in a row",
+      "decision": "accepted",
+      "reason": "Corrected an outdated ongoing record to the completed 2007–2021 run.",
+      "facts": [
+        {
+          "id": "hamilton-fifteen-winning-seasons",
+          "sha256": "b8e196309f0b72abcc8e172f93631c7bcb572bffedd1bb5a94869904d7fddb40",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/in-numbers-the-incredible-stats-from-lewis-hamiltons-career-as-he-prepares.SmV2Phd1UXvzBubQNl4Md",
+              "evidence": "July 2022 feature establishes wins in every completed season from debut through 2021."
+            },
+            {
+              "url": "https://www.formula1.com/en/latest/article/lewis-hamilton-40-birthday-f1-icon-mclaren-mercedes-ferrari.7xouhy1Guqt84fydAPyGny",
+              "evidence": "Return to pole position section identifies 2022 as his first season without a win."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 56,
+      "candidate": "Finnish trophy recipients",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 57,
+      "candidate": "Gilles Villeneuve and Enzo Ferrari anecdotes",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 58,
+      "candidate": "Button racing members of the Verstappen family",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 59,
+      "candidate": "Caterham corporate rescue anecdote",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 60,
+      "candidate": "An unexpected rescue-car encounter",
+      "decision": "accepted",
+      "reason": "Corrected the candidate: this was a medical car incident in Hungary, not two medical car collisions.",
+      "facts": [
+        {
+          "id": "inoue-medical-car-hungary",
+          "sha256": "c940ab3981a39a02c8b48e8c73f6f63b73b685907cc10545b28ebe45629500df",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/30-memorable-hungarian-grand-prix-moments-.4r4Ejop9lVaZTD3hpWLDBx",
+              "evidence": "Item four identifies the medical car, fire-extinguishing attempt and uninjured driver."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 61,
+      "candidate": "Barilla family business background",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 62,
+      "candidate": "Half a point apart",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "lauda-half-point-title",
+          "sha256": "acf95f71656d26e30b91ea13b9ed4a3f9c25ab0a3b9931b763446aef7e0baaed",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/how-niki-laudas-final-title-winning-car-the-1984-mclaren-mp4-2-changed-f1.7vGiQXahtUbaKo70ZJ8OGQ",
+              "evidence": "Article and caption establish the half-point title gap and Monaco’s 4.5-point win."
+            }
+          ]
+        },
+        {
+          "id": "senna-prost-dropped-scores",
+          "sha256": "be20dc610bbd27aeca4d1dd45db17cc233e42b820610834443027c519ba84916",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/ferrari%27s-divine-deliverance-remembering-an-emotional-monza-1-2-for-the.7upr6UiYRa4sEcE6AkuySi",
+              "evidence": "Final paragraphs explicitly distinguish raw totals of 105 and 94 from counted totals of 87 and 90."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 63,
+      "candidate": "Hamilton’s 2013 transfer motives",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 64,
+      "candidate": "Stewart’s taped steering-wheel spanner",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 65,
+      "candidate": "Rossi’s possible Ferrari drive",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 66,
+      "candidate": "A title after tragedy",
+      "decision": "accepted",
+      "reason": "Used the corroborated championship story; omitted the candidate’s trophy-recipient anecdote.",
+      "facts": [
+        {
+          "id": "rindt-posthumous-title",
+          "sha256": "5c0114a4085311a5de6bbccf37ec0b7c926bf327914ea5b94de0979850361ebc",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/information/drivers-hall-of-fame-jochen-rindt.297CPloKgJFry8fsI3oVyx",
+              "evidence": "Profile establishes championship lead at his death in Monza practice and eventual posthumous title."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 67,
+      "candidate": "Hunt’s height and cut shoes",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 68,
+      "candidate": "Off-topic personal speculation",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 69,
+      "candidate": "Sainz and repeated fives at Abu Dhabi",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 70,
+      "candidate": "Marko’s eye injury",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 71,
+      "candidate": "A reader’s personal viewing history",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 72,
+      "candidate": "The first Safety Car mix-up",
+      "decision": "accepted",
+      "reason": "Omitted the number-zero coincidence, which was not independently established.",
+      "facts": [
+        {
+          "id": "canada-first-safety-car",
+          "sha256": "a4a606c50b547c2f4da5d30036011f84e68fcb6d54cb87ca0723fbf451e84a00",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/timeline-the-50-year-history-of-the-safety-cars-evolution-in-formula-1.3pYd8T6uM4dVWnp1VQ30Vz",
+              "evidence": "1970s section documents first deployment, wrong leader and delayed confirmation of Revson’s victory."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 73,
+      "candidate": "Champions with the surname Hill",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 74,
+      "candidate": "Rosberg’s first win close to his title",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 92.",
+      "facts": []
+    },
+    {
+      "row": 75,
+      "candidate": "Fastest via the pit lane",
+      "decision": "accepted",
+      "reason": "Accepted the independently verified Donington reply; rejected the counterfactual claim about the 1984 title.",
+      "facts": [
+        {
+          "id": "senna-donington-pit-lane-lap",
+          "sha256": "eef6c8d479ebaa0656398c2494f830fecb2308b7a59f6c2f88a347bf99f36a78",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV",
+              "evidence": "Senna makes short work of it section explains fastest lap, pit-lane route, unready crew and absent speed limit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 76,
+      "candidate": "Winkelhock’s sole start and race lead",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 17.",
+      "facts": []
+    },
+    {
+      "row": 77,
+      "candidate": "Outdated non-Mercedes champion claim",
+      "decision": "rejected",
+      "reason": "Time-sensitive or obsolete statement; not independently established in a suitable bounded form.",
+      "facts": []
+    },
+    {
+      "row": 78,
+      "candidate": "Häkkinen and Salo childhood homes",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 79,
+      "candidate": "Button’s unserved Monaco penalty",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 80,
+      "candidate": "McLaren drivers retiring on one day across series",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 81,
+      "candidate": "Villeneuve and Schumacher not sharing a podium",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 52.",
+      "facts": []
+    },
+    {
+      "row": 82,
+      "candidate": "Wind tunnel energy compared with travel and fuel",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 83,
+      "candidate": "Driver relative appearing on reality television",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 84,
+      "candidate": "Three drivers, one time",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "jerez-three-identical-times",
+          "sha256": "5ba532987723585a952f38b0238e00e4471b35571606eded482931248d6f87ee",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/strange-but-true-f1-s-weirdest-and-most-amazing-records.4JllUJCgDLeVzRgSeluNpV",
+              "evidence": "Three drivers on pole section gives all three names, identical time and chronological tie-break."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 85,
+      "candidate": "Winkelhock name-only reaction",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 17.",
+      "facts": []
+    },
+    {
+      "row": 86,
+      "candidate": "Heyer and Wolf debut anecdotes",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 15.",
+      "facts": []
+    },
+    {
+      "row": 87,
+      "candidate": "A six-car Grand Prix",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "indianapolis-six-starters",
+          "sha256": "e2c253dc3d403983116481c0a43b8b537a6e4bcc838bf642ca666430f8046aa2",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/the-big-quiz-usa.70aoDUMCFTN3LRFrZYlZGS",
+              "evidence": "Question five and its answer list all six starters and their three teams."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 88,
+      "candidate": "Inoue rescue-car collision",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 60.",
+      "facts": []
+    },
+    {
+      "row": 89,
+      "candidate": "Panis extinguisher and Laffite cleaner anecdotes",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 90,
+      "candidate": "Speculation about an online account identity",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 91,
+      "candidate": "Hamilton team-mate pattern",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 92,
+      "candidate": "Champion with one win",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "keke-one-win-title",
+          "sha256": "2eda677a94e36034bcd39b04d178fce4f62f0f4293786325c5b5e8860bfcbfe6",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/information/drivers-hall-of-fame-keke-rosberg.5oGvi8v8jkuvLTXHTgm0bt",
+              "evidence": "Profile identifies a single victory at Dijon in France in his title-winning year."
+            },
+            {
+              "url": "https://www.formula1.com/en/latest/article/from-championship-glory-with-one-race-win-to-triumphing-by-a-single-point.1RIhF9ajXQ2yrGxiaRHkhn",
+              "evidence": "1982 section identifies that victory as the Swiss Grand Prix."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 93,
+      "candidate": "Drivers’ private hobbies and pets",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 94,
+      "candidate": "Wallard’s claimed win percentage",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 95,
+      "candidate": "Prediction about half-point title totals",
+      "decision": "rejected",
+      "reason": "Time-sensitive or obsolete statement; not independently established in a suitable bounded form.",
+      "facts": []
+    },
+    {
+      "row": 96,
+      "candidate": "No usable candidate text",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 97,
+      "candidate": "Driver relative’s occupation",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 98,
+      "candidate": "Piquet’s claimed Vespa pole prizes",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 99,
+      "candidate": "Off-topic private-life generalization",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 100,
+      "candidate": "Vettel naming all world champions",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 101,
+      "candidate": "Mazepin fastest lap at the shortened Belgian race",
+      "decision": "rejected",
+      "reason": "Time-sensitive or obsolete statement; not independently established in a suitable bounded form.",
+      "facts": []
+    },
+    {
+      "row": 102,
+      "candidate": "Rosset name-based insult",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 103,
+      "candidate": "A breakthrough half point",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "lombardi-half-point-spain",
+          "sha256": "6d236afd4dbde12f6136c00f822e1e771ead3960564c05a9433b461c8ea48bc5",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/trailblazing-racer-lella-lombardi-remembered-30-years-on-from-her-death.6zz9pupcxc97yy5SEL1kkR",
+              "evidence": "Opening paragraph and career account identify the car, half point and second outing."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 104,
+      "candidate": "Häkkinen nickname for Schumacher",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 105,
+      "candidate": "Off-topic personal anecdote",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 106,
+      "candidate": "Winkelhock’s European Grand Prix lead",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 17.",
+      "facts": []
+    },
+    {
+      "row": 107,
+      "candidate": "The trophy changed hands",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "fisichella-delayed-first-win",
+          "sha256": "4253c0d0b632d56901fd8141151e1b5db88bb4053e79dfe40a535d908bd10ad0",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/from-sennas-suspended-ban-to-vettels-victory-antics-8-crazy-post-race.2Pssou2f1Rh9Iv99fpfcNR",
+              "evidence": "Brazil 2003 section explains timing review and trophy handover at the following round."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 108,
+      "candidate": "Borgudd’s 1981 point",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 12.",
+      "facts": []
+    },
+    {
+      "row": 109,
+      "candidate": "Senna speeding-stop anecdote",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 110,
+      "candidate": "Identical Jerez qualifying times with a wrong driver named",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 84.",
+      "facts": []
+    },
+    {
+      "row": 111,
+      "candidate": "Two different measures of speed",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "senna-poles-fastest-laps",
+          "sha256": "610cc2755284f49a3334f0d53ae5570b6e24efceef6d07c259d92a6dd5b95357",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/vital-statistics-ayrton-senna-edition.3FeFGQfeljXvziRTfVuUYF.3FeFGQfeljXvziRTfVuUYF",
+              "evidence": "Career statistics explicitly list 65 pole positions and 19 fastest laps."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 112,
+      "candidate": "Drivers’ Monaco apartment anecdote",
+      "decision": "rejected",
+      "reason": "Private-life anecdote or off-track story not selected for the curated sporting profiles; not independently verified.",
+      "facts": []
+    },
+    {
+      "row": 113,
+      "candidate": "Inoue rescue-car collision",
+      "decision": "rejected",
+      "reason": "Duplicate candidate; covered by the independently reviewed claim from row 60.",
+      "facts": []
+    },
+    {
+      "row": 114,
+      "candidate": "Hamilton Wimbledon dress-code anecdote",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 115,
+      "candidate": "Claim that an F1 car can drive upside down",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 116,
+      "candidate": "Andrea Moda wet tyres on a dry track",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 117,
+      "candidate": "Six wheels to victory",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "tyrrell-six-wheels-sweden",
+          "sha256": "eecb63a531c7d09204f568b51805697cbe3188b0fb1aed27a46ecc46782e4668",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/six-fascinating-facts-tyrrell-p34.5Eqy5lE9SsSLmF9an1Ak5g",
+              "evidence": "P34 retrospective records Scheckter and Depailler finishing first and second in Sweden in 1976."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 118,
+      "candidate": "A rival’s spare helmet",
+      "decision": "accepted",
+      "reason": "Historic claim independently corroborated by official evidence; wording narrowed to what the source establishes.",
+      "facts": [
+        {
+          "id": "coulthard-borrowed-helmet",
+          "sha256": "38ae2886cf2622e6d14be1b7216af66a4bb46c99c59e6af73e6be52c03d9e0df",
+          "verification": [
+            {
+              "url": "https://www.formula1.com/en/latest/article/six-times-f1-drivers-have-worn-tribute-helmets.4BZuCoIAqA6We2gEk6Msk4",
+              "evidence": "Closing section describes the visor issue, borrowed spare helmet and second-place result."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row": 119,
+      "candidate": "Sainz senior’s 1998 rally title loss",
+      "decision": "rejected",
+      "reason": "Not selected: authoritative evidence for the exact claim was not established in this review; no assertion of falsity.",
+      "facts": []
+    },
+    {
+      "row": 120,
+      "candidate": "Reply lacking a standalone claim",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 121,
+      "candidate": "Reaction to a video",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    },
+    {
+      "row": 122,
+      "candidate": "No usable candidate text",
+      "decision": "rejected",
+      "reason": "No suitable standalone sporting fact; omitted rather than importing discussion or personal data.",
+      "facts": []
+    }
+  ]
+}

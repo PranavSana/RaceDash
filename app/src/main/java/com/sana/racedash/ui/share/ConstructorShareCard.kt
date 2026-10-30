@@ -18,9 +18,8 @@ fun ConstructorShareCard(team: Team, standing: ConstructorStanding?) {
         subtitle = team.powerUnit
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            ShareStat("Points", standing?.points ?: "0")
-            ShareStat("Wins", standing?.wins ?: "0")
-            if (team.championships > 0) ShareStat("Titles", "${team.championships}")
+            ShareStat("Points", standing?.points ?: "—")
+            ShareStat("Wins", standing?.wins ?: "—")
         }
     }
 }

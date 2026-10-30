@@ -25,6 +25,7 @@ def fixture():
         "seasons.csv": [{"year": "1950"}],
         "driver_standings.csv": [{"driverStandingsId": "1", "raceId": "1", "driverId": "1", "position": "1", "points": "30.50", "wins": "0"}],
         "constructor_standings.csv": [{"constructorStandingsId": "1", "raceId": "1", "constructorId": "1", "position": "1", "points": "8", "wins": "1"}],
+        "qualifying.csv": [{"qualifyId": "1", "raceId": "1", "driverId": "1", "constructorId": "1", "position": "1"}],
         "results.csv": [{"resultId": "1", "raceId": "1", "driverId": "1", "constructorId": "1", "statusId": "1", "positionOrder": "1", "position": "1", "points": "9.00", "time": "\\N", "fastestLapSpeed": "bad"}],
     }
 
@@ -40,7 +41,7 @@ class GeneratorTests(unittest.TestCase):
         with ZipFile(archive, "w") as zipped:
             for filename, rows in tables.items():
                 content = io.StringIO(newline="")
-                writer = csv.DictWriter(content, fieldnames=list(rows[0]))
+                writer = csv.DictWriter(content, fieldnames=list(rows[0]) if rows else ["qualifyId", "raceId", "driverId", "constructorId", "position"])
                 writer.writeheader()
                 writer.writerows(rows)
                 zipped.writestr("nested/" + filename, content.getvalue().encode("utf-8-sig"))
@@ -54,6 +55,7 @@ class GeneratorTests(unittest.TestCase):
         tables["races.csv"].append({**tables["races.csv"][0], "raceId": "2", "round": "2", "date": "1950-09-03"})
         tables["races.csv"][0]["raceId"] = "10"
         tables["results.csv"][0]["raceId"] = "10"
+        tables["qualifying.csv"][0]["raceId"] = "10"
         tables["constructor_standings.csv"][0]["raceId"] = "10"
         tables["results.csv"].append({**tables["results.csv"][0], "raceId": "2", "resultId": "2"})
         tables["drivers.csv"].append({"driverId": "99", "driverRef": "reserve", "forename": "Reserve", "surname": "Driver", "code": "RES"})
@@ -156,7 +158,7 @@ class GeneratorTests(unittest.TestCase):
         output = self.generate(tables)
         manifest = json.loads((output / "seasons.json").read_text())
         self.assertEqual([1950], manifest["seasons"])
-        self.assertEqual({"1950.json", "seasons.json"}, {p.name for p in output.glob("*.json")})
+        self.assertEqual({"1950.json", "seasons.json", "driver_careers.json", "constructor_careers.json"}, {p.name for p in output.glob("*.json")})
         self.assertEqual({"2023", "2024"}, set(manifest["report"]["excluded"]))
 
     def test_optional_wins_ties_and_penalty_points_remain_faithful(self):
@@ -279,7 +281,7 @@ class BundledArchiveTests(unittest.TestCase):
         manifest = json.loads((self.assets / "seasons.json").read_text(encoding="utf-8"))
         self.assertEqual(1, manifest["schemaVersion"])
         self.assertEqual(list(range(1950, 2023)), manifest["seasons"])
-        self.assertEqual(set(["seasons.json"] + [f"{year}.json" for year in range(1950, 2023)]), {p.name for p in self.assets.glob("*.json")})
+        self.assertEqual(set(["seasons.json", "driver_careers.json", "constructor_careers.json"] + [f"{year}.json" for year in range(1950, 2023)]), {p.name for p in self.assets.glob("*.json")})
         self.assertEqual(list(generator.RESULT_FIELDS), manifest["resultFields"])
         ids, pairs, source_ids, result_ids = set(), set(), set(), set()
         race_count = result_count = driver_standings_count = constructor_standings_count = 0

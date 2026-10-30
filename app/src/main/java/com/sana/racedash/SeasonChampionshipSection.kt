@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -32,7 +33,9 @@ internal fun LazyListScope.seasonChampionshipItems(
     selectedTab: Int,
     expanded: Boolean,
     onTabChange: (Int) -> Unit,
-    onExpandedChange: (Boolean) -> Unit
+    onExpandedChange: (Boolean) -> Unit,
+    onDriverStanding: (ChampionshipStanding) -> Unit = {},
+    onConstructorStanding: (ChampionshipStanding) -> Unit = {}
 ) {
     val drivers = selectedTab == 0
     val category = if (drivers) "drivers" else "constructors"
@@ -85,7 +88,9 @@ internal fun LazyListScope.seasonChampionshipItems(
         }
     } else {
         items(if (expanded) rows else rows.take(5), key = { "standing-$category-${it.id}" }, contentType = { "championship-standing" }) { standing ->
-            ChampionshipStandingRow(standing, category, championship.completed && standing.position == 1)
+            ChampionshipStandingRow(standing, category, championship.completed && standing.position == 1) {
+                if (drivers) onDriverStanding(standing) else onConstructorStanding(standing)
+            }
         }
         if (rows.size > 5) item(key = "championship-expansion-$category", contentType = "championship-expansion") {
             TextButton(onClick = { onExpandedChange(!expanded) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { stateDescription = if (expanded) "Expanded" else "Top five" }) {
@@ -102,9 +107,10 @@ private fun ConstructorsNotContested() {
 }
 
 @Composable
-private fun ChampionshipStandingRow(standing: ChampionshipStanding, category: String, champion: Boolean) {
-    Column(Modifier.fillMaxWidth().testTag("standing-$category-${standing.id}").semantics(mergeDescendants = true) {}) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ChampionshipStandingRow(standing: ChampionshipStanding, category: String, champion: Boolean, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("standing-$category-${standing.id}")
+        .clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(standing.position.toString().padStart(2, '0'), Modifier.width(30.dp), color = RD.secondary, fontSize = 12.sp)
             Column(Modifier.weight(1f)) {
                 Text(standing.name, Modifier.testTag("standing-name-$category-${standing.id}"), color = RD.ink, fontSize = 14.sp, fontWeight = if (standing.position == 1) FontWeight.SemiBold else FontWeight.Medium)

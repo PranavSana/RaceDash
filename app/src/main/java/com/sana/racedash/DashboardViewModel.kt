@@ -56,6 +56,7 @@ class DashboardViewModel(
     context: Context
 ) : ViewModel() {
     val raceCatalog = com.sana.racedash.data.RaceCatalogRepository(context.applicationContext)
+    val careerProfiles = com.sana.racedash.data.ProfileRepository(context.applicationContext, raceCatalog)
     private val notificationPreferences = NotificationPreferences(context.applicationContext)
     private val settingsPreferences = SettingsPreferences(context.applicationContext)
 

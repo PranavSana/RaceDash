@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +46,9 @@ import com.sana.racedash.community.*
 import com.sana.racedash.legal.*
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.data.RaceIdentity
+import com.sana.racedash.data.ProfileKind
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import com.sana.racedash.ui.theme.RaceDashTheme
 import com.sana.racedash.ui.theme.AccentRed
 import com.sana.racedash.ui.components.UpNextBar
@@ -95,6 +99,14 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class BottomTab { HOME, RACES, DRIVERS, TEAMS, COMMUNITY }
+
+internal fun highlightedBottomTab(route: String, selected: BottomTab, settings: BottomTab): BottomTab = when {
+    route == "settings" || route.startsWith("legal/") -> settings
+    route.startsWith("community_") -> BottomTab.COMMUNITY
+    route.startsWith("race_") || route.startsWith("session_") || route.startsWith("history_") || route.startsWith("catalog_race") -> BottomTab.RACES
+    route == "head_to_head" -> BottomTab.DRIVERS
+    else -> selected
+}
 
 @Composable
 fun RouteFallbackState(
@@ -181,7 +193,23 @@ fun App(
         if (identity.season == dashboardViewModel.raceCatalog.activeSeason) navController.navigate("race_detail/${identity.round}")
         else navController.navigate("catalog_race/$id")
     }
-    var selectedTab by remember { mutableStateOf(BottomTab.HOME) }
+    var selectedTab by rememberSaveable { mutableStateOf(BottomTab.HOME) }
+    val profileScope = rememberCoroutineScope()
+    val profileMessages = remember { SnackbarHostState() }
+    fun openProfile(kind: ProfileKind, value: String, canonicalId: String? = null) {
+        profileScope.launch {
+            try {
+                val identity = if (kind == ProfileKind.DRIVER) {
+                    val driver = get2026Drivers().firstOrNull { it.code.equals(value, true) }
+                    dashboardViewModel.careerProfiles.resolveDriver(driver?.let { "${it.firstName} ${it.lastName}" } ?: value, canonicalId)
+                } else dashboardViewModel.careerProfiles.resolveConstructor(value, canonicalId)
+                navController.navigate(if (kind == ProfileKind.DRIVER) ProfileRoutes.driver(identity.id) else ProfileRoutes.constructor(identity.id))
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                profileMessages.showSnackbar("This profile could not be loaded. Try again.")
+            }
+        }
+    }
 
     LaunchedEffect(pendingWidgetIntent) {
         val destination = pendingWidgetIntent?.getStringExtra(
@@ -211,8 +239,6 @@ fun App(
     val calendarResult by dashboardViewModel.calendarResult.collectAsStateWithLifecycle()
     val races by dashboardViewModel.enrichedRaces.collectAsStateWithLifecycle()
     val resultsByRound by dashboardViewModel.resultsByRound.collectAsStateWithLifecycle()
-    val constructorStandings by dashboardViewModel.constructorStandings.collectAsStateWithLifecycle()
-    val driverStandings by dashboardViewModel.driverStandings.collectAsStateWithLifecycle()
     val useLocalTime by dashboardViewModel.useLocalTime.collectAsStateWithLifecycle()
     val notificationPrefs by dashboardViewModel.notificationPrefs.collectAsStateWithLifecycle()
 
@@ -243,21 +269,11 @@ fun App(
             NotificationScheduler.scheduleForCalendar(context.applicationContext, races, notificationPrefs)
         }
     }
-    
-    val teams   = remember { get2026Teams() }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: "home"
     var settingsSection by remember { mutableStateOf(BottomTab.HOME) }
-    val sectionRoute = currentRoute
-    val highlightedTab = when {
-        currentRoute == "settings" || currentRoute.startsWith("legal/") -> settingsSection
-        sectionRoute.startsWith("community_") -> BottomTab.COMMUNITY
-        sectionRoute.startsWith("race_") || sectionRoute.startsWith("session_") || sectionRoute.startsWith("history_") || sectionRoute.startsWith("catalog_race") -> BottomTab.RACES
-        sectionRoute.startsWith("driver_") || sectionRoute == "head_to_head" -> BottomTab.DRIVERS
-        sectionRoute.startsWith("team_") -> BottomTab.TEAMS
-        else -> selectedTab
-    }
+    val highlightedTab = highlightedBottomTab(currentRoute, selectedTab, settingsSection)
 
     CompositionLocalProvider(
         LocalRDSettings provides { settingsSection = highlightedTab; navController.navigate("settings") { launchSingleTop = true } },
@@ -266,7 +282,7 @@ fun App(
             navController.navigate("legal/$document") { launchSingleTop = true }
         }
     ) {
-    Scaffold(bottomBar = { BottomNavBar(highlightedTab) { selectedTab = it; navController.popBackStack("home", false) } }, containerColor = Color.Transparent) { shellPadding ->
+    Scaffold(bottomBar = { BottomNavBar(highlightedTab) { selectedTab = it; navController.popBackStack("home", false) } }, snackbarHost = { SnackbarHost(profileMessages) }, containerColor = Color.Transparent) { shellPadding ->
     NavHost(navController = navController, startDestination = "home", modifier = Modifier.background(RD.background).padding(shellPadding).consumeWindowInsets(shellPadding)) {
 
         /* ── HOME ── */
@@ -279,22 +295,24 @@ fun App(
                                 viewModel = dashboardViewModel,
                                 onRace = { navController.navigate("race_detail/$it") },
                                 onDrivers = { selectedTab = BottomTab.DRIVERS }, onTeams = { selectedTab = BottomTab.TEAMS },
-                                onDriver = { navController.navigate("driver_detail/$it") },
-                                onTeam = { navController.navigate("team_detail/$it") },
+                                onDriver = { openProfile(ProfileKind.DRIVER, it) },
+                                onTeam = { openProfile(ProfileKind.CONSTRUCTOR, it) },
                                 onCompare = { navController.navigate("head_to_head") },
                                 onAwards = { navController.navigate("season_awards") }
                             )
                             BottomTab.RACES   -> RacesScreen(
                                 viewModel = catalogViewModel,
-                                onRaceClick = { openCatalogRace(it.id) }
+                                onRaceClick = { openCatalogRace(it.id) },
+                                onDriverStanding = { openProfile(ProfileKind.DRIVER, it.name, it.id) },
+                                onConstructorStanding = { openProfile(ProfileKind.CONSTRUCTOR, it.name, it.id) }
                             )
                             BottomTab.DRIVERS -> DriversScreen(
-                                onDriverClick = { driver -> navController.navigate("driver_detail/${driver.code}") },
+                                onDriverClick = { driver -> openProfile(ProfileKind.DRIVER, driver.code) },
                                 onHeadToHeadClick = { navController.navigate("head_to_head") },
                                 viewModel = dashboardViewModel
                             )
                             BottomTab.TEAMS   -> TeamsScreen(
-                                onTeamClick = { team -> navController.navigate("team_detail/${team.id}") },
+                                onTeamClick = { team -> openProfile(ProfileKind.CONSTRUCTOR, team.id) },
                                 viewModel = dashboardViewModel
                             )
                             BottomTab.COMMUNITY -> {
@@ -420,58 +438,34 @@ fun App(
             )
         }
 
-        /* ── DRIVER DETAIL ── */
-        composable(
-            route = "driver_detail/{driverCode}",
-            arguments = listOf(navArgument("driverCode") { type = NavType.StringType })
-        ) { back ->
-            val code = back.arguments?.getString("driverCode") ?: return@composable
-            val drivers = get2026Drivers()
-            val driverExists = drivers.any { it.code == code }
-            if (driverExists) {
-                DriverProfileScreen(
-                    driverCode = code,
-                    viewModel = dashboardViewModel,
-                    onBack = { navController.popBackStack() },
-                    onCompareClick = { navController.navigate("head_to_head") }
-                )
-            } else {
-                RouteFallbackState(
-                    calendarResult = calendarResult,
-                    onBack = { navController.popBackStack() },
-                    notFoundTitle = "Driver not found",
-                    notFoundSubtitle = "The driver code '$code' does not exist in the 2026 grid."
-                )
-            }
+        composable(ProfileRoutes.DRIVER, arguments = listOf(navArgument("id") { type = NavType.StringType })) { back ->
+            CareerProfileRoute(ProfileKind.DRIVER, back.arguments?.getString("id").orEmpty(), dashboardViewModel,
+                onBack = { navController.popBackStack() }, onCompare = { navController.navigate("head_to_head") },
+                onDriver = { navController.navigate(ProfileRoutes.driver(it)) },
+                onConstructor = { navController.navigate(ProfileRoutes.constructor(it)) },
+                onCurrentDriver = { openProfile(ProfileKind.DRIVER, it) })
+        }
+        composable(ProfileRoutes.CONSTRUCTOR, arguments = listOf(navArgument("id") { type = NavType.StringType })) { back ->
+            CareerProfileRoute(ProfileKind.CONSTRUCTOR, back.arguments?.getString("id").orEmpty(), dashboardViewModel,
+                onBack = { navController.popBackStack() }, onCompare = { navController.navigate("head_to_head") },
+                onDriver = { navController.navigate(ProfileRoutes.driver(it)) },
+                onConstructor = { navController.navigate(ProfileRoutes.constructor(it)) },
+                onCurrentDriver = { openProfile(ProfileKind.DRIVER, it) })
         }
 
-        /* ── TEAM DETAIL ── */
-        composable(
-            route = "team_detail/{teamId}",
-            arguments = listOf(navArgument("teamId") { type = NavType.StringType })
-        ) { back ->
-            val id   = back.arguments?.getString("teamId") ?: ""
-            val team = teams.find { it.id == id }
-            if (team != null) {
-                TeamDetailScreen(
-                    team = team,
-                    races = races,
-                    constructorStandings = constructorStandings,
-                    driverStandings = driverStandings,
-                    resultsByRound = resultsByRound,
-                    profiles = dashboardViewModel.driverProfiles.collectAsStateWithLifecycle().value,
-                    onDriverClick = { navController.navigate("driver_detail/$it") },
-                    onBack = { navController.popBackStack() }
-                )
-            } else {
-                RouteFallbackState(
-                    calendarResult = calendarResult,
-                    onBack = { navController.popBackStack() },
-                    notFoundTitle = "Team not found",
-                    notFoundSubtitle = "The team ID '$id' is not a valid 2026 constructor."
-                )
-            }
+        composable("driver_detail/{driverCode}", arguments = listOf(navArgument("driverCode") { type = NavType.StringType })) { back ->
+            ResolveCareerProfileRoute(ProfileKind.DRIVER, back.arguments?.getString("driverCode").orEmpty(), dashboardViewModel.careerProfiles,
+                onBack = { navController.popBackStack() }, onResolved = { id ->
+                    navController.navigate(ProfileRoutes.driver(id)) { popUpTo(back.destination.id) { inclusive = true } }
+                })
         }
+        composable("team_detail/{teamId}", arguments = listOf(navArgument("teamId") { type = NavType.StringType })) { back ->
+            ResolveCareerProfileRoute(ProfileKind.CONSTRUCTOR, back.arguments?.getString("teamId").orEmpty(), dashboardViewModel.careerProfiles,
+                onBack = { navController.popBackStack() }, onResolved = { id ->
+                    navController.navigate(ProfileRoutes.constructor(id)) { popUpTo(back.destination.id) { inclusive = true } }
+                })
+        }
+
     }
     }
     }

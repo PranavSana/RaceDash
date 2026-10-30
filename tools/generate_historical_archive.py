@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the one legacy archive used by Android and the trusted catalog importer.
 
-Inputs stay external. Only identity, classification and championship standings CSVs are read.
+Inputs stay external. Only identity, GP classification, qualifying and championship CSVs are read.
 No notebook code, network request, Firebase access or analytics is involved.
 """
 import argparse
@@ -19,7 +19,7 @@ FIRST_SEASON = 1950
 LAST_SEASON = 2022
 SOURCE = "kaggle_legacy"
 FILES = ("races.csv", "circuits.csv", "results.csv", "drivers.csv", "constructors.csv", "status.csv", "seasons.csv",
-         "driver_standings.csv", "constructor_standings.csv")
+         "driver_standings.csv", "constructor_standings.csv", "qualifying.csv")
 RESULT_FIELDS = ("resultId", "position", "positionOrder", "positionText", "driverId", "driverRef", "driverCode", "driverName",
                  "constructorId", "constructorRef", "constructorName", "grid", "points", "laps", "statusId", "status",
                  "time", "fastestLap", "fastestLapTime", "fastestLapSpeed")
@@ -140,6 +140,133 @@ def championships(tables, races, seasons, drivers, constructors, errors, optiona
     return output
 
 
+def careers(tables, races, seasons, snapshots, drivers, constructors, errors, optional_errors):
+    """Build bounded indexes; preserve official shared-drive classification credits."""
+    profiles = {"drivers": {}, "constructors": {}}
+    identities = {"drivers": drivers, "constructors": constructors}
+    refs = {"drivers": "driverRef", "constructors": "constructorRef"}
+    by_ref = {kind: {clean(row[refs[kind]]): source_id for source_id, row in rows.items()}
+              for kind, rows in identities.items()}
+    used_ids, credits, entries, relationships = {}, defaultdict(set), defaultdict(set), defaultdict(dict)
+    uncertain_classifications = set()
+
+    def identity(kind, source_id):
+        row = identities[kind][source_id]
+        ref = clean(row[refs[kind]])
+        name = (" ".join(filter(None, (clean(row["forename"]), clean(row["surname"]))))
+                if kind == "drivers" else clean(row["name"]))
+        if not ref or not name:
+            raise ValueError(f"Missing core {kind} identity/ref/name for {source_id}")
+        key = kind, ref
+        if key in used_ids and used_ids[key] != source_id:
+            raise ValueError(f"Duplicate {refs[kind]} {ref} for IDs {used_ids[key]} and {source_id}")
+        used_ids[key] = source_id
+        return {"id": ref, "name": name}
+
+    def season_record(kind, source_id, year):
+        person = identity(kind, source_id)
+        if person["id"] not in profiles[kind]:
+            profile = {**person, "seasons": {}}
+            if kind == "drivers":
+                row = identities[kind][source_id]
+                profile.update(code=clean(row.get("code")), nationality=clean(row.get("nationality")))
+            profiles[kind][person["id"]] = profile
+        return profiles[kind][person["id"]]["seasons"].setdefault(year, {
+            "year": year, "position": None, "points": None, "wins": None,
+            **({"podiums": None} if kind == "drivers" else {}),
+            "qualifyingFirsts": None, "entries": None,
+            "teams" if kind == "drivers" else "drivers": [], "completed": True, "source": "legacy",
+        })
+
+    try:
+        for year, race_rows in sorted(seasons.items()):
+            for race in race_rows:
+                race_id = race["sourceRaceId"]
+                for result in race["classification"]:
+                    driver, constructor = identity("drivers", result[4]), identity("constructors", result[8])
+                    for kind, source_id, person, related in (("drivers", result[4], driver, constructor),
+                                                              ("constructors", result[8], constructor, driver)):
+                        season_record(kind, source_id, year)
+                        key = kind, person["id"], year
+                        entries[key].add(race_id)
+                        relationships[key][related["id"]] = related
+                        if result[1] in (1, 2, 3):
+                            credits[key].add((race_id, result[1]))
+                        elif result[1] is None:
+                            text = result[3]
+                            # R/F/W/N/D/E are known non-finishes/non-qualifications; classified
+                            # positions below the podium are also unambiguously not credits.
+                            known_non_podium = text in ("R", "F", "W", "N", "D", "E") or (text is not None and text.isdigit() and int(text) > 3)
+                            if not known_non_podium:
+                                uncertain_classifications.add(key)
+            for kind in profiles:
+                for row in snapshots[year][kind]:
+                    record = season_record(kind, by_ref[kind][row["id"]], year)
+                    record.update(position=row["position"], points=row["points"])
+    except (ValueError, KeyError) as error:
+        errors.append(f"Career identity integrity: {error}")
+
+    qualifying = defaultdict(list)
+    seen_qualifying, uncertain_qualifying = set(), set()
+    retained_ids = {race["sourceRaceId"] for rows in seasons.values() for race in rows}
+    for line, row in enumerate(tables["qualifying.csv"], start=2):
+        try:
+            race_id = integer(row["raceId"], required=True, positive=True)
+            if race_id not in races:
+                raise ValueError(f"Unknown raceId {race_id}")
+            if race_id not in retained_ids:
+                continue
+            qualify_id = integer(row["qualifyId"], required=True, positive=True)
+            if qualify_id in seen_qualifying:
+                raise ValueError(f"Duplicate qualifyId {qualify_id}")
+            seen_qualifying.add(qualify_id)
+            pair = []
+            for kind, field in (("drivers", "driverId"), ("constructors", "constructorId")):
+                source_id = integer(row[field], required=True, positive=True)
+                if source_id not in identities[kind]:
+                    raise ValueError(f"Unknown {field} {source_id}")
+                pair.append(identity(kind, source_id)["id"])
+            try:
+                position = integer(row.get("position"), positive=True)
+            except ValueError:
+                position = None
+                optional_errors.append({"file": "qualifying.csv", "line": line, "field": "position"})
+            if position == 1:
+                qualifying[race_id].append(pair)
+            if position is None:
+                uncertain_qualifying.add(race_id)
+        except (KeyError, ValueError) as error:
+            errors.append(f"qualifying.csv:{line}: {error}")
+
+    qualifying_counts = Counter()
+    complete_qualifying = set()
+    for year, race_rows in seasons.items():
+        if all(len(qualifying[race["sourceRaceId"]]) == 1 and race["sourceRaceId"] not in uncertain_qualifying for race in race_rows):
+            complete_qualifying.add(year)
+            for race in race_rows:
+                for kind, ref in zip(("drivers", "constructors"), qualifying[race["sourceRaceId"]][0]):
+                    qualifying_counts[kind, ref, year] += 1
+    output = {}
+    for kind, indexed in profiles.items():
+        for ref, profile in indexed.items():
+            for year, record in profile["seasons"].items():
+                key = kind, ref, year
+                if entries[key]:
+                    if key not in uncertain_classifications:
+                        record["wins"] = sum(position == 1 for _, position in credits[key])
+                        if kind == "drivers":
+                            record["podiums"] = len(credits[key])
+                    record["entries"] = len(entries[key])
+                    if year in complete_qualifying:
+                        record["qualifyingFirsts"] = qualifying_counts[key]
+                relationship_key = "teams" if kind == "drivers" else "drivers"
+                record[relationship_key] = [value for _, value in sorted(relationships[key].items())]
+            profile["seasons"] = [row for _, row in sorted(profile["seasons"].items())]
+        output[kind] = {"schemaVersion": 1, "firstSeason": FIRST_SEASON, "lastSeason": LAST_SEASON,
+                        "profiles": dict(sorted(indexed.items()))}
+    return output
+
+
 def generate(archive, output):
     tables, hashes = {}, {}
     with ZipFile(archive) as zipped:
@@ -175,6 +302,9 @@ def generate(archive, output):
             driver_id = integer(row["driverId"], required=True, positive=True)
             team_id = integer(row["constructorId"], required=True, positive=True)
             status_id = integer(row["statusId"], required=True, positive=True)
+            for field, value, identities in (("driverId", driver_id, drivers), ("constructorId", team_id, constructors), ("statusId", status_id, statuses)):
+                if value not in identities:
+                    raise ValueError(f"Unknown {field} {value}")
             driver, team, status = drivers[driver_id], constructors[team_id], statuses[status_id]
             order = integer(row["positionOrder"], required=True, positive=True)
             name = " ".join(filter(None, (clean(driver["forename"]), clean(driver["surname"]))))
@@ -228,6 +358,7 @@ def generate(archive, output):
         except (KeyError, ValueError) as error:
             errors.append(f"races.csv raceId={race_id}: {error}")
     championship_by_year = championships(tables, races, seasons, drivers, constructors, errors, optional_errors)
+    career_indexes = careers(tables, races, seasons, championship_by_year, drivers, constructors, errors, optional_errors)
     if errors:
         raise ValueError("Core archive integrity errors; no assets written:\n" + "\n".join(errors))
     excluded = {}
@@ -257,9 +388,12 @@ def generate(archive, output):
     for season, rows in sorted(seasons.items()):
         write_json(f"{season}.json", {"schemaVersion": 1, "season": season, "source": SOURCE,
                                    "races": sorted(rows, key=lambda r: r["round"]), "championship": championship_by_year[season]})
+    for kind, index in career_indexes.items():
+        write_json("driver_careers.json" if kind == "drivers" else "constructor_careers.json", index)
     write_json("seasons.json", manifest)
-    report["outputFiles"] = len(seasons) + 1
-    report["outputBytes"] = sum((output / f"{season}.json").stat().st_size for season in seasons) + (output / "seasons.json").stat().st_size
+    report["outputFiles"] = len(seasons) + 3
+    report["outputBytes"] = sum(path.stat().st_size for path in output.glob("*.json"))
+    report["careerProfiles"] = {kind: len(index["profiles"]) for kind, index in career_indexes.items()}
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
