@@ -259,7 +259,7 @@ class FirebaseRepository {
 
             override fun onCancelled(error: DatabaseError) {
                 CrashReporting.logBreadcrumb(
-                    "Firebase read cancelled: ${error.message}"
+                    "Firebase read cancelled: code=${error.code}"
                 )
                 trySend(Result.Error(error.message))
                 close(error.toException())
@@ -285,7 +285,7 @@ class FirebaseRepository {
             }
             override fun onCancelled(error: DatabaseError) {
                 CrashReporting.logBreadcrumb(
-                    "Firebase read cancelled: ${error.message}"
+                    "Firebase read cancelled: code=${error.code}"
                 )
                 trySend(Result.Error(error.message))
                 close(error.toException())
@@ -561,7 +561,7 @@ class FirebaseRepository {
             }
             override fun onCancelled(error: DatabaseError) {
                 CrashReporting.logBreadcrumb(
-                    "Firebase read cancelled: ${error.message}"
+                    "Firebase read cancelled: code=${error.code}"
                 )
                 trySend(Result.Error(error.message))
                 close(error.toException())
@@ -584,7 +584,7 @@ class FirebaseRepository {
             }
             override fun onCancelled(error: DatabaseError) {
                 CrashReporting.logBreadcrumb(
-                    "Firebase read cancelled: ${error.message}"
+                    "Firebase read cancelled: code=${error.code}"
                 )
                 trySend(Result.Error(error.message))
                 close(error.toException())
@@ -608,7 +608,7 @@ class FirebaseRepository {
             }
             override fun onCancelled(error: DatabaseError) {
                 CrashReporting.logBreadcrumb(
-                    "Firebase read cancelled: ${error.message}"
+                    "Firebase read cancelled: code=${error.code}"
                 )
                 trySend(Result.Error(error.message))
                 close(error.toException())

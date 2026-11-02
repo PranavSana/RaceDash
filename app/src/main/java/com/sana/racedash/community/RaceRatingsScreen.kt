@@ -79,7 +79,7 @@ internal fun RankingRow(rank: Int, race: CommunityRace, onClick: () -> Unit) {
         .clickable(role = Role.Button, onClickLabel = "Open race Community", onClick = rememberHapticClick(onClick = onClick))) {
         HorizontalDivider(color = RD.hair)
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("$rank", Modifier.widthIn(min = 36.dp).padding(end = 8.dp), color = RD.tertiary, fontSize = 18.sp, fontWeight = FontWeight.Medium, softWrap = false)
+            Text("$rank", Modifier.widthIn(min = 36.dp).padding(end = 8.dp), color = RD.secondary, fontSize = 18.sp, fontWeight = FontWeight.Medium, softWrap = false)
             Column(Modifier.weight(1f)) {
                 Text(race.name, color = RD.ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2)
                 Caption(rankingMeta(race), maxLines = 2)

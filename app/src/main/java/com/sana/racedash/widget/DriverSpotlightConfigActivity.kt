@@ -41,7 +41,9 @@ class DriverSpotlightConfigActivity : ComponentActivity() {
             AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID ||
+            AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider !=
+            android.content.ComponentName(this, DriverSpotlightWidgetReceiver::class.java)) {
             finish()
             return
         }

@@ -165,6 +165,8 @@ def writeRaceCommunity(req: https_fn.CallableRequest):
         if not race or (posting and (not approved_catalog_race(race) or race.get("raceId") != race_id)):
             fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This Grand Prix is not available.")
         if posting and requested_review:
+            if (review or {}).get("hidden") or (parent or {}).get("hidden"):
+                fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This discussion is unavailable.")
             require_interaction(STORE, tx, uid, (review or {}).get("authorUid"))
             require_interaction(STORE, tx, uid, (parent or {}).get("authorUid"))
         if action == "voteComment":

@@ -14,15 +14,15 @@ Race data displayed by RaceDash may be obtained or derived from third-party serv
 
 Third-party software incorporated into RaceDash remains subject to its applicable open-source or other licence.
 
-Detailed software attribution should be available under **Open-source licences**.
+Software attribution and supplied licence texts are available under **Open-source licences**.
 
-Detailed data and asset attribution should be available under **Third-party notices**.
+Data and asset source information follows below.
 
 **Important:** this notice does not itself grant RaceDash permission to reproduce copyrighted material or use protected logos, artwork, circuit designs, photographs, timing databases or other protected intellectual property. Any material that requires permission must be properly licensed or removed before distribution.
 
 ## Data and asset sources
 
-Modern race information is obtained through OpenF1 (https://openf1.org/), with Jolpica (https://api.jolpi.ca/ergast/f1) used for some historical statistics. OpenF1 is an independent data project, not the official Formula 1 timing service. Current OpenF1 upstream and Jolpica API/data terms include noncommercial/share-alike restrictions; permission for RaceDash distribution and any commercial use must be resolved separately from software licences. Current calendar, standings and results are delivered through the RaceDash Firebase data service.
+Modern race information is obtained through OpenF1 (https://openf1.org/), with Jolpica (https://api.jolpi.ca/ergast/f1) used for some historical statistics and standings fallbacks. OpenF1 is an independent data project, not the official Formula 1 timing service. OpenF1’s upstream project licence is CC BY-NC-SA 4.0 (https://github.com/br-g/openf1/blob/main/LICENSE); this does not establish a separate grant for all upstream sporting data or media. Jolpica’s API data terms are CC BY-NC-SA 4.0 with noncommercial-use restrictions (https://github.com/jolpica/jolpica-f1/blob/main/TERMS.md); its Apache-2.0 server software licence does not replace those data terms. RaceDash normalizes, caches and displays provider data. Applicable attribution, share-alike obligations and permission for distribution or commercial use must be resolved before public release. Current calendar, standings and results are delivered through the RaceDash Firebase data service.
 
 Bundled 1950–2022 results are derived from the user-supplied Kaggle Formula 1 historical CSV archive. The dataset's exact redistribution rights require resolution before release; access to a dataset does not establish permission to distribute it.
 
@@ -31,6 +31,12 @@ Circuit centerlines are derived from Tomislav Bacinger's f1-circuits project (ht
 Team logo artwork comes from Formula 1 media servers and, for Mercedes' full team lockup, the official Mercedes-AMG PETRONAS website and shop. Driver photographs, car images and some circuit imagery are sourced from Formula 1 media servers. These sources identify provenance; a public download URL is not a licence. Permissions for redistribution and any commercial use must be resolved before release.
 
 Inter Tight is distributed under the SIL Open Font License 1.1. Copyright belongs to the Inter Project Authors. The complete supplied font licence is available in Open-source licences.
+
+Google Sans is used for the Google sign-in button under the SIL Open Font License 1.1. Its supplied licence is included in Open-source licences. The Google sign-in mark is used only to identify that authentication option and remains subject to Google’s branding guidelines (https://developers.google.com/identity/branding-guidelines).
+
+Profile facts use original concise wording checked against the Formula 1 and FIA source links recorded with each fact in profile_facts.json. Those citations establish research provenance, not a licence for the source pages or their media. Circuit media references include Formula 1 image URLs and MultiViewer source metadata; no MultiViewer geometry is bundled or requested at runtime.
+
+Source and permission evidence was reviewed on November 2, 2026. No permission is inferred from a disclaimer, attribution, public URL or noncommercial label.
 
 ## Contact
 

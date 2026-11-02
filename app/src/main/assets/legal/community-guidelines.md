@@ -56,6 +56,8 @@ Use the Report action for content or users that violate these Guidelines.
 
 Do not use reports merely because you disagree with someone's opinion or rating.
 
+The Terms also prohibit abuse of reporting or blocking systems and evasion of suspensions, blocks or moderation measures.
+
 ## Blocking
 
 Blocking is available to help users control interactions with other Community participants.

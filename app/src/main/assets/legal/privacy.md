@@ -14,7 +14,7 @@ Depending on the sign-in method you choose, authentication information may inclu
 
 - email address;
 - Firebase user identifier;
-- Google authentication identifier or provider information;
+- Google authentication identifier or provider information, including a provider-supplied name or profile-photo reference when returned by Google sign-in (these are not used as your public RaceDash username or avatar);
 - authentication/security metadata necessary to maintain your account.
 
 RaceDash does not intentionally publish your authentication email.
@@ -49,7 +49,9 @@ Crash reports may contain technical information such as:
 - device and operating-system information;
 - crash stack traces;
 - timestamps;
-- technical identifiers or diagnostic information made available by the Firebase service.
+- technical identifiers or diagnostic information made available by the Firebase service, including installation and session identifiers.
+
+Crashlytics collection is enabled by default in the current app; there is no in-app diagnostics opt-out.
 
 Network providers and service providers may also process information such as IP address and request metadata when your device communicates with their systems.
 
@@ -101,7 +103,7 @@ These may include:
 
 ### Google / Firebase
 
-Firebase services may process authentication information, Community database information, server-function requests, Realtime Database data and crash diagnostics.
+Firebase services may process authentication information, Community database information, server-function requests, Realtime Database data and crash diagnostics. Authentication may use Google abuse-protection services such as reCAPTCHA and Play Integrity, which can process device, application and interaction signals. The protections and signals used depend on the authentication provider configuration.
 
 ### Google Sign-In
 
@@ -111,7 +113,7 @@ If you choose Google Sign-In, Google processes authentication in accordance with
 
 RaceDash may make requests to third-party motorsport-data services such as OpenF1 and Jolpica to retrieve public race information.
 
-Data and media providers may receive normal network-request information such as your IP address when your device communicates with them. Driver photographs, car images and some circuit images are requested from Formula 1 media servers. Image libraries and Firebase may cache downloaded public content on your device.
+Data and media providers may receive normal network-request information such as your IP address when your device communicates with them. Driver photographs, car images and some circuit images are requested from Formula 1 media servers. Image libraries and Firebase may cache downloaded content on your device, including public content and account data you are authorized to access. Signing out or deleting your account does not promise immediate removal of previously cached data from every device. Clear app storage separately on shared devices.
 
 ### Legal and safety disclosure
 
@@ -144,7 +146,7 @@ Reports may be retained for a reasonable period to investigate abuse and prevent
 
 Local application preferences remain on your device until changed, cleared or the app's data is removed. Android may include app preferences or stored app data in operating-system backups or device transfers according to your device settings. Account deletion does not clear your Android preferences or backups; you can clear app storage or remove the app separately.
 
-Crash and diagnostic information may be retained according to the applicable Firebase service's retention practices. RaceDash does not attach your Community account UID, username, email or post text to Crashlytics reports. Service-provider diagnostics and infrastructure logs may not be directly linked to your Community account for individual deletion.
+Crash and diagnostic information may be retained according to the applicable Firebase service's retention practices (https://firebase.google.com/support/privacy). Authentication deletion also follows Firebase’s processing and backup-erasure periods; accepting an account deletion request does not mean every service-provider backup is immediately erased. RaceDash does not attach your Community account UID, username, email or post text to Crashlytics reports. Service-provider diagnostics and infrastructure logs may not be directly linked to your Community account for individual deletion.
 
 ## 7. Account and data deletion
 

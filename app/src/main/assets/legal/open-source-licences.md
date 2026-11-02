@@ -4,119 +4,651 @@ RaceDash uses software from the Android, Google/Firebase, Kotlin and Coil projec
 
 ## Dependency notices
 
-com.google.firebase:firebase-auth:23.2.0
+Resolved release runtime artifacts checked November 2, 2026; core-library desugaring is listed separately. Coordinates and published POM evidence are also bundled in dependency-licences.json. A missing metadata licence is explicitly unresolved, not a grant.
 
-Android Software Development Kit License — https://developer.android.com/studio/terms.html
+androidx.activity:activity-compose:1.8.2
 
-com.google.firebase:firebase-firestore:25.1.2
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.activity:activity-ktx:1.8.2
 
-com.google.firebase:firebase-functions:21.1.0
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.activity:activity:1.8.2
 
-com.google.firebase:firebase-database-ktx:21.0.0
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.annotation:annotation-experimental:1.4.1
 
-com.google.firebase:firebase-crashlytics-ktx:19.4.0
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.annotation:annotation-jvm:1.8.1
 
-androidx.credentials:credentials:1.3.0
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.appcompat:appcompat-resources:1.6.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.arch.core:core-common:2.2.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.arch.core:core-runtime:2.2.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.autofill:autofill:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.browser:browser:1.4.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.collection:collection-jvm:1.4.4
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.collection:collection-ktx:1.4.4
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.animation:animation-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.animation:animation-core-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.foundation:foundation-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.foundation:foundation-layout-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.material3:material3-android:1.3.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.material:material-icons-core-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.material:material-icons-extended-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.material:material-ripple-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.runtime:runtime-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.runtime:runtime-saveable-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.ui:ui-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.ui:ui-geometry-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.ui:ui-graphics-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.ui:ui-text-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.ui:ui-tooling-preview-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.ui:ui-unit-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.compose.ui:ui-util-android:1.7.6
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.concurrent:concurrent-futures-ktx:1.1.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.concurrent:concurrent-futures:1.1.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.core:core-ktx:1.13.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.core:core-remoteviews:1.1.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.core:core:1.13.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
 androidx.credentials:credentials-play-services-auth:1.3.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-com.google.android.libraries.identity.googleid:googleid:1.1.1
+androidx.credentials:credentials:1.3.0
 
-Android Software Development Kit License — https://developer.android.com/studio/terms.html
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-io.coil-kt:coil-compose:2.6.0
+androidx.customview:customview-poolingcontainer:1.0.0
 
-The Apache License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.navigation:navigation-compose:2.7.7
+androidx.customview:customview:1.0.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.work:work-runtime-ktx:2.9.0
+androidx.datastore:datastore-core:1.0.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.datastore:datastore-preferences-core:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
 androidx.datastore:datastore-preferences:1.0.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.datastore:datastore:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.documentfile:documentfile:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.emoji2:emoji2:1.3.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.exifinterface:exifinterface:1.3.7
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.fragment:fragment:1.5.7
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.glance:glance-appwidget-external-protobuf:1.1.1
+
+BSD-3-Clause — https://opensource.org/licenses/BSD-3-Clause
+
+androidx.glance:glance-appwidget-proto:1.1.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
 androidx.glance:glance-appwidget:1.1.1
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
 androidx.glance:glance-material3:1.1.1
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3
+androidx.glance:glance:1.1.1
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.graphics:graphics-path:1.0.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.interpolator:interpolator:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.legacy:legacy-support-core-utils:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-common-java8:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-common-jvm:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-livedata-core:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-livedata:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-process:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-runtime-android:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-runtime-compose-android:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-runtime-ktx-android:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-service:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-viewmodel-android:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-viewmodel-compose-android:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.lifecycle:lifecycle-viewmodel:2.8.3
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.loader:loader:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.localbroadcastmanager:localbroadcastmanager:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.navigation:navigation-common-ktx:2.7.7
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.navigation:navigation-common:2.7.7
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.navigation:navigation-compose:2.7.7
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.navigation:navigation-runtime-ktx:2.7.7
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.navigation:navigation-runtime:2.7.7
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.print:print:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.profileinstaller:profileinstaller:1.3.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.room:room-common:2.5.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.room:room-ktx:2.5.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.room:room-runtime:2.5.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.savedstate:savedstate-ktx:1.2.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.savedstate:savedstate:1.2.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.sqlite:sqlite-framework:2.3.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.sqlite:sqlite:2.3.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.startup:startup-runtime:1.1.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.tracing:tracing:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.vectordrawable:vectordrawable-animated:1.1.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.vectordrawable:vectordrawable:1.1.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.versionedparcelable:versionedparcelable:1.1.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.viewpager:viewpager:1.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.work:work-runtime-ktx:2.9.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+androidx.work:work-runtime:2.9.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
 com.android.tools:desugar_jdk_libs:2.1.5
 
 GNU General Public License, version 2, with the Classpath Exception — https://github.com/google/desugar_jdk_libs/blob/master/LICENSE
 
-androidx.core:core-ktx:1.13.1
+com.google.accompanist:accompanist-drawablepainter:0.32.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.lifecycle:lifecycle-runtime-ktx:2.6.1
+com.google.android.datatransport:transport-api:3.2.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.lifecycle:lifecycle-runtime-compose:2.6.1
+com.google.android.datatransport:transport-backend-cct:3.3.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.lifecycle:lifecycle-viewmodel-compose:2.6.1
+com.google.android.datatransport:transport-runtime:3.3.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.activity:activity-compose:1.8.0
+com.google.android.gms:play-services-auth-api-phone:18.0.2
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
 
-org.jetbrains.kotlin:kotlin-stdlib:2.2.10
+com.google.android.gms:play-services-auth-base:18.0.10
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android.gms:play-services-auth:21.1.1
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android.gms:play-services-base:18.3.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android.gms:play-services-basement:18.4.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android.gms:play-services-cloud-messaging:16.0.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android.gms:play-services-fido:21.0.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android.gms:play-services-stats:17.0.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android.gms:play-services-tasks:18.2.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android.libraries.identity.googleid:googleid:1.1.1
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android.play:core-common:2.0.3
+
+Play Core Software Development Kit Terms of Service — https://developer.android.com/guide/playcore/license
+
+com.google.android.play:integrity:1.3.0
+
+Play Integrity API Terms of Service — https://developer.android.com/google/play/integrity/overview#tos
+
+com.google.android.recaptcha:recaptcha:18.6.1
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.android:annotations:4.1.1.4
+
+Apache 2.0 — http://www.apache.org/licenses/LICENSE-2.0
+
+com.google.code.findbugs:jsr305:3.0.2
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.code.gson:gson:2.10.1
+
+Apache-2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.errorprone:error_prone_annotations:2.26.0
+
+Apache 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-annotations:16.2.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-appcheck-interop:17.1.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-auth-interop:20.0.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.firebase:firebase-auth:23.2.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.firebase:firebase-common-ktx:21.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-common:21.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-components:18.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-config-interop:16.0.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-crashlytics-ktx:19.4.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-crashlytics:19.4.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-database-collection:18.0.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-database-ktx:21.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-database:21.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-datatransport:19.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-encoders-json:18.0.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-encoders-proto:16.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-encoders:17.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-firestore:25.1.2
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-functions:21.1.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-iid-interop:17.1.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.firebase:firebase-iid:21.1.0
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.firebase:firebase-installations-interop:17.2.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-installations:18.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:firebase-measurement-connector:20.0.1
+
+Android Software Development Kit License — https://developer.android.com/studio/terms.html
+
+com.google.firebase:firebase-sessions:2.0.8
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.firebase:protolite-well-known-types:18.0.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.guava:failureaccess:1.0.1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.guava:guava:32.1.3-android
+
+Apache License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.google.protobuf:protobuf-javalite:3.25.1
+
+BSD-3-Clause — https://opensource.org/licenses/BSD-3-Clause
+
+com.squareup.okhttp3:okhttp:4.12.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+com.squareup.okio:okio-jvm:3.8.0
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
+
+io.coil-kt:coil-base:2.6.0
 
 The Apache License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.compose.material:material-icons-extended:1.7.6
+io.coil-kt:coil-compose-base:2.6.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.compose.material3:material3:1.3.1
+io.coil-kt:coil-compose:2.6.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.compose.ui:ui:1.7.6
+io.coil-kt:coil:2.6.0
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+The Apache License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
 
-androidx.compose.ui:ui-graphics:1.7.6
+io.grpc:grpc-android:1.62.2
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+Apache 2.0 — https://opensource.org/licenses/Apache-2.0
 
-androidx.compose.ui:ui-tooling-preview:1.7.6
+io.grpc:grpc-api:1.62.2
 
-The Apache Software License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0.txt
+Apache 2.0 — https://opensource.org/licenses/Apache-2.0
 
-## Source and rights
+io.grpc:grpc-context:1.62.2
 
-AndroidX and Compose: Copyright The Android Open Source Project and respective contributors; Apache License 2.0.
+Apache 2.0 — https://opensource.org/licenses/Apache-2.0
 
-Firebase Firestore, Functions, Realtime Database and Crashlytics: Copyright Google LLC and respective contributors; Apache License 2.0 as declared by their published modules. Firebase Authentication and Google ID SDK metadata specifies the Android Software Development Kit License: https://developer.android.com/studio/terms.html
+io.grpc:grpc-core:1.62.2
+
+Apache 2.0 — https://opensource.org/licenses/Apache-2.0
+
+io.grpc:grpc-okhttp:1.62.2
+
+Apache 2.0 — https://opensource.org/licenses/Apache-2.0
+
+io.grpc:grpc-protobuf-lite:1.62.2
+
+Apache 2.0 — https://opensource.org/licenses/Apache-2.0
+
+io.grpc:grpc-stub:1.62.2
+
+Apache 2.0 — https://opensource.org/licenses/Apache-2.0
+
+io.grpc:grpc-util:1.62.2
+
+Apache 2.0 — https://opensource.org/licenses/Apache-2.0
+
+io.perfmark:perfmark-api:0.26.0
+
+Apache 2.0 — https://opensource.org/licenses/Apache-2.0
+
+javax.inject:javax.inject:1
+
+The Apache Software License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0.txt
 
 Kotlin and coroutines: Copyright JetBrains s.r.o. and respective contributors; Apache License 2.0.
 
@@ -124,7 +656,7 @@ Coil: Copyright Coil Contributors; Apache License 2.0. Project source: https://g
 
 Core library desugaring: the declared desugar_jdk_libs module specifies GNU GPL version 2 with the Classpath Exception. Its upstream licence, assembly exception and additional licence information are reproduced below; this is distinct from the application's own licence. Source: https://github.com/google/desugar_jdk_libs
 
-Inter Tight font: Copyright The Inter Project Authors; SIL Open Font License 1.1, reproduced below. Circuit centerline data: Copyright Vadim Bacinger and contributors; MIT, reproduced below. Those licences do not resolve separate trademark, likeness or circuit intellectual-property rights.
+Inter Tight font: Copyright The Inter Project Authors; SIL Open Font License 1.1, reproduced below. Circuit centerline data: Copyright Tomislav Bacinger; MIT, reproduced below. Those licences do not resolve separate trademark, likeness or circuit intellectual-property rights.
 
 This source-controlled inventory covers the declared runtime components. The packaged release must also preserve notices from all resolved transitive libraries; the release inventory is reconciled before distribution.
 
@@ -720,40 +1252,40 @@ if the new code is made subject to this exception by its copyright holder.
 
                       ADDITIONAL INFORMATION ABOUT LICENSING
 
-Certain files distributed by Oracle America, Inc. and/or its affiliates are 
-subject to the following clarification and special exception to the GPLv2, 
-based on the GNU Project exception for its Classpath libraries, known as the 
+Certain files distributed by Oracle America, Inc. and/or its affiliates are
+subject to the following clarification and special exception to the GPLv2,
+based on the GNU Project exception for its Classpath libraries, known as the
 GNU Classpath Exception.
 
-Note that Oracle includes multiple, independent programs in this software 
-package.  Some of those programs are provided under licenses deemed 
-incompatible with the GPLv2 by the Free Software Foundation and others. 
-For example, the package includes programs licensed under the Apache 
-License, Version 2.0 and may include FreeType. Such programs are licensed 
-to you under their original licenses. 
+Note that Oracle includes multiple, independent programs in this software
+package.  Some of those programs are provided under licenses deemed
+incompatible with the GPLv2 by the Free Software Foundation and others.
+For example, the package includes programs licensed under the Apache
+License, Version 2.0 and may include FreeType. Such programs are licensed
+to you under their original licenses.
 
-Oracle facilitates your further distribution of this package by adding the 
-Classpath Exception to the necessary parts of its GPLv2 code, which permits 
-you to use that code in combination with other independent modules not 
-licensed under the GPLv2. However, note that this would not permit you to 
-commingle code under an incompatible license with Oracle's GPLv2 licensed 
-code by, for example, cutting and pasting such code into a file also 
-containing Oracle's GPLv2 licensed code and then distributing the result. 
+Oracle facilitates your further distribution of this package by adding the
+Classpath Exception to the necessary parts of its GPLv2 code, which permits
+you to use that code in combination with other independent modules not
+licensed under the GPLv2. However, note that this would not permit you to
+commingle code under an incompatible license with Oracle's GPLv2 licensed
+code by, for example, cutting and pasting such code into a file also
+containing Oracle's GPLv2 licensed code and then distributing the result.
 
-Additionally, if you were to remove the Classpath Exception from any of the 
-files to which it applies and distribute the result, you would likely be 
-required to license some or all of the other code in that distribution under 
-the GPLv2 as well, and since the GPLv2 is incompatible with the license terms 
-of some items included in the distribution by Oracle, removing the Classpath 
-Exception could therefore effectively compromise your ability to further 
-distribute the package. 
+Additionally, if you were to remove the Classpath Exception from any of the
+files to which it applies and distribute the result, you would likely be
+required to license some or all of the other code in that distribution under
+the GPLv2 as well, and since the GPLv2 is incompatible with the license terms
+of some items included in the distribution by Oracle, removing the Classpath
+Exception could therefore effectively compromise your ability to further
+distribute the package.
 
-Failing to distribute notices associated with some files may also create 
+Failing to distribute notices associated with some files may also create
 unexpected legal consequences.
- 
-Proceed with caution and we recommend that you obtain the advice of a lawyer 
-skilled in open source matters before removing the Classpath Exception or 
-making modifications to this package which may subsequently be redistributed 
+
+Proceed with caution and we recommend that you obtain the advice of a lawyer
+skilled in open source matters before removing the Classpath Exception or
+making modifications to this package which may subsequently be redistributed
 and/or involve the use of third party software.
 
 
@@ -779,7 +1311,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded, 
+fonts, including any derivative works, can be bundled, embedded,
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
@@ -875,4 +1407,181 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+## Google Sans — SIL Open Font License 1.1
+
+Used for the Google sign-in button. Supplied font notice follows.
+
+Copyright 2025 The Google Sans Project Authors (https://github.com/googlefonts/googlesans)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+## Protocol Buffers Java Lite 3.25.1 — BSD 3-Clause
+
+Source: https://raw.githubusercontent.com/protocolbuffers/protobuf/v25.1/LICENSE
+
+Copyright 2008 Google Inc.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+    * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Code generated by the Protocol Buffer compiler is owned by the owner
+of the input file used when generating it.  This code is not
+standalone and requires a support library to be linked with it.  This
+support library is itself covered by the above license.
+
+
+## Checker Framework annotations 3.37.0 — MIT
+
+Notice supplied in checker-qual-3.37.0.jar (annotations only).
+
+Checker Framework qualifiers
+Copyright 2004-present by the Checker Framework developers
+
+MIT License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+## Google Play authentication dependencies
+
+Firebase Auth transitively includes com.google.android.play:integrity:1.3.0 and com.google.android.play:core-common:2.0.3. Their published metadata specifies the Play Integrity API Terms of Service (https://developer.android.com/google/play/integrity/overview#tos) and Play Core SDK Terms (https://developer.android.com/guide/playcore). These Google SDK terms are separate from the Apache-licensed components.
+
+## Packaged dependency notice — com.squareup.okhttp3:okhttp:4.12.0/okhttp3/internal/publicsuffix/NOTICE
+
+Note that publicsuffixes.gz is compiled from The Public Suffix List:
+https://publicsuffix.org/list/public_suffix_list.dat
+
+It is subject to the terms of the Mozilla Public License, v. 2.0:
+https://mozilla.org/MPL/2.0/
 

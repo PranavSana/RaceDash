@@ -54,7 +54,7 @@ fun RatingStars(value: Double, modifier: Modifier = Modifier, onSelect: ((Int) -
                     contentDescription = "Race rating"
                     stateDescription = if (value == 0.0) "No rating selected" else "${starsLabel(value)} out of 5"
                 },
-                colors = SliderDefaults.colors(thumbColor = RD.Red, activeTrackColor = RD.Red)
+                colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary)
             )
             Caption("Tap a selected star for a half star, or adjust the slider.", maxLines = 3)
         }

@@ -199,7 +199,7 @@ class DashboardViewModel(
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        android.util.Log.e("RaceDash", "Could not reschedule session reminders", error)
+                        android.util.Log.e("RaceDash", "Could not reschedule session reminders (${error.javaClass.simpleName})")
                     }
                 }
             }

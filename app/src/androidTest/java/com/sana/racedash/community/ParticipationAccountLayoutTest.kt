@@ -146,6 +146,8 @@ class ParticipationAccountLayoutTest {
         ui.onNodeWithText("Delete your RaceDash account?").assertExists()
         assertEquals("Opening confirmation must not delete", account.uid, model.state.value.uid)
         assertFalse(model.state.value.busy)
+        ui.onNodeWithText("A recent sign-in is required. This action cannot be undone.").performScrollTo().assertIsDisplayed()
+        CommunityNavigationTest.captureScreen("settings-deletion-warning")
         action("Cancel").performClick()
         ui.onNodeWithText("Delete your RaceDash account?").assertDoesNotExist()
         state(model, account.copy(error = "Previous account operation"))

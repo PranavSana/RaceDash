@@ -322,6 +322,15 @@ def test_moderation_cli_preview_apply_and_inspect_reports(user, race, store):
     assert not ref.collection('reviews').document(review).get().to_dict()['hidden']
     cli('--apply','--operator','Test','--reason','Spam','hide-review',ref.id,review)
     assert ref.collection('reviews').document(review).get().to_dict()['hidden']
+    report_ref = store.collection('communityReports').document(report_id)
+    cli('resolve-report', report_id, '--decision', 'no-action')
+    assert report_ref.get().to_dict()['status'] == 'open'
+    cli('--apply', '--operator', 'Test', '--reason', 'Handled', 'resolve-report', report_id, '--decision', 'action-taken')
+    resolved = report_ref.get().to_dict()
+    assert resolved['status'] == 'resolved' and resolved['resolution'] == 'action-taken'
+    assert resolved['resolvedBy'] == 'Test' and resolved['resolutionReason'] == 'Handled'
+    cli('--apply', '--operator', 'Test', '--reason', 'Retry', 'resolve-report', report_id, '--decision', 'no-action')
+    assert report_ref.get().to_dict() == resolved
 
 
 def test_delete_account_actual_flow_survives_interruption_and_retries(user, race, store):
@@ -463,3 +472,30 @@ def test_deletion_active_lease_prevents_overlapping_worker(user, store):
 ])
 def test_callable_participation_requires_auth(name,data):
     with rejected('UNAUTHENTICATED'): call(name,None,**data)
+
+
+def test_hidden_threads_reject_posting_but_allow_own_cleanup(user, race, store):
+    from community_safety import change_content
+    ref = race()
+    a, b = user('A'), user('B')
+    review = ref.collection('reviews').document(rating(a, text='Review')['reviewId'])
+    comment(b, review.id, id='existing')
+    parent = review.collection('comments').document('existing')
+    change_content(store, parent, 'hide', operator='Test', reason='Safety')
+    with rejected('FAILED_PRECONDITION'):
+        comment(a, review.id, id='hidden-parent', parent='existing')
+    change_content(store, review, 'hide', operator='Test', reason='Safety')
+    with rejected('FAILED_PRECONDITION'):
+        comment(b, review.id, id='hidden-review')
+    comment(b, review.id, id='existing', action='deleteComment')
+    assert parent.get().to_dict()['deleted']
+    assert parent.get().to_dict()['text'] == ''
+
+
+@pytest.mark.parametrize('state', [{'termsVersion': 'old'}, {'guidelinesVersion': 'old'}, {'suspended': True}])
+def test_stored_consent_and_suspension_reject_modified_client(user, race, store, state):
+    race()
+    a = user('A')
+    store.document(f'communityAccounts/{a["uid"]}').update(state)
+    with rejected('FAILED_PRECONDITION'):
+        rating(a, text='Bypassed UI')

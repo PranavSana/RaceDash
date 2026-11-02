@@ -53,6 +53,13 @@ class LegalExportTests(unittest.TestCase):
             self.assertIn("<meta charset=\"utf-8\">", page)
             self.assertNotIn("<script", page)
 
+    def test_bundled_font_and_circuit_notices_are_accessible_in_legal_text(self):
+        notices = (ROOT / "app/src/main/assets/legal/open-source-licences.md").read_text()
+        for name in ("inter_tight_license.txt", "licenses/google-sans-OFL.txt", "circuit_paths_license.txt"):
+            with self.subTest(name=name):
+                supplied = (ROOT / "app/src/main/assets" / name).read_text().strip()
+                self.assertIn("\n".join(line.rstrip() for line in supplied.splitlines()), notices)
+
     def test_release_rejects_unresolved_config_without_writing(self):
         with self.assertRaises(SystemExit) as error:
             self.export(release=True)

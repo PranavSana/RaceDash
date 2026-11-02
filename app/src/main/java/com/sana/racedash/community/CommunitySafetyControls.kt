@@ -118,7 +118,7 @@ internal fun CommunitySafetyMenu(
         ModalBottomSheet(onDismissRequest = { if (!account.busy) reportType = null }, shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 RDDisplay("Report ${reportType.orEmpty()}", size = 28)
-                Caption("Reports are private. The reported user does not see who submitted them.", maxLines = 3)
+                Caption("Reports are private. The reported user does not see who submitted them.", maxLines = Int.MAX_VALUE)
                 Box {
                     TextButton(onClick = { choices = true }) { Text(reportReasons[reason].second) }
                     DropdownMenu(choices, { choices = false }) {
@@ -158,7 +158,7 @@ fun DeleteAccountAction(viewModel: AccountViewModel, modifier: Modifier = Modifi
     }
     if (confirm) AlertDialog(onDismissRequest = { if (!account.busy) confirm = false }, shape = RD.Shape,
         title = { Text("Delete your RaceDash account?") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("This requests permanent deletion of your account, username, ratings, reviews, comments and private account data. Ratings are removed from averages. Others’ replies remain under anonymous thread markers. Background cleanup may take time.")
             Text("A recent sign-in is required. This action cannot be undone.")
             CommunityError(account.error)

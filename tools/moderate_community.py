@@ -34,6 +34,9 @@ def main():
     reports.add_argument("--after", help="Report ID returned as nextCursor by the previous page")
     inspect = commands.add_parser("inspect-report", help="Inspect private report, target and moderation archive")
     inspect.add_argument("report_id")
+    resolve = commands.add_parser("resolve-report", help="Record a private decision after reviewing a report")
+    resolve.add_argument("report_id")
+    resolve.add_argument("--decision", required=True, choices=("no-action", "action-taken"))
     for kind in ("review", "comment"):
         for action in ("hide", "restore", "remove"):
             command = commands.add_parser(f"{action}-{kind}")
@@ -81,7 +84,26 @@ def main():
     if args.command == "deletion-status":
         output(store.collection("communityDeletionJobs").document(identifier(args.uid)).get().to_dict())
         return
-    if args.command.endswith(("-review", "-comment")):
+    if args.command == "resolve-report":
+        target = store.collection("communityReports").document(identifier(args.report_id))
+        report = target.get().to_dict()
+        if not report:
+            parser.error("Report does not exist")
+        output({"project": args.project, "action": args.command, "reportId": target.id,
+                "priorStatus": report.get("status"), "decision": args.decision, "apply": args.apply})
+        if args.apply:
+            @firestore.transactional
+            def resolve_report(tx):
+                current = target.get(transaction=tx).to_dict()
+                if not current:
+                    parser.error("Report no longer exists")
+                if current.get("status") == "resolved":
+                    return  # Retrying a decision must not overwrite its audit record.
+                tx.update(target, {"status": "resolved", "resolution": args.decision,
+                                   "resolutionReason": args.reason, "resolvedBy": args.operator,
+                                   "resolvedAt": firestore.SERVER_TIMESTAMP})
+            resolve_report(store.transaction())
+    elif args.command.endswith(("-review", "-comment")):
         target = store.collection("communityRaces").document(identifier(args.race_id)).collection("reviews").document(identifier(args.review_id))
         if args.command.endswith("-comment"):
             target = target.collection("comments").document(identifier(args.comment_id))
