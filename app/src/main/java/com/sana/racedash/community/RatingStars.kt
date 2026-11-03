@@ -7,6 +7,9 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -26,18 +29,22 @@ fun RatingStars(value: Double, modifier: Modifier = Modifier, onSelect: ((Int) -
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             repeat(5) { index ->
-                val fraction = (value - index).coerceIn(0.0, 1.0).toFloat()
+                val fraction by animateFloatAsState((value - index).coerceIn(0.0, 1.0).toFloat(), tween(180), label = "rating")
                 val full = (index + 1) * 2
                 val target = if ((value * 2).roundToInt() == full) full - 1 else full
                 Box(Modifier.size(if (onSelect == null) 20.dp else 48.dp)
                     .then(if (onSelect != null) Modifier.clickable(enabled = enabled, role = Role.Button,
                         onClickLabel = "Rate ${starsLabel(target / 2.0)} out of 5") { haptics.tick(); onSelect(target) }
-                        .semantics { contentDescription = "${index + 1} star control" } else Modifier), Alignment.Center) {
+                        .semantics {
+                            contentDescription = "${index + 1} star control"
+                            selected = value >= index + 1
+                            stateDescription = if (value == 0.0) "No rating selected" else "Current rating ${starsLabel(value)} out of 5"
+                        } else Modifier), Alignment.Center) {
                     val iconSize = if (onSelect == null) 20.dp else 32.dp
                     Icon(Icons.Outlined.StarBorder, null, Modifier.size(iconSize), tint = RD.secondary)
                     Icon(Icons.Filled.Star, null, Modifier.size(iconSize).drawWithContent {
                         clipRect(right = size.width * fraction) { this@drawWithContent.drawContent() }
-                    }, tint = RD.Red)
+                    }, tint = MaterialTheme.colorScheme.primary)
                 }
             }
             if (onSelect == null) Text(starsLabel(value), Modifier.padding(start = 4.dp), color = RD.ink)
@@ -56,7 +63,7 @@ fun RatingStars(value: Double, modifier: Modifier = Modifier, onSelect: ((Int) -
                 },
                 colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary)
             )
-            Caption("Tap a selected star for a half star, or adjust the slider.", maxLines = 3)
+            Caption("Tap a selected star for a half star.", maxLines = Int.MAX_VALUE)
         }
     }
 }

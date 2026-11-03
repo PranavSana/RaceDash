@@ -58,7 +58,7 @@ class UnifiedCommunityLayoutTest {
         ui.onNodeWithContentDescription("Reply to @RaceFan").performScrollTo().assertHeightIsAtLeast(48.dp).assertIsDisplayed()
         ui.onNodeWithContentDescription("Upvote comment").assertDoesNotExist()
         ui.onNodeWithContentDescription("Downvote comment").assertDoesNotExist()
-        ui.onNodeWithText("316 replies").assertExists()
+        ui.onNodeWithText("Hide 316 replies").assertExists()
         for (description in listOf("Reply to @RaceFan", "Review options")) {
             val bounds = ui.onNodeWithContentDescription(description).performScrollTo().getBoundsInRoot()
             assertTrue("$description must fit $width dp", bounds.left.value >= 0 && bounds.right.value <= width + .5f)
@@ -86,8 +86,8 @@ class UnifiedCommunityLayoutTest {
             {}, {}, {}, { collapsed = true }, { collapsed = false }) }
         ui.onNodeWithContentDescription("Review options").performClick()
         ui.onNodeWithText("Collapse thread").performClick()
-        ui.onNodeWithText(review.text).assertDoesNotExist()
-        ui.onNodeWithText("Expand review · 316 replies").performClick()
+        ui.onNodeWithText(review.text).assertExists()
+        ui.onNodeWithText("View 316 replies").performClick()
         ui.onNodeWithText(review.text).assertExists()
         ui.onNodeWithContentDescription("Upvote comment").assertDoesNotExist()
     }

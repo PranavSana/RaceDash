@@ -61,12 +61,12 @@ class CommentDiscussionDataTest {
         ui.setContent { RaceDashTheme { ReviewDiscussionScreen(model, account, {}) } }
         try {
             ui.waitUntil(15_000) { model.state.value.branches[""]?.loading == false }
-            ui.onNodeWithContentDescription("Sort comments, Best").assertExists()
+            ui.onNodeWithContentDescription("Sort comments, Best replies").assertExists()
             ui.onAllNodesWithContentDescription("Upvote comment").onFirst().performScrollTo().performClick()
             ui.onNodeWithText("Email").assertExists()
             ui.onNodeWithText("Continue browsing").performScrollTo().performClick()
             ui.onNodeWithText("Email").assertDoesNotExist()
-            ui.onNodeWithContentDescription("Sort comments, Best").assertExists()
+            ui.onNodeWithContentDescription("Sort comments, Best replies").assertExists()
         } finally { ui.runOnIdle { model.stop() } }
     }
 }

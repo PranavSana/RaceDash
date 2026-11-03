@@ -204,8 +204,9 @@ internal fun CommunityField(
         singleLine = !multiline, minLines = if (multiline) 3 else 1, maxLines = if (multiline) 8 else 1,
         modifier = Modifier.fillMaxWidth(), shape = RD.Shape,
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = RD.Red, cursorColor = RD.Red,
+        keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard,
+            capitalization = if (multiline) androidx.compose.ui.text.input.KeyboardCapitalization.Sentences else androidx.compose.ui.text.input.KeyboardCapitalization.None),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary, cursorColor = MaterialTheme.colorScheme.primary,
             focusedTextColor = RD.ink, unfocusedTextColor = RD.ink)
     )
 }

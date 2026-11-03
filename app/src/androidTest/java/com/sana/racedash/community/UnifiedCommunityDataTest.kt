@@ -16,13 +16,13 @@ class UnifiedCommunityDataTest {
         ui.setContent { RaceDashTheme { RaceCommunityScreen(model, account, onBack = {}) } }
         ui.waitUntil(15_000) { model.state.value.race is CommunityLoad.Ready && !model.state.value.reviewsLoading }
         ui.onNodeWithText("1 rating · 1 written review · 47 comments").assertExists()
-        ui.onNodeWithContentDescription("Sort comments, Best").assertExists()
+        ui.onNodeWithContentDescription("Sort comments, Best replies").assertExists()
         ui.onNodeWithText("Discussion · 47 comments").assertDoesNotExist()
         ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Discuss the race strategy and the final laps."))
         ui.waitUntil(15_000) { ui.onAllNodesWithText("Fixture comment 44", substring = true).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Fixture comment 44", substring = true).performScrollTo().assertIsDisplayed()
         ui.onAllNodesWithContentDescription("Upvote comment").onFirst().assertExists()
-        ui.onNodeWithText("Join the conversation").assertExists()
+        ui.onNodeWithText("Rate this race").assertExists()
     }
     @Test fun pausedDiscussionRetainsPagesAndResumesWithTheSelectedSiblingSort() {
         val model = DiscussionViewModel("1998-01-gp", "vote-ui-review")
@@ -51,18 +51,18 @@ class UnifiedCommunityDataTest {
         val account = AccountViewModel()
         ui.setContent { RaceDashTheme { RaceCommunityScreen(model, account, onBack = {}) } }
         ui.waitUntil(15_000) { model.state.value.race is CommunityLoad.Ready && !model.state.value.reviewsLoading }
-        ui.onNodeWithText("Join the conversation").performClick()
+        ui.onNodeWithText("Rate this race").performClick()
         ui.onNodeWithText("Email").assertExists()
         ui.onNodeWithText("Continue browsing").performScrollTo().performClick()
-        ui.onNodeWithContentDescription("Sort comments, Best").performClick()
+        ui.onNodeWithContentDescription("Sort comments, Best replies").performClick()
         ui.onNodeWithText("Newest").performClick()
-        ui.onNodeWithContentDescription("Sort comments, Newest").assertExists()
+        ui.onNodeWithContentDescription("Sort comments, Newest replies").assertExists()
         ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Discuss the race strategy and the final laps."))
         ui.waitUntil(15_000) { ui.onAllNodesWithText("Fixture comment 00", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Sort comments, Newest"))
-        ui.onNodeWithContentDescription("Sort comments, Newest").performClick()
+        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Sort comments, Newest replies"))
+        ui.onNodeWithContentDescription("Sort comments, Newest replies").performClick()
         ui.onNodeWithText("Oldest").performClick()
-        ui.onNodeWithContentDescription("Sort comments, Oldest").assertExists()
+        ui.onNodeWithContentDescription("Sort comments, Oldest replies").assertExists()
         ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Discuss the race strategy and the final laps."))
         ui.waitUntil(15_000) { ui.onAllNodesWithText("Fixture comment 44", substring = true).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Discussion · 47 comments").assertDoesNotExist()

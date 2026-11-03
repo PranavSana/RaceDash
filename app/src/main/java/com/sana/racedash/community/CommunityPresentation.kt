@@ -31,16 +31,11 @@ internal fun rankingActivity(race: CommunityRace) =
 
 internal fun rankingMeta(race: CommunityRace) = listOf("${race.season}", "Round ${race.round}", race.circuit).filter { it.isNotBlank() }.joinToString(" · ")
 
-/** Says in words what the selected period and sort are doing, since the backend order is the ranking. */
-internal fun rankingCaption(period: RatingPeriod, sort: RatingSort) = "${period.label} · " + when (sort) {
-    RatingSort.HIGHEST -> "Highest average rating first"
-    RatingSort.LOWEST -> "Lowest average rating first"
-    RatingSort.MOST_RATED -> "Most ratings first"
-    RatingSort.MOST_REVIEWED -> "Most written reviews first"
-    RatingSort.NEWEST -> "Newest race first"
-    RatingSort.OLDEST -> "Oldest race first"
-}
-
 internal fun rankingDescription(rank: Int, race: CommunityRace) =
     "Rank $rank. ${race.name}, ${rankingMeta(race)}. " +
         (if (race.ratingCount > 0) "Average ${starsLabel(race.average)} out of 5. " else "Not rated yet. ") + rankingActivity(race)
+
+internal fun threadIndentLevels(depth: Int) = depth.coerceIn(0, 3)
+
+internal fun branchLabel(count: Long, expanded: Boolean) =
+    if (expanded) "Hide ${replyCountLabel(count)}" else "View ${replyCountLabel(count)}"

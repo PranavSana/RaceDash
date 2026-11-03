@@ -52,7 +52,7 @@ class CommunityNavigationTest {
         ui.onNodeWithText("Profile").assertDoesNotExist()
         for (label in listOf("Home", "Races", "Drivers", "Teams", "Community")) {
             tab(label).performClick(); tab(label).assertIsSelected()
-            if (label == "Community") ui.waitUntil(20_000) { ui.onAllNodes(hasText(" ratings · ", substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            if (label == "Community") ui.waitUntil(20_000) { ui.onAllNodes(hasContentDescription("Rank ", substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             capture("root-${label.lowercase()}")
             settings()
             capture("settings-${label.lowercase()}")
@@ -134,15 +134,15 @@ class CommunityNavigationTest {
 
     @Test fun completedCommunityRaceDiscussionAndAnonymousParticipation() {
         tab("Community").performClick()
-        val cards = hasText(" ratings · ", substring = true) and hasClickAction()
+        val cards = hasContentDescription("Rank ", substring = true) and hasClickAction()
         ui.waitUntil(20_000) { ui.onAllNodes(cards).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         ui.onAllNodes(cards).onFirst().performClick()
-        waitText("Join the conversation")
+        waitText("Rate this race")
         tab("Community").assertIsSelected()
         ui.onNodeWithText("1 rating · 1 written review · 47 comments").assertExists()
-        ui.onNodeWithContentDescription("Sort comments, Best").assertExists()
+        ui.onNodeWithContentDescription("Sort comments, Best replies").assertExists()
         ui.onAllNodesWithText("Discussion ·", substring = true).assertCountEquals(0)
-        ui.onNodeWithText("Join the conversation").performClick()
+        ui.onNodeWithText("Rate this race").performClick()
         waitText("Continue with Google")
         ui.onNodeWithText("Continue browsing").performScrollTo().performClick()
         ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Discuss the race strategy and the final laps."))
@@ -150,11 +150,11 @@ class CommunityNavigationTest {
         capture("unified-community-race")
         ui.onAllNodesWithContentDescription("Review options").onFirst().performClick()
         ui.onNodeWithText("Collapse thread").performClick()
-        ui.onNodeWithText("Expand review · 47 replies").assertExists().performClick()
+        ui.onNodeWithText("View 47 replies").assertExists().performClick()
         waitText("Fixture comment 44: the race pace was decisive.")
         ui.onNodeWithContentDescription("Back").performClick()
         tab("Community").assertIsSelected()
-        ui.onNodeWithText("Join the conversation").assertDoesNotExist()
+        ui.onNodeWithText("Rate this race").assertDoesNotExist()
     }
 
     @Test fun driverDetailRetainsDriversSelection() {

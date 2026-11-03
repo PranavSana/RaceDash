@@ -47,12 +47,12 @@ class CommentDiscussionLayoutTest {
     @Test fun defaultBestMenuShowsOnlyRequestedSortsAndChangesInPlace() {
         var sort by mutableStateOf(DiscussionState().sort)
         content { CommentSortControl(sort) { sort = it } }
-        ui.onNodeWithContentDescription("Sort comments, Best").assertHeightIsAtLeast(48.dp).performClick()
+        ui.onNodeWithContentDescription("Sort comments, Best replies").assertHeightIsAtLeast(48.dp).performClick()
         ui.onNode(hasText("Best") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).assertExists()
         ui.onNodeWithText("Newest").performClick()
-        ui.onNodeWithContentDescription("Sort comments, Newest").assertExists().performClick()
+        ui.onNodeWithContentDescription("Sort comments, Newest replies").assertExists().performClick()
         ui.onNodeWithText("Oldest").performClick()
-        ui.onNodeWithContentDescription("Sort comments, Oldest").assertExists()
+        ui.onNodeWithContentDescription("Sort comments, Oldest replies").assertExists()
     }
 
     @Test fun optimisticVotesDisableDuplicatesAndRollbackThenSwitch() {
@@ -72,14 +72,14 @@ class CommentDiscussionLayoutTest {
         ui.onNodeWithContentDescription("Downvote comment").assertIsNotSelected()
     }
 
-    @Test fun collapseHidesBodyAndRetainsReplyCountThenExpands() {
+    @Test fun collapseKeepsParentReadableAndRetainsReplyCountThenExpands() {
         var collapsed by mutableStateOf(false)
         content { Comment(collapsed = collapsed, onToggle = { collapsed = false },
             options = { CommentOptionsMenu(comment, true, false, false, {}, {}, { collapsed = true }) }) }
         ui.onNodeWithContentDescription("Comment options").performClick()
         ui.onNodeWithText("Collapse thread").performClick()
-        ui.onNodeWithText(comment.text).assertDoesNotExist()
-        ui.onNodeWithText("Expand comment · 2 replies").assertHeightIsAtLeast(48.dp).performClick()
+        ui.onNodeWithText(comment.text).assertExists()
+        ui.onNodeWithText("View 2 replies").assertHeightIsAtLeast(48.dp).performClick()
         ui.onNodeWithText(comment.text).assertIsDisplayed()
     }
 
@@ -118,8 +118,8 @@ class CommentDiscussionLayoutTest {
         ui.onNodeWithText(comment.text, useUnmergedTree = true).assertDoesNotExist()
         ui.onNodeWithText("@RaceFan", useUnmergedTree = true).assertDoesNotExist()
         ui.onNodeWithText("Content from a blocked user is hidden.").assertExists()
-        ui.onNodeWithContentDescription("Upvote comment").assertIsNotEnabled()
-        ui.onNodeWithContentDescription("Downvote comment").assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Upvote comment").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Downvote comment").assertDoesNotExist()
         ui.onNodeWithContentDescription("Comment options").performClick()
         ui.onNodeWithText("Copy text").assertDoesNotExist()
         ui.onNodeWithText("Edit").assertDoesNotExist()
@@ -128,16 +128,16 @@ class CommentDiscussionLayoutTest {
         ui.onNodeWithText("Unblock user").assertExists()
     }
 
-    @Test fun tombstonesAndModerationHideIdentityBodyAndDisableVotes() {
+    @Test fun tombstonesAndModerationHideIdentityBodyAndVotes() {
         var c by mutableStateOf(comment.copy(deleted = true))
         content { Comment(c) }
         ui.onNodeWithText("Comment deleted").assertExists()
         ui.onNodeWithText(comment.text, useUnmergedTree = true).assertDoesNotExist()
-        ui.onNodeWithContentDescription("Upvote comment").assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Upvote comment").assertDoesNotExist()
         ui.runOnIdle { c = comment.copy(hidden = true) }
         ui.onNodeWithText("Comment removed by moderation").assertExists()
         ui.onNodeWithText("@RaceFan", useUnmergedTree = true).assertDoesNotExist()
-        ui.onNodeWithContentDescription("Downvote comment").assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Downvote comment").assertDoesNotExist()
     }
 
     private fun layout(width: Int, scale: Float) {

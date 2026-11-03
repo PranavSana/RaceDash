@@ -35,10 +35,13 @@ class CommunityPresentationHelpersTest {
         assertEquals("Rank 3. Singapore Grand Prix, 2026 · Round 17 · Marina Bay. Not rated yet. 0 ratings · 0 reviews · 0 comments", unrated)
     }
 
-    @Test fun rankingCaptionNamesPeriodAndTheServersSortOrder() {
-        assertEquals("All time · Highest average rating first", rankingCaption(RatingPeriod(), RatingSort.HIGHEST))
-        assertEquals("2024 · Most written reviews first", rankingCaption(RatingPeriod(season = 2024), RatingSort.MOST_REVIEWED))
-        assertEquals("1990s · Oldest race first", rankingCaption(RatingPeriod(decade = 1990), RatingSort.OLDEST))
-        RatingSort.entries.forEach { assertEquals(true, rankingCaption(RatingPeriod(), it).endsWith("first")) } // every sort has wording
+    @Test fun branchControlsDescribeTheCountAndIndentationNeverConsumesDeepThreadWidth() {
+        assertEquals("View 1 reply", branchLabel(1, false))
+        assertEquals("Hide 27 replies", branchLabel(27, true))
+        assertEquals(0, threadIndentLevels(-1))
+        assertEquals(0, threadIndentLevels(0))
+        assertEquals(2, threadIndentLevels(2))
+        assertEquals(3, threadIndentLevels(10_000))
     }
+
 }

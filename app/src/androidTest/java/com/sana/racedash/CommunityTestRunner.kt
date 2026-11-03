@@ -22,7 +22,9 @@ open class CommunityTestRunner : AndroidJUnitRunner() {
     }
 
     override fun onStart() {
-        if (Build.VERSION.SDK_INT >= 33) uiAutomation.grantRuntimePermission(targetContext.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        val automation = if (options.getString("native") == "true")
+            getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) else uiAutomation
+        if (Build.VERSION.SDK_INT >= 33) automation.grantRuntimePermission(targetContext.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         if (options.getString("native") == "true") CommunityNativeSession.run(this, options)
         else super.onStart()
     }

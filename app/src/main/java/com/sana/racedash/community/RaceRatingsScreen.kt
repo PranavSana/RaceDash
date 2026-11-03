@@ -1,20 +1,24 @@
 package com.sana.racedash.community
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.ui.components.*
 
@@ -31,19 +35,19 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
                 Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp)
             ) {
                 item {
-                    RDLabel("The community grid")
-                    RDDisplay("Community", Modifier.padding(vertical = 12.dp), size = 36)
-                    Caption("Completed Grands Prix, rated by RaceDash fans.", maxLines = 2)
+                    RDDisplay("Race ratings", Modifier.padding(top = 4.dp, bottom = 8.dp), size = 36)
+                    Caption("Completed Grands Prix, rated by fans. Open a race to join the discussion.", maxLines = Int.MAX_VALUE)
                 }
                 item {
-                    ScrollablePills(listOf("All time", "Season", "Decade"), mode, { next ->
+                    CommunityPeriodTabs(mode) { next ->
                         viewModel.select(when (next) {
                             1 -> RatingPeriod(season = currentYear)
                             2 -> RatingPeriod(decade = currentYear?.let { it / 10 * 10 })
                             else -> RatingPeriod()
                         })
-                    }, Modifier.padding(top = 12.dp))
+                    }
                 }
+
                 item {
                     // Period value and sort sit side by side when they fit, and wrap under large text.
                     FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -58,11 +62,14 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
                         }
                         CommunityChoice(state.sort.label, RatingSort.entries.map { it.label }, state.sort.ordinal, "Sort races") { viewModel.select(sort = RatingSort.entries[it]) }
                     }
-                    Caption(rankingCaption(state.period, state.sort), Modifier.padding(top = 8.dp), maxLines = 2)
+                    Spacer(Modifier.height(8.dp))
                 }
                 if (state.error != null) item { CommunityError(state.error, viewModel::refresh) }
                 if (!state.loading && state.error == null && state.races.isEmpty()) item {
-                    RDState("No races here yet", "No community catalog is available for ${state.period.label.lowercase()}. Historical races will appear as they are added.")
+                    Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("No races here yet", color = RD.ink, style = MaterialTheme.typography.titleLarge)
+                        Caption("No Community rankings are available for ${state.period.label.lowercase()}. Try another period.", maxLines = Int.MAX_VALUE)
+                    }
                 }
                 itemsIndexed(state.races, key = { _, race -> race.id }) { index, race -> RankingRow(index + 1, race) { onRace(race.id) } }
                 if (state.loading) item { CommunityLoading() }
@@ -72,35 +79,67 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
     }
 }
 
-/** One compact row per race: rank, race and metadata on the left, the average on the right. Hairlines, no cards. */
+/** Underlined period tabs keep secondary choices separate from the ranking itself. */
 @Composable
-internal fun RankingRow(rank: Int, race: CommunityRace, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = rankingDescription(rank, race) }
-        .clickable(role = Role.Button, onClickLabel = "Open race Community", onClick = rememberHapticClick(onClick = onClick))) {
-        HorizontalDivider(color = RD.hair)
-        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("$rank", Modifier.widthIn(min = 36.dp).padding(end = 8.dp), color = RD.secondary, fontSize = 18.sp, fontWeight = FontWeight.Medium, softWrap = false)
-            Column(Modifier.weight(1f)) {
-                Text(race.name, color = RD.ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                Caption(rankingMeta(race), maxLines = 2)
-                Caption(rankingActivity(race), maxLines = 2)
-            }
-            Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (race.ratingCount > 0) {
-                    Icon(Icons.Filled.Star, null, Modifier.size(14.dp), tint = RD.Red)
-                    Text(starsLabel(race.average), Modifier.padding(start = 3.dp), color = RD.ink, fontSize = 22.sp, fontWeight = FontWeight.Medium, softWrap = false)
-                } else Text("—", color = RD.tertiary, fontSize = 22.sp)
+internal fun CommunityPeriodTabs(selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 16.dp).selectableGroup()) {
+        listOf("All time", "Season", "Decade").forEachIndexed { index, label ->
+            val active = index == selected
+            val ink by animateColorAsState(if (active) RD.ink else RD.secondary, tween(180), label = "period")
+            Column(Modifier.weight(1f).selectable(selected = active, role = Role.Tab,
+                onClick = rememberHapticSelect(active) { onSelect(index) })) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 12.dp), Alignment.Center) {
+                    Text(label, color = ink, style = MaterialTheme.typography.titleSmall)
+                }
+                Box(Modifier.fillMaxWidth().height(2.dp).background(if (active) MaterialTheme.colorScheme.primary else RD.hair))
             }
         }
     }
 }
 
-/** Pill-opened menu; the selected option is a check plus a selected radio state, never colour alone. */
+/** Keep the rank and score scannable while the race name and counts can wrap independently. */
+@Composable
+internal fun RankingRow(rank: Int, race: CommunityRace, onClick: () -> Unit) {
+    val click = rememberHapticClick(onClick = onClick)
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics {
+        contentDescription = rankingDescription(rank, race)
+        role = Role.Button
+        onClick("Open race Community") { click(); true }
+    }.clickable(onClick = click)) {
+        HorizontalDivider(color = RD.hair)
+        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(rank.toString().padStart(2, '0'), Modifier.widthIn(min = 28.dp), color = RD.secondary,
+                style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(race.name, Modifier.weight(1f), color = RD.ink, style = MaterialTheme.typography.titleLarge)
+                    if (race.ratingCount > 0) CommunityScore(race.average)
+                    else Text("—", color = RD.secondary, style = MaterialTheme.typography.headlineSmall)
+                }
+                Caption("${race.season} · ${race.circuit}", maxLines = Int.MAX_VALUE)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Caption("${communityCount(race.ratingCount, "rating")} · ${communityCount(race.reviewCount, "review")}",
+                        Modifier.weight(1f), maxLines = Int.MAX_VALUE)
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = RD.secondary)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun CommunityChoice(label: String, choices: List<String>, selected: Int, description: String, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        PillButton("$label ▾", { expanded = true }, Modifier.semantics { contentDescription = "$description, $label" }, primary = false)
+        TextButton(onClick = rememberHapticClick { expanded = true },
+            modifier = Modifier.heightIn(min = 48.dp).semantics {
+                contentDescription = "$description, $label"
+                stateDescription = if (expanded) "Expanded" else "Collapsed"
+            }, contentPadding = PaddingValues(horizontal = 8.dp), colors = ButtonDefaults.textButtonColors(contentColor = RD.ink)) {
+            Text(label, style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(18.dp))
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 360.dp)) {
             choices.forEachIndexed { index, choice ->
                 DropdownMenuItem(text = { Text(choice) }, modifier = Modifier.semantics { this.selected = index == selected; role = Role.RadioButton },

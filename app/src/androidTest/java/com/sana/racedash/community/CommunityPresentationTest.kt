@@ -198,9 +198,9 @@ class CommunityPresentationTest {
         ui.onNodeWithText("Report review").performClick()
         ui.onNodeWithText("Reports are private.", substring = true).assertExists()
         ui.onNodeWithText("Details (optional)").performTextInput("Please review this contribution.")
-        ui.onNodeWithText("Submit report").performScrollTo().assertIsEnabled()
+        ui.onNodeWithText("Submit report").assertIsEnabled()
         CommunityNavigationTest.captureScreen("report-review")
-        ui.onNodeWithText("Cancel").performScrollTo().performClick()
+        ui.onNodeWithText("Cancel").performClick()
         ui.onNodeWithContentDescription("Community safety actions").performClick()
         ui.onNodeWithText("Block user").performClick()
         ui.onNodeWithText("Block user?").assertExists()
@@ -210,6 +210,11 @@ class CommunityPresentationTest {
         ui.onNodeWithContentDescription("Community safety actions").performClick()
         ui.onNodeWithText("Unblock user").assertExists()
         CommunityNavigationTest.captureScreen("unblock-menu")
+        ui.onNodeWithText("Report review").performClick()
+        fixtureState(model, account.copy(message = "Report submitted privately. Thank you."))
+        ui.onNodeWithText("Report submitted").assertExists()
+        ui.onNodeWithText("Your report was submitted privately. Thank you.").assertExists()
+        ui.onNodeWithText("Done").performClick()
     }
 
     @Test fun reviewStarControlsStayStillAfterFirstSelection() {
@@ -231,7 +236,7 @@ class CommunityPresentationTest {
         ui.setContent { FixtureTheme { key(editing) {
             ReviewComposer(if (editing) existing else null, false, null, { steps, text -> saved = steps to text }, {})
         } } }
-        ui.onNodeWithText("Save rating").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithText("Save rating").assertIsNotEnabled()
         ui.onNodeWithContentDescription("1 star control").performScrollTo().performClick()
         ui.onNodeWithContentDescription("1 star control").performClick()
         ui.onNodeWithText("Review (optional)").performTextInput("😀".repeat(250))
@@ -239,7 +244,7 @@ class CommunityPresentationTest {
         ui.onNodeWithText("Review (optional)").performTextInput("x")
         ui.onNodeWithText("500 / 500 characters").assertExists()
         CommunityNavigationTest.captureScreen("review-composer-500")
-        ui.onNodeWithText("Save rating").performScrollTo().performClick()
+        ui.onNodeWithText("Save rating").performClick()
         org.junit.Assert.assertEquals(1, saved?.first)
         org.junit.Assert.assertEquals(500, saved?.second?.length)
         ui.runOnIdle { editing = true }
@@ -259,7 +264,7 @@ class CommunityPresentationTest {
         ui.onNodeWithText("Comment").performTextInput("b")
         ui.onNodeWithText("500 / 500 characters").performScrollTo().assertExists()
         CommunityNavigationTest.captureScreen("comment-composer-500")
-        ui.onNodeWithText("Post comment").performScrollTo().performClick()
+        ui.onNodeWithText("Post comment").performClick()
         org.junit.Assert.assertEquals(500, saved.length)
         ui.runOnIdle { editing = true }
         ui.onNodeWithText("Save comment").assertIsEnabled()

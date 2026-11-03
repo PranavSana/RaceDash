@@ -1,12 +1,8 @@
 package com.sana.racedash.community
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,7 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.ui.components.*
 import java.util.ArrayDeque
 
@@ -76,10 +71,10 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
                 LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), state = listState, contentPadding = PaddingValues(16.dp)) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            RDLabel("${race.season} · ${race.name}", Modifier.weight(1f))
+                            RDLabel("${race.season} · Round ${race.round}", Modifier.weight(1f))
                             TextButton(onClick = viewModel::start, enabled = !state.busy) { Text("Refresh") }
                         }
-                        RDDisplay("Discussion", Modifier.padding(vertical = 12.dp), size = 32)
+                        RDDisplay(race.name, Modifier.padding(vertical = 8.dp), size = 28)
                     }
                     when (val result = state.review) {
                         CommunityLoad.Loading -> item { CommunityLoading() }
@@ -112,19 +107,12 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CommentComposer(id: String, initial: String, editing: Boolean, busy: Boolean, error: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun CommentComposer(id: String, initial: String, editing: Boolean, busy: Boolean, error: String?, onSave: (String) -> Unit, onDismiss: () -> Unit, context: String? = null) {
     var text by rememberSaveable(id) { mutableStateOf(initial) }
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
-        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            RDDisplay(if (editing) "Edit comment" else "Join the discussion", size = 28)
-            CommunityField(text, { if (it.length <= COMMUNITY_TEXT_LIMIT) text = it }, "Comment", enabled = !busy, multiline = true)
-            Caption("${text.length} / $COMMUNITY_TEXT_LIMIT characters")
-            CommunityError(error)
-            AccountAction(if (busy) "Saving…" else if (editing) "Save comment" else "Post comment", busy || text.isBlank()) { onSave(text) }
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }
-        }
+    CommunityComposerSheet(if (editing) "Edit comment" else "Join the discussion", context,
+        if (editing) "Save comment" else "Post comment", busy, text.isNotBlank(), error, { onSave(text) }, onDismiss) {
+        CommunityField(text, { if (it.length <= COMMUNITY_TEXT_LIMIT) text = it }, "Comment", enabled = !busy, multiline = true)
+        Caption("${text.length} / $COMMUNITY_TEXT_LIMIT characters", Modifier.align(Alignment.End))
     }
 }

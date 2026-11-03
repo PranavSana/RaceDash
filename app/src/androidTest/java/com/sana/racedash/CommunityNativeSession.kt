@@ -18,7 +18,9 @@ internal object CommunityNativeSession {
             options.getString("theme")?.let { value ->
                 kotlinx.coroutines.runBlocking { SettingsPreferences(targetContext).setThemeMode(ThemeMode.fromStored(value)) }
             }
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val intent = android.content.Intent(targetContext, MainActivity::class.java)
+            options.getString("route")?.let { intent.action = android.content.Intent.ACTION_VIEW; intent.data = android.net.Uri.parse(it) }
+            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
                 SystemClock.sleep(1500)
                 scenario.onActivity { activity ->
                     check(!activity.isFinishing && !activity.isDestroyed)

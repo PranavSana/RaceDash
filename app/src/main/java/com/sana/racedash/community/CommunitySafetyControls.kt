@@ -7,13 +7,16 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -34,7 +37,7 @@ internal fun ParticipationGate(accountViewModel: AccountViewModel, onDismiss: ()
     val guidelines = config.getString("guidelinesVersion")
     if (!account.canParticipate) AccountSheet(accountViewModel, dismissWhenReady = false, onDismiss = onDismiss)
     else if (account.hasCurrentConsent(terms, guidelines)) content()
-    else ModalBottomSheet(onDismissRequest = onDismiss, shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
+    else ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
         var agreed by remember(terms, guidelines, account.uid) { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -45,7 +48,7 @@ internal fun ParticipationGate(accountViewModel: AccountViewModel, onDismiss: ()
             when {
                 account.safetyLoading -> CommunityLoading()
                 account.safetyError != null -> CommunityError(account.safetyError)
-                account.deleting || account.suspended -> Caption("Community posting is unavailable for this account. You can still browse, report content, and manage your account.", maxLines = 5)
+                account.deleting || account.suspended -> Caption("Community posting is unavailable for this account. You can still browse, report content, and manage your account.", maxLines = Int.MAX_VALUE)
                 else -> {
                     AccountActionPair("Terms of Use", "Community Guidelines", { onLegal("terms") }, { onLegal("community") })
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RD.Shape).border(1.dp, RD.hair, RD.Shape)
@@ -89,12 +92,12 @@ internal fun CommunitySafetyMenu(
     var menu by remember { mutableStateOf(false) }
     var reportType by remember { mutableStateOf<String?>(null) }
     var block by remember { mutableStateOf(false) }
+    var reported by remember { mutableStateOf(false) }
     val safetyActions = target.authorUid.isNotBlank() && account.uid != target.authorUid
     if (!safetyActions && extraItems == null) return
     Box {
         IconButton(onClick = rememberHapticClick { menu = true }, modifier = Modifier.size(48.dp)) {
-            Icon(if (target.commentId != null) Icons.Outlined.MoreVert else Icons.Outlined.MoreHoriz, contentDescription, tint = RD.secondary,
-                modifier = if (target.commentId != null) Modifier.size(18.dp) else Modifier)
+            Icon(Icons.Outlined.MoreHoriz, contentDescription, tint = RD.secondary, modifier = Modifier.size(20.dp))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
             modifier = if (target.commentId != null) Modifier.border(1.dp, RD.hair, RD.Shape) else Modifier) {
@@ -114,34 +117,49 @@ internal fun CommunitySafetyMenu(
         var reason by remember(reportType) { mutableIntStateOf(0) }
         var choices by remember { mutableStateOf(false) }
         var details by remember(reportType) { mutableStateOf("") }
-        LaunchedEffect(account.message) { if (account.message?.startsWith("Report submitted") == true) reportType = null }
-        ModalBottomSheet(onDismissRequest = { if (!account.busy) reportType = null }, shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                RDDisplay("Report ${reportType.orEmpty()}", size = 28)
-                Caption("Reports are private. The reported user does not see who submitted them.", maxLines = Int.MAX_VALUE)
-                Box {
-                    TextButton(onClick = { choices = true }) { Text(reportReasons[reason].second) }
-                    DropdownMenu(choices, { choices = false }) {
-                        reportReasons.forEachIndexed { index, pair -> DropdownMenuItem(text = { Text(pair.second) }, onClick = { reason = index; choices = false }) }
+        LaunchedEffect(account.message) { if (account.message?.startsWith("Report submitted") == true) { reportType = null; reported = true } }
+        CommunityComposerSheet("Report ${reportType.orEmpty()}", null, "Submit report", account.busy, true, account.error,
+            onSubmit = {
+                viewModel.safetyAction(target.fields(reportType.orEmpty()) + mapOf("action" to "report", "reason" to reportReasons[reason].first, "details" to details))
+            }, onDismiss = { reportType = null }) {
+            Caption("Reports are private. The reported user does not see who submitted them.", maxLines = Int.MAX_VALUE)
+            RDLabel("Reason")
+            Box {
+                OutlinedButton(onClick = { choices = true }, enabled = !account.busy, shape = RD.Shape,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RD.ink)) {
+                    Text(reportReasons[reason].second, Modifier.weight(1f))
+                    Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(18.dp))
+                }
+                DropdownMenu(choices, { choices = false }, modifier = Modifier.heightIn(max = 360.dp)) {
+                    reportReasons.forEachIndexed { index, pair ->
+                        DropdownMenuItem(text = { Text(pair.second) },
+                            modifier = Modifier.semantics { this.selected = reason == index; role = Role.RadioButton },
+                            trailingIcon = { if (reason == index) Icon(Icons.Outlined.Check, null) },
+                            onClick = { reason = index; choices = false })
                     }
                 }
-                CommunityField(details, { if (it.length <= COMMUNITY_TEXT_LIMIT) details = it }, "Details (optional)", enabled = !account.busy, multiline = true)
-                Caption("${details.length} / $COMMUNITY_TEXT_LIMIT characters")
-                CommunityError(account.error)
-                AccountAction("Submit report", account.busy) {
-                    viewModel.safetyAction(target.fields(reportType.orEmpty()) + mapOf("action" to "report", "reason" to reportReasons[reason].first, "details" to details))
-                }
-                TextButton(onClick = { reportType = null }, enabled = !account.busy) { Text("Cancel") }
             }
+            CommunityField(details, { if (it.length <= COMMUNITY_TEXT_LIMIT) details = it }, "Details (optional)", enabled = !account.busy, multiline = true)
+            Caption("${details.length} / $COMMUNITY_TEXT_LIMIT characters")
         }
+
     } else if (block) {
         LaunchedEffect(account.message) { if (account.message == "Account preference saved.") block = false }
         AlertDialog(onDismissRequest = { if (!account.busy) block = false }, shape = RD.Shape,
             title = { Text(if (target.authorUid in account.blocked) "Unblock user?" else "Block user?") },
-            text = { Column { Text("Blocked content is hidden from you and replies are restricted. You can reverse this in Account & data."); CommunityError(account.error) } },
-            confirmButton = { TextButton(onClick = { viewModel.safetyAction(mapOf("action" to if (target.authorUid in account.blocked) "unblock" else "block", "targetUid" to target.authorUid)) }, enabled = !account.busy) { Text("Confirm") } },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(if (target.authorUid in account.blocked) "Their content will be visible to you again. Your block will no longer restrict replies."
+                    else "Their content is hidden from you and replies are restricted. You can unblock them here or in Account & data.")
+                CommunityError(account.error)
+            } },
+            confirmButton = { TextButton(onClick = { viewModel.safetyAction(mapOf("action" to if (target.authorUid in account.blocked) "unblock" else "block", "targetUid" to target.authorUid)) }, enabled = !account.busy) { Text(if (account.busy) "Saving…" else if (target.authorUid in account.blocked) "Unblock user" else "Block user") } },
             dismissButton = { TextButton(onClick = { block = false }, enabled = !account.busy) { Text("Cancel") } })
     }
+    if (reported) AlertDialog(onDismissRequest = { reported = false }, shape = RD.Shape,
+        title = { Text("Report submitted") },
+        text = { Text("Your report was submitted privately. Thank you.") },
+        confirmButton = { TextButton(onClick = { reported = false }) { Text("Done") } })
 }
 
 @Composable
