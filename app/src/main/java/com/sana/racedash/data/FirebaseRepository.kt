@@ -1,6 +1,7 @@
 package com.sana.racedash.data
 
 import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
@@ -189,13 +190,19 @@ data class DriverProfile(
     val headshots: List<String> get() = HeadshotUrls.candidates(teamName, headshotUrl)
 }
 
-class FirebaseRepository {
-    companion object { const val ACTIVE_SEASON = 2026 }
-    private val database = FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app")
+class FirebaseRepository(
+    private val database: DatabaseReference = FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app")
         // Disk cache so the last known data still shows offline. Throws if the DB was already used; the first call wins.
         .also { runCatching { it.setPersistenceEnabled(true) } }
         .getReference("season_${ACTIVE_SEASON}/live_data")
-        .also { it.keepSynced(true) }
+) {
+    companion object { const val ACTIVE_SEASON = 2026 }
+
+    init {
+        // Keep the existing offline warm cache without syncing the live_data parent.
+        listOf("calendar", "driverStandings", "constructorStandings", "driverProfiles", "resultsByRound", "lastUpdated")
+            .forEach { database.child(it).keepSynced(true) }
+    }
 
     private fun parseUtcToLocalDateTime(dateTimeStr: String): LocalDateTime {
         // Firebase stores these as naive UTC strings with no 'Z'/offset.
@@ -210,10 +217,10 @@ class FirebaseRepository {
     }
 
     suspend fun getNextRaceOnce(): Race? = suspendCancellableCoroutine { cont ->
+        val ref = database.child("calendar")
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val calendarSnapshot = snapshot.child("calendar")
-                val races = calendarSnapshot.children.mapNotNull { parseRace(it) }
+                val races = snapshot.children.mapNotNull { parseRace(it) }
                 val next = races.filter { it.status != SessionStatus.COMPLETED }
                     .minByOrNull { it.raceDateTime }
                     ?: races.maxByOrNull { it.raceDateTime }
@@ -223,32 +230,32 @@ class FirebaseRepository {
                 if (cont.isActive) cont.resume(null)
             }
         }
-        database.addListenerForSingleValueEvent(listener)
-        cont.invokeOnCancellation { database.removeEventListener(listener) }
+        ref.addListenerForSingleValueEvent(listener)
+        cont.invokeOnCancellation { ref.removeEventListener(listener) }
     }
 
     suspend fun getStandingsOnce(): List<DriverStanding> = suspendCancellableCoroutine { cont ->
+        val ref = database.child("driverStandings")
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val standingsSnapshot = snapshot.child("driverStandings")
-                val standings = standingsSnapshot.children.mapNotNull { parseDriverStanding(it) }
+                val standings = snapshot.children.mapNotNull { parseDriverStanding(it) }
                 if (cont.isActive) cont.resume(standings)
             }
             override fun onCancelled(error: DatabaseError) {
                 if (cont.isActive) cont.resume(emptyList())
             }
         }
-        database.addListenerForSingleValueEvent(listener)
-        cont.invokeOnCancellation { database.removeEventListener(listener) }
+        ref.addListenerForSingleValueEvent(listener)
+        cont.invokeOnCancellation { ref.removeEventListener(listener) }
     }
 
     fun getCalendarFlow(): Flow<Result<List<Race>>> = firebaseFlow {
+        val ref = database.child("calendar")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 try {
-                    val calendarSnapshot = snapshot.child("calendar")
-                    val races = calendarSnapshot.children.mapNotNull { child ->
+                    val races = snapshot.children.mapNotNull { child ->
                         parseRace(child)
                     }
                     trySend(Result.Success(races))
@@ -265,17 +272,17 @@ class FirebaseRepository {
                 close(error.toException())
             }
         }
-        database.addValueEventListener(listener)
-        awaitClose { database.removeEventListener(listener) }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
     }
 
     fun getStandingsFlow(): Flow<Result<List<DriverStanding>>> = firebaseFlow {
+        val ref = database.child("driverStandings")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 try {
-                    val standingsSnapshot = snapshot.child("driverStandings")
-                    val standings = standingsSnapshot.children.mapNotNull { child ->
+                    val standings = snapshot.children.mapNotNull { child ->
                         parseDriverStanding(child)
                     }
                     trySend(Result.Success(standings))
@@ -291,8 +298,8 @@ class FirebaseRepository {
                 close(error.toException())
             }
         }
-        database.addValueEventListener(listener)
-        awaitClose { database.removeEventListener(listener) }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
     }
 
     fun getDriverProfilesFlow(): Flow<Result<Map<String, DriverProfile>>> = firebaseFlow {
@@ -321,13 +328,13 @@ class FirebaseRepository {
     }
 
     fun getResultsByRoundFlow(): Flow<Result<Map<Int, RoundResults>>> = firebaseFlow {
+        val ref = database.child("resultsByRound")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 try {
-                    val roundsSnapshot = snapshot.child("resultsByRound")
                     val map = mutableMapOf<Int, RoundResults>()
-                    roundsSnapshot.children.forEach { roundSnap ->
+                    snapshot.children.forEach { roundSnap ->
                         val roundNum = roundSnap.key?.toIntOrNull() ?: return@forEach
 
                         val raceResults = roundSnap.child("raceResults").children.mapNotNull { parseRaceResult(it) }
@@ -567,16 +574,17 @@ class FirebaseRepository {
                 close(error.toException())
             }
         }
-        database.addValueEventListener(listener)
-        awaitClose { database.removeEventListener(listener) }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
     }
 
     fun getLastUpdatedFlow(): Flow<Result<String>> = firebaseFlow {
+        val ref = database.child("lastUpdated")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 try {
-                    val ts = snapshot.child("lastUpdated").getValue(String::class.java) ?: ""
+                    val ts = snapshot.getValue(String::class.java) ?: ""
                     trySend(Result.Success(ts))
                 } catch (e: Exception) {
                     trySend(Result.Error(e.message ?: "Failed to load last updated timestamp"))
@@ -590,17 +598,17 @@ class FirebaseRepository {
                 close(error.toException())
             }
         }
-        database.addValueEventListener(listener)
-        awaitClose { database.removeEventListener(listener) }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
     }
 
     fun getConstructorStandingsFlow(): Flow<Result<List<ConstructorStanding>>> = firebaseFlow {
+        val ref = database.child("constructorStandings")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 try {
-                    val standingsSnapshot = snapshot.child("constructorStandings")
-                    val standings = standingsSnapshot.children.mapNotNull { parseConstructorStanding(it) }
+                    val standings = snapshot.children.mapNotNull { parseConstructorStanding(it) }
                     trySend(Result.Success(standings))
                 } catch (e: Exception) {
                     trySend(Result.Error(e.message ?: "Failed to load constructor standings"))
@@ -614,38 +622,38 @@ class FirebaseRepository {
                 close(error.toException())
             }
         }
-        database.addValueEventListener(listener)
-        awaitClose { database.removeEventListener(listener) }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
     }
 
     suspend fun getConstructorStandingsOnce(): List<ConstructorStanding> = suspendCancellableCoroutine { cont ->
+        val ref = database.child("constructorStandings")
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val standingsSnapshot = snapshot.child("constructorStandings")
-                val standings = standingsSnapshot.children.mapNotNull { parseConstructorStanding(it) }
+                val standings = snapshot.children.mapNotNull { parseConstructorStanding(it) }
                 if (cont.isActive) cont.resume(standings)
             }
             override fun onCancelled(error: DatabaseError) {
                 if (cont.isActive) cont.resume(emptyList())
             }
         }
-        database.addListenerForSingleValueEvent(listener)
-        cont.invokeOnCancellation { database.removeEventListener(listener) }
+        ref.addListenerForSingleValueEvent(listener)
+        cont.invokeOnCancellation { ref.removeEventListener(listener) }
     }
 
     suspend fun getCalendarOnce(): List<Race> = suspendCancellableCoroutine { cont ->
+        val ref = database.child("calendar")
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val calendarSnapshot = snapshot.child("calendar")
-                val races = calendarSnapshot.children.mapNotNull { parseRace(it) }
+                val races = snapshot.children.mapNotNull { parseRace(it) }
                 if (cont.isActive) cont.resume(races)
             }
             override fun onCancelled(error: DatabaseError) {
                 if (cont.isActive) cont.resume(emptyList())
             }
         }
-        database.addListenerForSingleValueEvent(listener)
-        cont.invokeOnCancellation { database.removeEventListener(listener) }
+        ref.addListenerForSingleValueEvent(listener)
+        cont.invokeOnCancellation { ref.removeEventListener(listener) }
     }
 
     /**
