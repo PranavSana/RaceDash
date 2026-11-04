@@ -39,8 +39,8 @@ class HomeExploreLayoutTest {
         assertEquals("card widths", (left.right - left.left).value, (right.right - right.left).value, .5f)
         assertEquals("existing card gap", 10f, (right.left - left.right).value, .5f)
         assertTrue("nonzero card height", left.bottom > left.top)
-        ui.onNodeWithText("⇄", useUnmergedTree = true).assertIsDisplayed()
-        ui.onNodeWithText("☆", useUnmergedTree = true).assertIsDisplayed()
+        ui.onNodeWithText("⇄", useUnmergedTree = true).assertDoesNotExist()
+        ui.onNodeWithText("☆", useUnmergedTree = true).assertDoesNotExist()
         for ((label, card) in listOf("Head to head" to left, "Compare any two drivers" to left,
             "Season awards" to right, "Wins, poles, movers" to right)) {
             val text = ui.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()

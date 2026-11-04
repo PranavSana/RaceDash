@@ -3,6 +3,10 @@ package com.sana.racedash
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.*
@@ -11,8 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,12 +43,14 @@ fun RacesScreen(
     var picker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("$season Season", onTitleClick = { picker = true }, onShare = onShare?.let { share -> { share(season) } }, shareLabel = "Share season")
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(modifier = Modifier.selectableGroup(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(seasons.take(4), key = { it }, contentType = { "season-shortcut" }) { year ->
-                PillButton("$year", { viewModel.select(year) }, primary = season == year, selected = season == year)
+                RaceSelectionPill("$year", season == year, { viewModel.select(year) })
             }
         }
-        if (seasonError != null) RDState("Season list unavailable", seasonError.orEmpty(), viewModel::loadSeasons)
+        if (seasonError != null) Column(Modifier.padding(horizontal = ScreenPadding)) {
+            CalendarState("Season list unavailable", seasonError.orEmpty(), viewModel::loadSeasons)
+        }
         // Only a historical season subscribes to standings; the active season's championship lives on Drivers.
         val championship = if (season < viewModel.repository.activeSeason) viewModel.championship.collectAsStateWithLifecycle().value else null
         RacesSeasonContent(season, calendar, filter, { filter = it }, viewModel::retry, onRaceClick,
@@ -95,11 +101,11 @@ internal fun RacesSeasonContent(
                 onDriverStanding, onConstructorStanding)
         }
         when (val state = selectedCalendar) {
-            Result.Loading -> item(key = "calendar-loading", contentType = "calendar-state") { RDState("Loading calendar", "Loading the selected season.") }
-            is Result.Error -> item(key = "calendar-error", contentType = "calendar-state") { RDState("Calendar unavailable", state.message, retryCalendar) }
+            Result.Loading -> item(key = "calendar-loading", contentType = "calendar-state") { CalendarState("Loading calendar", "Loading the selected season.", loading = true) }
+            is Result.Error -> item(key = "calendar-error", contentType = "calendar-state") { CalendarState("Calendar unavailable", state.message, retryCalendar) }
             is Result.Success -> {
                 val races = state.data.races
-                if (races.isEmpty()) item(key = "calendar-empty", contentType = "calendar-state") { RDState("Calendar not published", "No races are available for this season.", retryCalendar) }
+                if (races.isEmpty()) item(key = "calendar-empty", contentType = "calendar-state") { CalendarState("Calendar not published", "No races are available for this season.", retryCalendar) }
                 else {
                     val done = races.count { it.completed }
                     val currentRaces = races.mapNotNull { it.currentRace }
@@ -109,9 +115,10 @@ internal fun RacesSeasonContent(
                         // Under a historical championship the calendar is separated by a hairline; otherwise it opens the screen.
                         Column(Modifier.padding(top = if (championship != null) 24.dp else 8.dp)) {
                             if (championship != null) HorizontalDivider(color = RD.hair)
-                            RDLabel("Race calendar", Modifier.padding(top = if (championship != null) 16.dp else 0.dp).semantics { heading() })
+                            Text("RACE CALENDAR", Modifier.padding(top = if (championship != null) 16.dp else 0.dp).semantics { heading() },
+                                color = RD.ink, style = MaterialTheme.typography.titleLarge)
                             Caption("$done / ${races.size} rounds complete", Modifier.padding(top = 5.dp))
-                            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(top = 10.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 races.forEach { race ->
                                     Box(Modifier.weight(1f).height(4.dp).background(when {
                                         race.completed -> RD.ink
@@ -120,11 +127,11 @@ internal fun RacesSeasonContent(
                                     }, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
                                 }
                             }
-                            ScrollablePills(listOf("All", "Upcoming", "Results"), filter, onFilterChange, Modifier.padding(vertical = 12.dp))
+                            RaceCalendarFilters(filter, onFilterChange)
                         }
                     }
                     if (visible.isEmpty()) item(key = "calendar-filter-empty", contentType = "calendar-state") {
-                        RDState(if (filter == 1) "No upcoming races" else "No results yet",
+                        CalendarState(if (filter == 1) "No upcoming races" else "No results yet",
                             if (filter == 1 && done == races.size) "This season is complete. Browse All or Results." else "No races match this filter yet.")
                     }
                     items(visible, key = { it.id }, contentType = { "calendar-race" }) { race ->
@@ -142,6 +149,35 @@ internal fun RacesSeasonContent(
 }
 
 @Composable
+internal fun RaceSelectionPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val fill by animateColorAsState(if (selected) RD.ink.copy(alpha = .10f) else androidx.compose.ui.graphics.Color.Transparent, tween(160), label = "race selection")
+    Box(Modifier.background(fill, RD.Shape).selectable(selected, role = Role.Tab, onClick = rememberHapticSelect(selected, onClick))
+        .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = RD.ink, style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+@Composable
+internal fun RaceCalendarFilters(selected: Int, onSelect: (Int) -> Unit) {
+    LazyRow(Modifier.fillMaxWidth().padding(vertical = 12.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        itemsIndexed(listOf("All", "Upcoming", "Results"), key = { _, label -> label }) { index, label ->
+            RaceSelectionPill(label, selected == index, { onSelect(index) })
+        }
+    }
+}
+
+@Composable
+internal fun CalendarState(title: String, detail: String, retry: (() -> Unit)? = null, loading: Boolean = false) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 16.dp), color = RD.ink, trackColor = RD.hair)
+        Text(title, color = RD.ink, style = MaterialTheme.typography.titleLarge)
+        Text(detail, Modifier.padding(top = 6.dp), color = RD.secondary, style = MaterialTheme.typography.bodyLarge)
+        if (retry != null) TextButton(onClick = retry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again", color = RD.ink) }
+    }
+}
+
+@Composable
 private fun ChampionshipStatus(title: String, detail: String, retry: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         Text(title, color = RD.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -151,21 +187,33 @@ private fun ChampionshipStatus(title: String, detail: String, retry: (() -> Unit
 }
 
 @Composable
-private fun CatalogRaceCard(race: CatalogRace, next: Boolean, onClick: () -> Unit) {
+internal fun CatalogRaceCard(race: CatalogRace, next: Boolean, onClick: () -> Unit) {
     val date = race.date.format(DateTimeFormatter.ofPattern("d MMM"))
-    RDCard(Modifier.fillMaxWidth().clickable(onClick = rememberHapticClick(onClick = onClick))) {
-        Row(Modifier.fillMaxWidth().background(if (next) RD.Red.copy(alpha = .08f) else androidx.compose.ui.graphics.Color.Transparent).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CatalogCircuitThumbnail(race, Modifier.size(46.dp))
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                RDLabel("R${race.round.toString().padStart(2, '0')} · $date${if (race.isSprintWeekend) " · Sprint" else ""}")
-                Text("${race.currentRace?.flagEmoji ?: RaceCountryFlags.flag(race.circuit.country)} ${race.shortName}", color = RD.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Caption(if (race.currentRace != null) race.circuit.name else listOf(race.circuit.name, race.circuit.country).filter { it.isNotBlank() }.joinToString(" · "))
+    val status = when {
+        race.currentRace?.status == SessionStatus.CANCELLED -> "Cancelled"
+        race.completed -> race.winnerCode ?: "Done"
+        next -> "Next"
+        else -> null
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth / LocalDensity.current.fontScale < 300.dp
+        Column(Modifier.fillMaxWidth().background(if (next) RD.ink.copy(alpha = .035f) else androidx.compose.ui.graphics.Color.Transparent)
+            .testTag("calendar-race-${race.id}").clickable(role = Role.Button, onClickLabel = "Open race weekend", onClick = rememberHapticClick(onClick = onClick))) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!compact) CatalogCircuitThumbnail(race, Modifier.width(IntrinsicSize.Min).widthIn(min = 42.dp).heightIn(min = 42.dp).clearAndSetSemantics {})
+                Column(Modifier.weight(1f).padding(start = if (compact) 0.dp else 12.dp, end = 12.dp)) {
+                    Text("R${race.round.toString().padStart(2, '0')} · $date${if (race.isSprintWeekend) " · Sprint" else ""}", color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("${race.currentRace?.flagEmoji ?: RaceCountryFlags.flag(race.circuit.country)} ${race.shortName}",
+                        Modifier.padding(top = 3.dp).testTag("calendar-name-${race.id}"), color = RD.ink, style = MaterialTheme.typography.titleMedium)
+                    Text(if (race.currentRace != null) race.circuit.name else listOf(race.circuit.name, race.circuit.country).filter { it.isNotBlank() }.joinToString(" · "),
+                        Modifier.padding(top = 3.dp), color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
+                    if (compact && status != null) Text(if (race.completed && race.winnerCode != null) "Winner · $status" else status,
+                        Modifier.padding(top = 6.dp), color = RD.ink, style = MaterialTheme.typography.labelLarge)
+                }
+                if (!compact && status != null) StatusPill(status, highlighted = next,
+                    modifier = Modifier.semantics { if (race.completed && race.winnerCode != null) contentDescription = "Winner $status" })
             }
-            when {
-                race.completed -> StatusPill(race.winnerCode ?: "Done")
-                next -> StatusPill("Next", highlighted = true)
-                else -> Caption(date)
-            }
+            HorizontalDivider(color = RD.hair)
         }
     }
 }

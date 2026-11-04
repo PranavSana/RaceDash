@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,7 +47,7 @@ internal fun LazyListScope.seasonChampionshipItems(
             val constructor = if (championship.completed) championship.constructorChampion else championship.constructors.firstOrNull { it.position == 1 }
             if (driver != null) {
                 RDLabel(if (championship.completed) "Drivers' World Champion" else "Drivers' Championship leader")
-                RDDisplay(driver.name, Modifier.padding(top = 6.dp).testTag("driver-champion"), size = 34)
+                RDDisplay(driver.name, Modifier.padding(top = 6.dp).testTag("driver-champion"), size = 28)
                 Caption(listOfNotNull(driver.team, "${driver.points} pts", driver.wins?.let { "$it wins" }).joinToString(" · "), Modifier.padding(top = 6.dp), maxLines = Int.MAX_VALUE)
             } else {
                 Text("Championship not started", color = RD.ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
@@ -110,14 +111,18 @@ private fun ConstructorsNotContested() {
 private fun ChampionshipStandingRow(standing: ChampionshipStanding, category: String, champion: Boolean, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("standing-$category-${standing.id}")
         .clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(standing.position.toString().padStart(2, '0'), Modifier.width(30.dp), color = RD.secondary, fontSize = 12.sp)
-            Column(Modifier.weight(1f)) {
-                Text(standing.name, Modifier.testTag("standing-name-$category-${standing.id}"), color = RD.ink, fontSize = 14.sp, fontWeight = if (standing.position == 1) FontWeight.SemiBold else FontWeight.Medium)
-                standing.team?.let { Caption(it, Modifier.padding(top = 2.dp).testTag("standing-team-$category-${standing.id}"), maxLines = Int.MAX_VALUE) }
-                if (champion) RDLabel("World Champion", Modifier.padding(top = 3.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth / LocalDensity.current.fontScale < 300.dp
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                StandingRank(standing.position)
+                Column(Modifier.weight(1f)) {
+                    Text(standing.name, Modifier.testTag("standing-name-$category-${standing.id}"), color = RD.ink, fontSize = 14.sp, fontWeight = if (standing.position == 1) FontWeight.SemiBold else FontWeight.Medium)
+                    standing.team?.let { Caption(it, Modifier.padding(top = 2.dp).testTag("standing-team-$category-${standing.id}"), maxLines = Int.MAX_VALUE) }
+                    if (champion) RDLabel("World Champion", Modifier.padding(top = 3.dp))
+                    if (compact) Text("${standing.points} pts", Modifier.padding(top = 6.dp).testTag("standing-points-$category-${standing.id}"), color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+                if (!compact) Text("${standing.points} pts", Modifier.padding(start = 12.dp).testTag("standing-points-$category-${standing.id}"), color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
-            Text("${standing.points} pts", Modifier.padding(start = 12.dp).testTag("standing-points-$category-${standing.id}"), color = RD.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
         HorizontalDivider(color = RD.hair)
     }

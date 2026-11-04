@@ -107,13 +107,12 @@ internal fun DiscoveryDay.dateLine(item: DiscoveryItem): String = (if (exact) to
 @Composable
 fun HistoryEntryRow(day: DiscoveryDay, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val item = day.items.firstOrNull() ?: return
-    RDCard(modifier.fillMaxWidth().testTag("history-entry").semantics(mergeDescendants = true) {
-        contentDescription = "${day.kicker}. ${item.year}, ${item.title}. Opens a history card."
-    }.clickable(role = Role.Button, onClick = rememberHapticClick(onClick = onClick))) {
+    RDCard(modifier.fillMaxWidth().testTag("history-entry")
+        .clickable(role = Role.Button, onClickLabel = "Open history card", onClick = rememberHapticClick(onClick = onClick))) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 RDLabel(day.kicker)
-                Text("${item.year} · ${item.title}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2, modifier = Modifier.padding(top = 3.dp))
+                Text("${item.year} · ${item.title}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, end = 8.dp))
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(24.dp), tint = RD.secondary)
         }
@@ -129,7 +128,7 @@ fun DiscoverHistoryRow(archive: Result<List<ArchiveRace>>, onOpen: (DiscoveryShe
             when (archive) {
                 Result.Loading -> Caption("Loading the archive…")
                 is Result.Error -> {
-                    Caption(archive.message, Modifier.weight(1f, fill = false), maxLines = 2)
+                    Caption(archive.message, Modifier.weight(1f, fill = false), maxLines = Int.MAX_VALUE)
                     TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Retry", color = RD.ink) }
                 }
                 is Result.Success -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

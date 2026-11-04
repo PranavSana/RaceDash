@@ -174,7 +174,7 @@ class SeasonChampionshipLayoutTest {
         readable("standing-points-drivers-driver-0", "397 pts")
         val name = ui.onNodeWithTag("standing-name-drivers-driver-0", useUnmergedTree = true).getBoundsInRoot()
         val points = ui.onNodeWithTag("standing-points-drivers-driver-0", useUnmergedTree = true).getBoundsInRoot()
-        assertTrue("Identity and points must not overlap", name.right < points.left)
+        assertTrue("Identity and points must not overlap", name.right < points.left || name.bottom <= points.top)
         assertTrue("Points stay in the row", points.right <= row.right)
         assertTrue("Row stays inside the viewport", row.left >= 0.dp && row.right <= width.dp)
         CommunityNavigationTest.captureScreen("season-standings-$width-$scale")
