@@ -77,18 +77,10 @@ internal fun CareerProfileRoute(
                     val constructors by viewModel.constructorStandings.collectAsStateWithLifecycle()
                     val drivers by viewModel.driverStandings.collectAsStateWithLifecycle()
                     val images by viewModel.driverProfiles.collectAsStateWithLifecycle()
-                    val standingsState by viewModel.constructorStandingsResult.collectAsStateWithLifecycle()
-                    val driverState by viewModel.standingsResult.collectAsStateWithLifecycle()
-                    val resultsState by viewModel.resultsByRoundResult.collectAsStateWithLifecycle()
-                    val publishedPoints = remember(driverState) {
-                        (driverState as? Result.Success)?.data?.associate { it.driverCode to it.points }.orEmpty()
-                    }
                     TeamDetailScreen(team = current.data.currentTeam, races = races, constructorStandings = constructors,
                         driverStandings = drivers, resultsByRound = results, profiles = images,
                         onDriverClick = onCurrentDriver, onBack = onBack, career = career, onRetry = retryProfile,
-                        onCareerDriver = onDriver, onCareerConstructor = onConstructor, onShare = share,
-                        publishedDriverPoints = publishedPoints, standingsLoading = standingsState is Result.Loading,
-                        resultsLoading = resultsState is Result.Loading)
+                        onCareerDriver = onDriver, onCareerConstructor = onConstructor, onShare = share)
                 }
                 else -> CareerProfileScreen(career, onBack, retryProfile, onDriver, onConstructor, onShare = share)
             }

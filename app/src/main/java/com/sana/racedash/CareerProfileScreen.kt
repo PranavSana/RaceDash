@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -65,23 +64,22 @@ fun CareerProfileScreen(
         ) {
             item(key = "identity", contentType = "identity") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (profile.kind == ProfileKind.DRIVER && !profile.identity.code.isNullOrBlank()) {
-                        RDPortrait(imageUrls, profile.identity.code.orEmpty(), RD.secondary, Modifier.padding(end = 12.dp).size(56.dp)
-                            .clearAndSetSemantics {})
+                    if (imageUrls.isNotEmpty()) {
+                        RDPortrait(imageUrls, profile.identity.code.orEmpty(), RD.Red, Modifier.padding(end = 16.dp).size(64.dp))
                     }
                     Column(Modifier.weight(1f)) {
                         RDLabel(if (profile.kind == ProfileKind.DRIVER) "Driver · Formula 1" else "Constructor · Formula 1")
-                        Text(profile.identity.name, color = RD.ink, fontSize = 28.sp, fontWeight = FontWeight.Medium,
-                            letterSpacing = (-0.5).sp, lineHeight = 34.sp,
+                        Text(profile.identity.name, color = RD.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
+                            letterSpacing = (-1).sp, lineHeight = 38.sp,
                             modifier = Modifier.padding(top = 8.dp).testTag("career-name").semantics { heading() })
                         profile.identity.code?.takeIf { it.isNotBlank() }?.let {
                             Text(it, color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                         }
                     }
                 }
+                CareerSummary(profile, seasons)
             }
             if (profile.active) item(key = "current-summary", contentType = "current-summary") { currentSummary() }
-            item(key = "career-summary", contentType = "career-summary") { CareerSummary(profile, seasons) }
             if (profile.loading || profile.message != null) item(key = "coverage-state", contentType = "state") {
                 Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp)) {
                     Text(profile.message ?: "Loading recent seasons…", color = RD.secondary, fontSize = 13.sp)

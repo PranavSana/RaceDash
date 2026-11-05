@@ -1,8 +1,6 @@
 package com.sana.racedash
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -54,18 +52,17 @@ internal fun ChampionshipProgressionSection(
         HorizontalDivider(color = RD.hair)
         Text("Championship progression", Modifier.padding(top = 16.dp).semantics { heading() },
             color = RD.ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-        Caption("Official points after each round · gaps mean no snapshot", Modifier.padding(top = 4.dp), maxLines = Int.MAX_VALUE)
+        Caption("Official points after each round", Modifier.padding(top = 4.dp), maxLines = Int.MAX_VALUE)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProgressionCategory.entries.forEach { tab ->
                 val selected = category == tab
-                val ink by animateColorAsState(if (selected) RD.ink else RD.secondary, tween(160), label = "championship category")
-                Column(Modifier.weight(1f).heightIn(min = 48.dp)
+                Box(Modifier.weight(1f).heightIn(min = 48.dp)
                     .testTag("progression-${tab.name.lowercase()}")
-                    .selectable(selected, role = Role.Tab, onClick = { onCategoryChange(tab) }), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (tab == ProgressionCategory.DRIVERS) "Drivers" else "Constructors", color = ink,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                    .background(if (selected) RD.ink.copy(alpha = .08f) else Color.Transparent, RD.Shape)
+                    .selectable(selected, role = Role.Tab, onClick = { onCategoryChange(tab) })
+                    .padding(horizontal = 12.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(if (tab == ProgressionCategory.DRIVERS) "Drivers" else "Constructors", color = RD.ink,
                         fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-                    HorizontalDivider(color = if (selected) RD.ink else RD.hair, thickness = if (selected) 2.dp else 1.dp)
                 }
             }
         }
@@ -172,15 +169,14 @@ private fun ProgressionContent(data: ChampionshipProgression) {
 
 @Composable
 private fun ProgressionChip(label: String, style: Int, selected: Boolean, enabled: Boolean, tag: String, description: String?, onClick: () -> Unit) {
-    val fill by animateColorAsState(if (selected) RD.ink.copy(alpha = .08f) else Color.Transparent, tween(160), label = "chart selection")
     Row(Modifier.heightIn(min = 48.dp).testTag(tag)
-        .background(fill, RD.Shape)
+        .background(if (selected) RD.ink.copy(alpha = .06f) else Color.Transparent, RD.Shape)
         .border(1.dp, RD.hair, RD.Shape)
         .toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
         .semantics { description?.let { contentDescription = it } }
         .padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         ProgressionMarker(style)
-        Text(label, modifier = Modifier.weight(1f, fill = false), color = if (enabled) RD.ink else RD.tertiary, fontSize = 13.sp)
+        Text(label, color = if (enabled) RD.ink else RD.tertiary, fontSize = 12.sp)
     }
 }
 
