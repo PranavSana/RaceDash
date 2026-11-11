@@ -65,6 +65,8 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
             val refreshed = if (connected) WidgetData.refresh(applicationContext) else true
             // Even offline, rerender time-dependent labels from the cached event timestamps.
             WidgetRefresh.updateAll(applicationContext)
+            // Android 15+ picker previews follow the cached data; throttled inside, a failure never fails the refresh.
+            if (connected && refreshed) try { WidgetPreviews.publishPending(applicationContext) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
             if (refreshed) Result.success() else Result.retry()
         } catch (cancelled: CancellationException) {
             throw cancelled

@@ -290,7 +290,9 @@ fun App(
                                 onTeam = { openProfile(ProfileKind.CONSTRUCTOR, it) },
                                 onCompare = { navController.navigate("head_to_head") },
                                 onAwards = { navController.navigate("season_awards") },
-                                discovery = discoveryViewModel, onHistoricRace = ::openCatalogRace
+                                discovery = discoveryViewModel, onHistoricRace = ::openCatalogRace,
+                                onSeasonForm = { navController.navigate("season_form") },
+                                onWidgets = { navController.navigate("widget_gallery") }
                             )
                             BottomTab.RACES   -> RacesScreen(
                                 viewModel = catalogViewModel,
@@ -320,7 +322,7 @@ fun App(
 
         composable("settings") {
             SettingsScreen(viewModel = dashboardViewModel, accountViewModel = accountViewModel,
-                onBack = { navController.popBackStack() })
+                onBack = { navController.popBackStack() }, onWidgets = { navController.navigate("widget_gallery") })
         }
         composable("legal/{document}", arguments = listOf(navArgument("document") { type = NavType.StringType })) { back ->
             LegalDocumentScreen(back.arguments?.getString("document").orEmpty(), accountViewModel) { navController.popBackStack() }
@@ -346,6 +348,9 @@ fun App(
             val discussionViewModel: DiscussionViewModel = viewModel(factory = communityFactory { DiscussionViewModel(raceId, reviewId) })
             ReviewDiscussionScreen(discussionViewModel, accountViewModel) { navController.popBackStack() }
         }
+
+        composable("widget_gallery") { WidgetGalleryScreen(dashboardViewModel) { navController.popBackStack() } }
+        composable("season_form") { SeasonFormScreen(dashboardViewModel) { navController.popBackStack() } }
 
         /* ── SEASON AWARDS ── */
         composable("season_awards") {

@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
@@ -39,7 +40,8 @@ internal fun nextHomeSession(race: Race, now: LocalDateTime): Session? =
 @Composable
 fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers: () -> Unit, onTeams: () -> Unit,
                  onDriver: (String) -> Unit, onTeam: (String) -> Unit, onCompare: () -> Unit, onAwards: () -> Unit,
-                 discovery: HistoricalDiscoveryViewModel? = null, onHistoricRace: (String) -> Unit = {}) {
+                 discovery: HistoricalDiscoveryViewModel? = null, onHistoricRace: (String) -> Unit = {},
+                 onSeasonForm: () -> Unit = {}, onWidgets: () -> Unit = {}) {
     val online = rememberRDOnline()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val calendar by viewModel.calendarResult.collectAsStateWithLifecycle()
@@ -54,6 +56,18 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     val publishedDriverPoints = remember(driverState) {
         (driverState as? Result.Success)?.data?.associate { it.driverCode to it.points }.orEmpty()
     }
+    val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    val favoritesPrompted by viewModel.favoritesPrompted.collectAsStateWithLifecycle()
+    // First run asks once, and only when real standings are on screen; any answer (Finish, Skip, swipe away) is remembered.
+    val standingsReady = drivers.isNotEmpty() && constructors.isNotEmpty()
+    var favoritesEditor by rememberSaveable { mutableStateOf(false) }
+    var firstRunShown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(standingsReady, favoritesPrompted, favorites) {
+        if (!firstRunShown && shouldPromptFavorites(favoritesPrompted, favorites, standingsReady)) { firstRunShown = true; favoritesEditor = true }
+    }
+    if (favoritesEditor) FavoritesPickerSheet(drivers, constructors, favorites, firstRun = !favoritesPrompted && favorites.isEmpty,
+        onFinish = { viewModel.setFavorites(it); favoritesEditor = false },
+        onSkip = { if (!favoritesPrompted) viewModel.skipFavorites(); favoritesEditor = false })
     val race = nextHomeRace(races, LocalDateTime.now())
     Column(Modifier.fillMaxSize()) {
         RDTopBar(race?.let { "${it.name} ${it.raceDateTime.year}" } ?: "RaceDash")
@@ -93,6 +107,9 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
                     }
                 } else HomeChampionship(drivers, constructors, profiles, onDriver, onTeams, publishedDriverPoints)
             }
+            // Favourites: compact, between Championship and Last race so the upcoming race keeps the top of Home.
+            item(key = "my-grid") { HomeMyGrid(favorites, drivers, constructors, { favoritesEditor = true },
+                { code -> onDriver(code) }, { team -> onTeam(team) }) }
             val last = races.filter { results[it.round]?.raceResults?.isNotEmpty() == true }.maxByOrNull { it.round }
             if (last != null) item(key = "last") {
                 SectionHeader("Last race", onClick = { onRace(last.id) })
@@ -110,7 +127,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             }
             item(key = "explore") {
                 SectionHeader("Explore")
-                HomeExploreRow(onCompare, onAwards)
+                HomeExploreRow(onCompare, onAwards, onSeasonForm, onWidgets)
                 if (discovery != null) {
                     val day by discovery.day.collectAsStateWithLifecycle()
                     day?.takeIf { it.items.isNotEmpty() }?.let { HistoryEntryRow(it, { discovery.open(DiscoverySheet.Moment) }, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) }
@@ -282,11 +299,16 @@ internal class HomeLabelFit(val size: TextUnit, val spacing: TextUnit)
     }
 }
 /** Both shortcuts grow to the taller card's wrapped content without a fixed height. */
-@Composable internal fun HomeExploreRow(onCompare: () -> Unit, onAwards: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        HomeShortcut("Head to head", "Compare any two drivers", "⇄", Modifier.weight(1f).fillMaxHeight(), onCompare)
-        HomeShortcut("Season awards", "Wins, poles, movers", "☆", Modifier.weight(1f).fillMaxHeight(), onAwards)
+@Composable internal fun HomeExploreRow(onCompare: () -> Unit, onAwards: () -> Unit, onSeasonForm: () -> Unit = {}, onWidgets: () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeShortcut("Head to head", "Compare any two drivers", "⇄", Modifier.weight(1f).fillMaxHeight(), onCompare)
+            HomeShortcut("Season awards", "Wins, poles, movers", "☆", Modifier.weight(1f).fillMaxHeight(), onAwards)
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeShortcut("Season Form", "Points and qualifying pace by round", "↗", Modifier.weight(1f).fillMaxHeight(), onSeasonForm)
+            HomeShortcut("Widgets", "Add RaceDash to your home screen", "▦", Modifier.weight(1f).fillMaxHeight(), onWidgets)
+        }
     }
 }
 
