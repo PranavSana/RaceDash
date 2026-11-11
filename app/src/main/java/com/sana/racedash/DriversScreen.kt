@@ -163,6 +163,12 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
                 ChampionshipProgressionSection(com.sana.racedash.data.FirebaseRepository.ACTIVE_SEASON, category, progression,
                     seasonCatalog::selectProgressionCategory, seasonCatalog::retryProgression)
             }
+            // Season Form extends the progression above with per-round points and qualifying pace gaps.
+            item(key = "season-form", contentType = "season-form") {
+                val formResults by viewModel.resultsByRound.collectAsStateWithLifecycle()
+                val formRaces by viewModel.enrichedRaces.collectAsStateWithLifecycle()
+                SeasonFormSection(formResults, formRaces)
+            }
             item { DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value); Spacer(Modifier.height(24.dp)) }
         }
     }
