@@ -29,7 +29,9 @@ data class WidgetSnapshot(
     val teams: List<WidgetStanding> = emptyList(),
     val lastSession: WidgetSessionResult? = null,
     val timelines: Map<String, List<WidgetTimelinePoint>> = emptyMap(),
-    val champions: List<WidgetChampion> = emptyList()
+    val champions: List<WidgetChampion> = emptyList(),
+    /** Latest completed Grand Prix classification; distinct from [lastSession], which may be qualifying or practice. */
+    val lastRace: WidgetLastRace? = null
 )
 data class WidgetRace(val id: Int, val round: Int, val name: String, val shortName: String,
     val venue: String, val start: Long, val status: SessionStatus, val sessions: List<WidgetSession> = emptyList())
@@ -100,7 +102,9 @@ internal fun mapWidgetSnapshot(
             series.identity.id to mappedRaces.map { race -> WidgetTimelinePoint(race.round, byRound[race.round]?.points, race.status == SessionStatus.COMPLETED) }
         }
     } else previous.timelines
-    return previous.copy(updatedAt = now, races = mappedRaces, drivers = mappedDrivers, teams = mappedTeams, lastSession = latest, timelines = timeline)
+    // A failed/empty results fetch never erases the last good classification.
+    val lastRace = (if (results == null) null else latestWidgetRace(mappedRaces, results, now)) ?: previous.lastRace
+    return previous.copy(updatedAt = now, races = mappedRaces, drivers = mappedDrivers, teams = mappedTeams, lastSession = latest, timelines = timeline, lastRace = lastRace)
 }
 
 internal fun latestWidgetSession(races: List<WidgetRace>, results: Map<Int, RoundResults>, now: Long): WidgetSessionResult? {
@@ -219,6 +223,12 @@ internal fun encodeWidgetSnapshot(value: WidgetSnapshot): String = JSONObject().
             put("rank", row.rank ?: JSONObject.NULL); put("name", row.name); put("code", row.code); put("team", row.team); put("value", row.value ?: JSONObject.NULL)
         } }))
     }) }
+    value.lastRace?.let { race -> put("lastRace", JSONObject().apply {
+        put("raceId", race.raceId); put("round", race.round); put("event", race.event); put("date", race.date)
+        put("rows", JSONArray(race.rows.map { row -> JSONObject().apply {
+            put("rank", row.rank ?: JSONObject.NULL); put("name", row.name); put("code", row.code); put("team", row.team); put("value", row.value ?: JSONObject.NULL)
+        } }))
+    }) }
     put("timelines", JSONObject().apply { value.timelines.forEach { (id, points) -> put(id, JSONArray(points.map { point -> JSONObject().apply {
         put("round", point.round); put("points", point.points ?: JSONObject.NULL); put("completed", point.completed)
     } })) } })
@@ -240,7 +250,10 @@ internal fun decodeWidgetSnapshot(raw: String): WidgetSnapshot {
     val timelines = root.optJSONObject("timelines")?.let { timelines -> timelines.keys().asSequence().associateWith { id ->
         timelines.getJSONArray(id).objects().map { point -> WidgetTimelinePoint(point.getInt("round"), widgetPublishedPoints(point.nullableText("points")), point.getBoolean("completed")) }
     } }.orEmpty()
-    return WidgetSnapshot(root.getInt("season"), root.getLong("updatedAt"), races, standings("drivers"), standings("teams"), lastSession, timelines)
+    val lastRace = root.optJSONObject("lastRace")?.let { race -> WidgetLastRace(race.getInt("raceId"), race.getInt("round"), race.getString("event"),
+        race.getLong("date"), race.getJSONArray("rows").objects().map { row -> WidgetResult(row.nullableInt("rank"),
+            row.getString("name"), row.getString("code"), row.getString("team"), row.nullableText("value")) }) }
+    return WidgetSnapshot(root.getInt("season"), root.getLong("updatedAt"), races, standings("drivers"), standings("teams"), lastSession, timelines, lastRace = lastRace)
 }
 
 private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }

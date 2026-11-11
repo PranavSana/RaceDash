@@ -30,4 +30,8 @@
     <string name="widget_season_progress_description">Completed Grand Prix rounds against the valid championship calendar</string>
     <string name="widget_teams_standings_name">Teams Standings</string>
     <string name="widget_teams_standings_description">Official Constructors Championship leaderboard</string>
+    <string name="widget_last_race_podium_name">Last Race Podium</string>
+    <string name="widget_last_race_podium_description">Top three of the latest completed Grand Prix, by classified position</string>
+    <string name="widget_last_race_top_results_name">Last Race Top Results</string>
+    <string name="widget_last_race_top_results_description">Leading finishers of the latest completed Grand Prix</string>
 </resources>

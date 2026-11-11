@@ -117,12 +117,15 @@ internal fun CollectionContent(context: Context, kind: WidgetKind, data: WidgetS
             WidgetKind.CHAMPION -> Champion(champion, c, small)
             WidgetKind.DRIVER_TIMELINE -> Timeline(driver, data, c, small)
             WidgetKind.LAST_SESSION -> LastSession(data, c, fontScale)
+            WidgetKind.LAST_RACE_PODIUM, WidgetKind.LAST_RACE_TOP_RESULTS ->
+                LastRace(data, kind == WidgetKind.LAST_RACE_PODIUM, c, fontScale)
             WidgetKind.SEASON_PROGRESS -> SeasonProgress(data, c, small)
             WidgetKind.NEWS -> News(c)
         }
         if (!small && data.updatedAt > 0 && kind !in listOf(WidgetKind.CHAMPION, WidgetKind.NEWS)) {
             if (kind in listOf(WidgetKind.WCC_COMPACT, WidgetKind.WDC_COMPACT, WidgetKind.DRIVERS_STANDINGS,
-                    WidgetKind.TEAMS_STANDINGS, WidgetKind.LAST_SESSION, WidgetKind.SEASON_PROGRESS)) {
+                    WidgetKind.TEAMS_STANDINGS, WidgetKind.LAST_SESSION, WidgetKind.SEASON_PROGRESS,
+                    WidgetKind.LAST_RACE_PODIUM, WidgetKind.LAST_RACE_TOP_RESULTS)) {
                 Spacer(GlanceModifier.defaultWeight())
             }
             Label(if (preview) "Preview · illustrative data" else "Snapshot ${widgetLocalTime(data.updatedAt, "d MMM · HH:mm")}", c.secondary, 10)
@@ -133,7 +136,7 @@ internal fun CollectionContent(context: Context, kind: WidgetKind, data: WidgetS
 
 private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapshot, driver: WidgetStanding?, team: WidgetStanding?,
                          champion: WidgetChampion?, race: WidgetRace?): Action {
-    val target: DeepLinkTarget? = when (kind) {
+    val target: DeepLinkTarget? = lastRaceTarget(kind, data.season, data.lastRace) ?: when (kind) {
         WidgetKind.TEAM_MINI, WidgetKind.FAVOURITE_TEAM -> team?.let { DeepLinkTarget.Team(it.id) }
         WidgetKind.FAVOURITE_DRIVER, WidgetKind.DRIVER_TIMELINE -> driver?.let { DeepLinkTarget.Driver(it.id) }
         WidgetKind.CHAMPION -> champion?.let { DeepLinkTarget.Driver(it.id) }
@@ -415,6 +418,32 @@ private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapsho
         }
     }
     }
+}
+
+/** Last Race Podium (positions 1–3) and Top Results (up to five by classified position) for the latest completed Grand Prix. */
+@Composable private fun LastRace(data: WidgetSnapshot, podium: Boolean, c: WidgetColors, fontScale: Float) {
+    val last = data.lastRace
+    Heading(if (podium) "Last race podium" else "Last race results", data.season.toString(), c)
+    if (last == null) { Empty("No completed race yet", "Results appear when a Grand Prix classification is published.", c); return }
+    Label("R${last.round.toString().padStart(2, '0')} · ${last.event}", c.ink, 14, true)
+    Label(widgetLocalTime(last.date, "d MMM yyyy"), c.secondary, 10)
+    Spacer(GlanceModifier.height(5.dp))
+    val fit = ((LocalSize.current.height.value - 87 * fontScale) / (22 * fontScale)).toInt()
+    val rows = if (podium) last.podium().take(fit.coerceIn(1, 3)) else last.topResults(fit.coerceIn(1, 5))
+    Column {
+        rows.forEach { row ->
+            Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(row.rank?.toString()?.padStart(2, '0') ?: "—", if ((row.rank ?: 99) <= 3) c.accent else c.secondary, 13, true, GlanceModifier.width(27.dp))
+                Box(GlanceModifier.width(2.dp).height(14.dp).background(getTeamColorById(mapConstructorId(row.team)))) {}
+                Spacer(GlanceModifier.width(5.dp))
+                Label(row.name.ifBlank { row.code }, c.ink, 12, (row.rank ?: 99) <= 3, GlanceModifier.defaultWeight())
+                if (LocalSize.current.width.value >= 330 && fontScale <= 1.2f) Label(row.team, c.secondary, 10, modifier = GlanceModifier.width(65.dp))
+                Spacer(GlanceModifier.width(4.dp))
+                Label(row.value ?: "—", c.secondary, 11)
+            }
+        }
+    }
+    if (podium && !last.hasFullPodium()) Label("Classification incomplete", c.secondary, 10)
 }
 
 @Composable private fun SeasonProgress(data: WidgetSnapshot, c: WidgetColors, small: Boolean) {
