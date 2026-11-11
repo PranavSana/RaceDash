@@ -43,12 +43,9 @@ internal fun lapLabel(seconds: Double): String {
 internal fun cleanLaps(laps: List<Double>, cutoff: Double): List<Pair<Int, Double>> =
     laps.withIndex().filter { (i, v) -> i > 0 && v > 0 && v <= cutoff }.map { (i, v) -> (i + 1) to v }
 
-private fun median(v: List<Double>): Double =
-    v.sorted().let { if (it.isEmpty()) 0.0 else if (it.size % 2 == 1) it[it.size / 2] else (it[it.size / 2 - 1] + it[it.size / 2]) / 2 }
-
 /** Shared driver picker: top five finishers selected by default, one chip per driver in finishing order. */
 @Composable
-private fun rememberDriverSelection(codes: List<String>, results: List<RaceResult>): Pair<List<String>, MutableState<Set<String>>> {
+internal fun rememberDriverSelection(codes: List<String>, results: List<RaceResult>): Pair<List<String>, MutableState<Set<String>>> {
     val finishOrder = remember(results, codes) {
         results.sortedBy { it.position }.map { it.driverCode }.filter { it in codes } + codes.filter { c -> results.none { it.driverCode == c } }
     }
@@ -56,7 +53,7 @@ private fun rememberDriverSelection(codes: List<String>, results: List<RaceResul
 }
 
 @Composable
-private fun DriverChipRow(order: List<String>, teamOf: (String) -> String, selected: MutableState<Set<String>>) {
+internal fun DriverChipRow(order: List<String>, teamOf: (String) -> String, selected: MutableState<Set<String>>) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(order) { code ->
             val color = getTeamColor(teamOf(code))
@@ -350,11 +347,13 @@ internal fun compoundTrends(stints: List<com.sana.racedash.data.StintData>, lapT
 @Composable
 fun TyreDegradationCard(stints: List<com.sana.racedash.data.StintData>, lapTimes: List<DriverLapTimes>) {
     val trends = remember(stints, lapTimes) { compoundTrends(stints, lapTimes) }
+    val fit = remember(stints, lapTimes) { fitTyreModel(stints, lapTimes) }
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("RAW PACE TREND", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
             if (trends.isEmpty()) {
                 Text("Not enough clean laps to estimate a trend", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }
@@ -372,6 +371,37 @@ fun TyreDegradationCard(stints: List<com.sana.racedash.data.StintData>, lapTimes
             }
             Text("Raw trend over clean laps; includes fuel burn-off, so negative = getting faster.", fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+            FuelAdjustedWear(fit)
         }
     }
+}
+
+/** Estimated tyre wear with the fuel effect removed (see [fitTyreModel]); says so plainly when the data cannot support a fit. */
+@Composable
+private fun FuelAdjustedWear(fit: TyreFit?) {
+    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+    Text("FUEL-ADJUSTED TYRE WEAR (ESTIMATE)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = muted)
+    if (fit == null) {
+        Text("Not enough clean laps to separate fuel burn-off from tyre wear in this race.", fontSize = 12.sp, color = muted)
+        return
+    }
+    fit.compounds.forEach { c ->
+        val reliable = kotlin.math.abs(c.wearPerLap) >= 2 * c.wearError
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(50), color = compoundColor(c.compound)) {
+                Text(compoundInitial(c.compound), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(c.compound.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("%+.3f ± %.3f s/lap".format(c.wearPerLap, c.wearError), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("  · ${c.samples} laps", fontSize = 11.sp, color = muted)
+        }
+        if (c.compound != fit.reference) Text("Pace vs ${fit.reference.lowercase()} at average tyre age (%.0f laps): %+.3f s".format(fit.tyreAgeCenter, c.offset), fontSize = 10.sp, color = muted)
+        if (!reliable) Text("Low confidence: the uncertainty is as large as the estimate.", fontSize = 10.sp, color = muted)
+    }
+    Text("Fuel burn-off %+.3f ± %.3f s/lap · ${fit.samples} clean laps from ${fit.drivers} cars${if (fit.dropped > 0) " · ${fit.dropped} outlier(s) removed" else ""}"
+        .format(fit.fuelPerLap, fit.fuelError), fontSize = 11.sp, color = muted)
+    Text("Model: lap time = car + compound + fuel × race lap + wear × tyre age. Opening, pit and post-pit laps are excluded; wet tyres are not modelled. " +
+        "Positive wear = slower as the tyre ages.", fontSize = 10.sp, color = muted.copy(alpha = 0.8f))
 }

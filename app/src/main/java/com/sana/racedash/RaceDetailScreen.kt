@@ -149,6 +149,7 @@ fun RaceDetailScreen(
     var selectedTab by remember { mutableStateOf(if (race.status == SessionStatus.COMPLETED) RaceDetailTab.Results else RaceDetailTab.Schedule) }
     var timelineSection by remember { mutableStateOf(TimelineSection.RaceControl) }
     var showRaceRecap by remember { mutableStateOf(false) }
+    var gridExpanded by remember { mutableStateOf(false) }
 
     // Session status is derived from the clock so LIVE / COMPLETED stay correct
     // between the backend's ~30-minute refreshes.
@@ -157,6 +158,7 @@ fun RaceDetailScreen(
     }
 
     val telemetry       = roundResults?.telemetry ?: TelemetryData()
+    val startingGrid = remember(roundResults) { buildStartingGrid(roundResults?.raceResults.orEmpty()) }
     val recap = remember(race, roundResults) { roundResults?.let { computeRaceRecap(race, it) } }
     val raceIsCompleted = race.status == SessionStatus.COMPLETED ||
         (sessions.isNotEmpty() && sessions.all { it.status == SessionStatus.COMPLETED })
@@ -254,7 +256,12 @@ fun RaceDetailScreen(
                 RaceDetailTab.Results -> {
                     item { ScrollablePills(listOf("Race", "Qualifying") + if (race.isSprintWeekend) listOf("Sprint", "Sprint Qualifying") else emptyList(), 0, { index -> onSessionClick(listOf("Race", "Qualifying", "Sprint", "Sprint Qualifying")[index]) }, navigates = true) }
                     if (roundResults?.raceResults.isNullOrEmpty()) item { RDState(if (raceIsCompleted) "Results not published" else "Race yet to start", "Classification will appear when the session results are available.") }
-                    else items(roundResults!!.raceResults.size) { index -> RaceResultRow(roundResults.raceResults[index], index, fastestLapDriverCode = telemetry.fastestLaps.firstOrNull()?.driverCode.orEmpty()) }
+                    else {
+                        item(key = "grid-spacer") { Spacer(Modifier.height(12.dp)) }
+                        startingGridItems(startingGrid, driverNumbers(telemetry), gridExpanded) { gridExpanded = !gridExpanded }
+                        item(key = "classification-label") { RDLabel("Classification", Modifier.padding(bottom = 8.dp)) }
+                    }
+                    if (!roundResults?.raceResults.isNullOrEmpty()) items(roundResults!!.raceResults.size) { index -> RaceResultRow(roundResults.raceResults[index], index, fastestLapDriverCode = telemetry.fastestLaps.firstOrNull()?.driverCode.orEmpty()) }
                 }
                 RaceDetailTab.Schedule -> {
                     // ════════════════════════════════════════
@@ -403,6 +410,7 @@ fun RaceDetailScreen(
                     }
                     if (telemetry.lapTimes.isNotEmpty()) {
                         item { RaceAnalysisSection(lapTimes = telemetry.lapTimes, results = roundResults?.raceResults.orEmpty()) }
+                        roundResults?.let { rr -> item(key = "race-story") { RaceStorySection(rr) } }
                     }
                     if (telemetry.sectorBests.isNotEmpty()) {
                         item { TelemetrySectionHeader(title = "⏱ SECTOR BESTS & IDEAL LAP") }
@@ -468,7 +476,7 @@ fun RaceDetailScreen(
                                     RaceReplayStintChart(stints = telemetry.stints, raceResults = roundResults?.raceResults.orEmpty(), totalLaps = race.laps)
                                 }
                                 if (telemetry.lapTimes.isNotEmpty()) {
-                                    item { TelemetrySectionHeader(title = "TYRE PACE TREND") }
+                                    item { TelemetrySectionHeader(title = "TYRE PACE & WEAR MODEL") }
                                     item { TyreDegradationCard(telemetry.stints, telemetry.lapTimes) }
                                 }
                             }
