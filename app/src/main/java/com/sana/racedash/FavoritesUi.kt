@@ -34,6 +34,12 @@ import com.sana.racedash.data.ConstructorStanding
 import com.sana.racedash.ui.components.*
 import com.sana.racedash.ui.theme.getTeamColorById
 
+/** Keeps a half-finished selection across rotation (blank string = unset). */
+private val FavoritesSaver = androidx.compose.runtime.saveable.listSaver<Favorites, String>(
+    save = { listOf(it.driver1.orEmpty(), it.driver2.orEmpty(), it.team.orEmpty()) },
+    restore = { Favorites(it[0], it[1], it[2]).normalized() }
+)
+
 internal data class PickOption(val key: String, val title: String, val detail: String, val color: Color)
 
 /** Live standings when published, otherwise the bundled current grid, so the picker is never empty offline on first launch. */
@@ -56,7 +62,7 @@ internal fun FavoritesPickerSheet(
     onFinish: (Favorites) -> Unit, onSkip: () -> Unit
 ) {
     var stage by rememberSaveable { mutableIntStateOf(0) }
-    var draft by remember { mutableStateOf(initial) }
+    var draft by rememberSaveable(stateSaver = FavoritesSaver) { mutableStateOf(initial) }
     val driverList = remember(drivers) { driverOptions(drivers) }
     val teamList = remember(teams) { teamOptions(teams) }
     val slot = FavoriteSlot.entries[stage]

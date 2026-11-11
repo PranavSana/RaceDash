@@ -45,7 +45,8 @@ object WidgetPreviews {
                 val size = DpSize((kind.spanX * 70 - 30).dp, (kind.spanY * 70 - 30).dp)
                 val selection = previewSelection(kind, snapshot, settings.favorites)
                 val views = GlanceRemoteViews().compose(context, size) {
-                    CollectionContent(context, kind, snapshot, selection, colors, context.resources.configuration.fontScale, preview = true)
+                    // Real cached data, so the normal "Snapshot <time>" footer applies rather than the illustrative-data label.
+                    CollectionContent(context, kind, snapshot, selection, colors, context.resources.configuration.fontScale)
                 }.remoteViews
                 val accepted = manager.setWidgetPreview(
                     ComponentName(context.packageName, widgetComponentClass(context.packageName, kind)),
