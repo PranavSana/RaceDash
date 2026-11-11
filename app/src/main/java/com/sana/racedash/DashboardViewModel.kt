@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -68,6 +69,7 @@ class DashboardViewModel(
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     fun refresh() {
+        com.sana.racedash.widget.WidgetRefresh.request(appContext)
         viewModelScope.launch {
             _isRefreshing.update { true }
             // Firebase listeners auto-update — we just trigger a brief
@@ -246,6 +248,33 @@ class DashboardViewModel(
             if (result is Result.Success) result.data else ""
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    init {
+        com.sana.racedash.widget.WidgetRefresh.ensureScheduled(appContext)
+        viewModelScope.launch {
+            com.sana.racedash.widget.WidgetRefresh.installed.collectLatest { installed ->
+                if (!installed) return@collectLatest
+                combine(calendarResult, standingsResult, constructorStandingsResult, resultsByRoundResult, lastUpdatedResult) { calendar, drivers, teams, results, timestamp ->
+                    val racesValue = (calendar as? Result.Success)?.data
+                    val driversValue = (drivers as? Result.Success)?.data
+                    val teamsValue = (teams as? Result.Success)?.data
+                    val resultsValue = (results as? Result.Success)?.data
+                    if (racesValue == null && driversValue == null && teamsValue == null && resultsValue == null) false
+                    else {
+                        com.sana.racedash.widget.WidgetData.publish(appContext, racesValue, driversValue, teamsValue, resultsValue,
+                            com.sana.racedash.widget.widgetSourceTimestamp((timestamp as? Result.Success)?.data))
+                        true
+                    }
+                }.collectLatest { changed ->
+                    if (changed) {
+                        kotlinx.coroutines.delay(350)
+                        com.sana.racedash.widget.WidgetRefresh.updateAll(appContext)
+                    }
+                }
+            }
+        }
+    }
+
 }
 
 /** Once data has loaded, a later Loading/Error (reconnect, offline blip) keeps showing it instead of blanking the UI. */

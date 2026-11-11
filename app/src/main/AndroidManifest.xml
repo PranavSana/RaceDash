@@ -86,9 +86,81 @@
         </activity>
 
         <receiver
+            android:name=".widget.FavouriteTeamMiniWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_team_mini_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/team_mini_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WccStandingsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_wcc_compact_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/wcc_compact_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WdcStandingsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_wdc_compact_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/wdc_compact_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NextRaceWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_next_race_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_race_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LastSessionWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_last_session_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/last_session_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ChampionWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_champion_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/champion_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.CountdownWidgetReceiver"
             android:exported="false"
-            android:label="Race Countdown">
+            android:label="@string/widget_countdown_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -98,9 +170,21 @@
         </receiver>
 
         <receiver
+            android:name=".widget.DriverTimelineWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_driver_timeline_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/driver_timeline_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.StandingsWidgetReceiver"
             android:exported="false"
-            android:label="Driver Standings">
+            android:label="@string/widget_drivers_standings_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -112,7 +196,7 @@
         <receiver
             android:name=".widget.DriverSpotlightWidgetReceiver"
             android:exported="false"
-            android:label="Driver Spotlight">
+            android:label="@string/widget_favourite_driver_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -120,6 +204,75 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/driver_spotlight_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.TeamSpotlightWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_favourite_team_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/team_spotlight_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NewsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_news_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/news_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RaceWeekendScheduleWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_weekend_schedule_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/race_weekend_schedule_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SeasonProgressWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_season_progress_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/season_progress_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TeamsStandingsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_teams_standings_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/teams_standings_widget_info" />
+        </receiver>
+
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.RaceDash">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".widget.DriverSpotlightConfigActivity"
@@ -130,18 +283,6 @@
             </intent-filter>
         </activity>
 
-        <receiver
-            android:name=".widget.TeamSpotlightWidgetReceiver"
-            android:exported="false"
-            android:label="Team Spotlight">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/team_spotlight_widget_info" />
-        </receiver>
-
         <activity
             android:name=".widget.TeamSpotlightConfigActivity"
             android:exported="true"
@@ -150,30 +291,6 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
-
-        <receiver
-            android:name=".widget.SeasonProgressWidgetReceiver"
-            android:exported="false"
-            android:label="Season Progress">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/season_progress_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.RaceWeekendScheduleWidgetReceiver"
-            android:exported="false"
-            android:label="Race Weekend Schedule">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/race_weekend_schedule_widget_info" />
-        </receiver>
 
     </application>
 

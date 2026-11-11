@@ -1,0 +1,62 @@
+Widget constructor marks
+Reviewed 2026-11-11
+
+Wikimedia Commons classifies each exact source file below as public domain
+under PD-textlogo (simple text or geometry). The marks identify constructors
+in RaceDash widgets and remain the trademarks of their respective owners.
+RaceDash is an independent app.
+
+https://commons.wikimedia.org/wiki/Template:PD-textlogo
+
+Each source was rasterized by Wikimedia Commons to a transparent PNG. The
+widget assets trim transparent outer margins, fit the result within 192 × 192
+pixels at its native aspect ratio, and encode it as lossless WebP. Geometry
+and colors are preserved.
+
+widget_logo_ferrari.webp
+  Ferrari | Ferrari wordmark, parent-brand identifier
+  https://commons.wikimedia.org/wiki/File:Ferrari_wordmark.svg
+
+widget_logo_mclaren.webp
+  McLaren | monochrome Speedmark traced by Ved havet
+  https://commons.wikimedia.org/wiki/File:McLaren_Speedmark.svg
+
+widget_logo_mercedes.webp
+  Mercedes-AMG Petronas F1 Team | 2026 team lockup from the official team shop
+  https://commons.wikimedia.org/wiki/File:Mercedes-AMG_Petronas_F1_Team_logo_(2026).svg
+
+widget_logo_red_bull_racing.webp
+  Red Bull GmbH | Red Bull wordmark, parent-brand identifier
+  https://commons.wikimedia.org/wiki/File:Logo_of_Red_bull.svg
+
+widget_logo_haas.webp
+  Haas F1 Team | 2026 TGR Haas team lockup from the team website
+  https://commons.wikimedia.org/wiki/File:TGR_Haas_F1_Team_Logo_(2026).svg
+
+widget_logo_audi.webp
+  Audi Revolut F1 Team / Sauber Motorsports AG | team lockup from audif1.com
+  https://commons.wikimedia.org/wiki/File:Audif1.com_logo17.svg
+
+widget_logo_alpine.webp
+  Alpine F1 Team | team logo from the Renault media press kit
+  https://commons.wikimedia.org/wiki/File:Alpine_F1_Team_Logo.svg
+
+widget_logo_williams.webp
+  Atlassian Williams F1 Team | team lockup from williamsf1.com
+  https://commons.wikimedia.org/wiki/File:Atlassian_Williams_F1_Team_logo.svg
+
+widget_logo_aston_martin.webp
+  Aston Martin | March 2025 wordmark from astonmartin.com, parent-brand identifier
+  https://commons.wikimedia.org/wiki/File:Aston_Martin_wordmark.svg
+
+widget_logo_cadillac.webp
+  General Motors, with SVG conversion credited to Locke Cole | Cadillac wordmark, parent-brand identifier
+  https://commons.wikimedia.org/wiki/File:Cadillac_Wordmark_2021.svg
+
+McLaren documents the monochrome Speedmark as part of its racing identity.
+  https://www.mclaren.com/racing/heritage/the-story-of-the-marque/
+
+Ferrari, Red Bull, Aston Martin and Cadillac use the identified brand
+wordmarks. Their full team artwork did not have verified reuse rights for
+this distribution. Racing Bulls uses the existing text identifier because
+no reusable team logo was verified.

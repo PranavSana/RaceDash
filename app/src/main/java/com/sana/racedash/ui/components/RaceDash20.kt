@@ -31,7 +31,7 @@ import com.sana.racedash.ui.theme.AccentRed
 import com.sana.racedash.ui.theme.LocalRDPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import com.sana.racedash.data.CircuitPaths
 
 val LocalRDSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 
@@ -123,18 +123,6 @@ fun rememberMotionEnabled(): Boolean {
         onDispose { lifecycle.removeObserver(observer) }
     }
     return enabled
-}
-
-private object CircuitPaths {
-    private var cached: Map<String, List<Offset>>? = null
-    @Synchronized fun load(context: android.content.Context): Map<String, List<Offset>> {
-        cached?.let { return it }
-        val json = context.assets.open("circuit_paths.json").bufferedReader().use { JSONObject(it.readText()) }
-        return json.keys().asSequence().associateWith { key ->
-            val a = json.getJSONArray(key)
-            (0 until a.length()).map { i -> val p = a.getJSONArray(i); Offset(p.getDouble(0).toFloat(), p.getDouble(1).toFloat()) }
-        }.also { cached = it }
-    }
 }
 
 /** Real circuit centerline, cached once; all animated values are read during drawing, not composition. */

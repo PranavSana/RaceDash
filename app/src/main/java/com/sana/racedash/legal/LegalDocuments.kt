@@ -23,6 +23,12 @@ object LegalDocuments {
         val config = config(context)
         source = source.replace("{{EFFECTIVE_DATE}}", config.getString("effectiveDate"))
         config.keys().forEach { key -> if (key.startsWith("[")) source = source.replace(key, config.getString(key)) }
+        if (document.route == "notices") {
+            source += "\n\n## Widget artwork credits\n\n" +
+                listOf("widget_portrait_attributions.txt", "widget_team_logos_source.txt").joinToString("\n\n") { file ->
+                    context.assets.open(file).bufferedReader().use { it.readText() }
+                }
+        }
         return source
     }
 }

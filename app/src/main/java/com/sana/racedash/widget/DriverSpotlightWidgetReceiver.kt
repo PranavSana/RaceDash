@@ -1,8 +1,7 @@
 package com.sana.racedash.widget
 
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 
-class DriverSpotlightWidgetReceiver : GlanceAppWidgetReceiver() {
+class DriverSpotlightWidgetReceiver : CollectionWidgetReceiver(WidgetKind.FAVOURITE_DRIVER) {
     override val glanceAppWidget: GlanceAppWidget = DriverSpotlightWidget()
 }

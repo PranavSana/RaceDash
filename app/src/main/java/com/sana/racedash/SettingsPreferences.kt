@@ -48,6 +48,7 @@ class SettingsPreferences(private val context: Context) {
 
     suspend fun setThemeMode(value: ThemeMode) {
         context.settingsDataStore.edit { it[THEME_MODE] = value.name }
+        com.sana.racedash.widget.WidgetRefresh.updateAll(context)
     }
 
     suspend fun setHaptics(value: Boolean) {

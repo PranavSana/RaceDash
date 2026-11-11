@@ -685,17 +685,15 @@ class FirebaseRepository(
 
     private fun parseConstructorStanding(child: DataSnapshot): ConstructorStanding? {
         return try {
-            val rawPoints = child.child("points").getValue(Any::class.java)?.toString() ?: "0"
-            val cleanPoints = rawPoints.toDoubleOrNull()?.let {
-                if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString()
-            } ?: "0"
+            val rawPoints = child.child("points").getValue(Any::class.java)?.toString() ?: ""
+            val cleanPoints = runCatching { java.math.BigDecimal(rawPoints).stripTrailingZeros().toPlainString() }.getOrDefault("")
             ConstructorStanding(
                 position = child.child("position").getValue(Int::class.java)
                     ?: child.child("position").getValue(Long::class.java)?.toInt() ?: 0,
                 teamName = child.child("name").getValue(String::class.java) ?: "",
                 nationality = child.child("nationality").getValue(String::class.java) ?: "",
                 points = cleanPoints,
-                wins = child.child("wins").getValue(Int::class.java)?.toString() ?: "0",
+                wins = child.child("wins").getValue(Int::class.java)?.toString() ?: "",
                 positionStart = child.child("positionStart").getValue(Long::class.java)?.toInt() ?: 0
             )
         } catch (e: Exception) { null }
@@ -786,10 +784,8 @@ class FirebaseRepository(
         return try {
             val firstName = snapshot.child("firstName").getValue(String::class.java) ?: ""
             val lastName = snapshot.child("lastName").getValue(String::class.java) ?: ""
-            val rawPoints = snapshot.child("points").getValue(Any::class.java)?.toString() ?: "0"
-            val cleanPoints = rawPoints.toDoubleOrNull()?.let {
-                if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString()
-            } ?: "0"
+            val rawPoints = snapshot.child("points").getValue(Any::class.java)?.toString() ?: ""
+            val cleanPoints = runCatching { java.math.BigDecimal(rawPoints).stripTrailingZeros().toPlainString() }.getOrDefault("")
             DriverStanding(
                 position = snapshot.child("position").getValue(Int::class.java)
                     ?: snapshot.child("position").getValue(Long::class.java)?.toInt() ?: 0,
@@ -797,7 +793,7 @@ class FirebaseRepository(
                 driverName = "$firstName $lastName".trim(),
                 team = snapshot.child("constructorName").getValue(String::class.java) ?: "",
                 points = cleanPoints,
-                wins = snapshot.child("wins").getValue(Int::class.java)?.toString() ?: "0",
+                wins = snapshot.child("wins").getValue(Int::class.java)?.toString() ?: "",
                 positionStart = snapshot.child("positionStart").getValue(Long::class.java)?.toInt() ?: 0
             )
         } catch (e: Exception) {

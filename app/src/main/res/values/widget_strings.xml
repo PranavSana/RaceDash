@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_team_mini_name">Favourite Team Mini</string>
+    <string name="widget_team_mini_description">Your selected constructor, rank and season drivers</string>
+    <string name="widget_wcc_compact_name">WCC Standings</string>
+    <string name="widget_wcc_compact_description">Compact official Constructors Championship standings</string>
+    <string name="widget_wdc_compact_name">WDC Standings</string>
+    <string name="widget_wdc_compact_description">Compact official Drivers Championship standings</string>
+    <string name="widget_next_race_name">Next Race</string>
+    <string name="widget_next_race_description">Next Grand Prix and session start in your local time</string>
+    <string name="widget_last_session_name">Last Session</string>
+    <string name="widget_last_session_description">Latest completed session and published classification</string>
+    <string name="widget_champion_name">Champion</string>
+    <string name="widget_champion_description">Choose a World Champion and explore recorded career highlights</string>
+    <string name="widget_countdown_name">Race Countdown</string>
+    <string name="widget_countdown_description">Choose an upcoming Grand Prix or follow the next race</string>
+    <string name="widget_driver_timeline_name">Driver Timeline</string>
+    <string name="widget_driver_timeline_description">Your selected driver\'s official championship point snapshots</string>
+    <string name="widget_drivers_standings_name">Drivers Standings</string>
+    <string name="widget_drivers_standings_description">Official Drivers Championship leaderboard with team context</string>
+    <string name="widget_favourite_driver_name">Favourite Driver</string>
+    <string name="widget_favourite_driver_description">Your selected driver\'s published season position, points and wins</string>
+    <string name="widget_favourite_team_name">Favourite Team</string>
+    <string name="widget_favourite_team_description">Your selected constructor\'s published season position, points and wins</string>
+    <string name="widget_news_name">F1 News</string>
+    <string name="widget_news_description">F1 news feed availability</string>
+    <string name="widget_weekend_schedule_name">F1 Weekend Schedule</string>
+    <string name="widget_weekend_schedule_description">Upcoming Grand Prix weekend sessions in your local time</string>
+    <string name="widget_season_progress_name">Season Progress</string>
+    <string name="widget_season_progress_description">Completed Grand Prix rounds against the valid championship calendar</string>
+    <string name="widget_teams_standings_name">Teams Standings</string>
+    <string name="widget_teams_standings_description">Official Constructors Championship leaderboard</string>
+</resources>
