@@ -112,7 +112,8 @@ open class WidgetConfigActivity : ComponentActivity() {
             loading = true
             message = null
             try {
-                theme = SettingsPreferences(this@WidgetConfigActivity).settings.first().themeMode
+                val appSettings = SettingsPreferences(this@WidgetConfigActivity).settings.first()
+                theme = appSettings.themeMode
                 val glanceId = GlanceAppWidgetManager(this@WidgetConfigActivity).getGlanceIdBy(appWidgetId)
                 selected = selectionForWidget(getAppWidgetState(this@WidgetConfigActivity, PreferencesGlanceStateDefinition, glanceId), kind)
                 var snapshot = withContext(Dispatchers.IO) { WidgetData.read(this@WidgetConfigActivity) }
@@ -121,6 +122,11 @@ open class WidgetConfigActivity : ComponentActivity() {
                     snapshot = withContext(Dispatchers.IO) { WidgetData.read(this@WidgetConfigActivity) }
                 }
                 options = widgetOptions(kind, snapshot, System.currentTimeMillis())
+                // A new (unconfigured) driver/team widget starts from the user's favourite; a saved selection always wins.
+                if (selected == null) defaultSelectionFor(kind, appSettings.favorites, snapshot)?.takeIf { fav -> options.any { it.id == fav } }?.let {
+                    selected = it
+                    message = "Your favourite is preselected. Tap it to confirm, or choose another."
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

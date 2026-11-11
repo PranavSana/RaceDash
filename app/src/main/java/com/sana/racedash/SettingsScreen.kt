@@ -24,7 +24,7 @@ import com.sana.racedash.ui.components.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountViewModel: com.sana.racedash.community.AccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
+fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, onWidgets: () -> Unit = {}, accountViewModel: com.sana.racedash.community.AccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
     val onLegal = LocalRDLegal.current
     val local by viewModel.useLocalTime.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -63,6 +63,18 @@ fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountVie
             RDLabel("RaceDash $version", Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             RDDisplay("Settings", Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
             com.sana.racedash.community.CommunityAccountSection(accountViewModel)
+            FavoritesSettingsSection(viewModel)
+            SectionHeader("Widgets")
+            RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClickLabel = "Open home screen widgets",
+                    onClick = rememberHapticClick(onClick = onWidgets)).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Home Screen Widgets", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Caption("Browse every widget and add it to your home screen", Modifier.padding(top = 3.dp), maxLines = 2)
+                    }
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.padding(start = 8.dp).size(18.dp), tint = RD.secondary)
+                }
+            }
             SectionHeader("Theme")
             RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

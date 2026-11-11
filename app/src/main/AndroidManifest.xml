@@ -265,6 +265,35 @@
                 android:resource="@xml/teams_standings_widget_info" />
         </receiver>
 
+        <!-- Pin-success callback for the in-app widget gallery; reachable only through the PendingIntent given to the launcher. -->
+        <receiver
+            android:name=".widget.WidgetPinnedReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".widget.LastRacePodiumWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_last_race_podium_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/last_race_podium_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LastRaceTopResultsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_last_race_top_results_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/last_race_top_results_widget_info" />
+        </receiver>
+
         <activity
             android:name=".widget.WidgetConfigActivity"
             android:exported="true"

@@ -175,6 +175,23 @@ class DashboardViewModel(
         .map { it.haptics }
         .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.haptics)
 
+    val favorites: StateFlow<Favorites> = settingsPreferences.settings
+        .map { it.favorites }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.favorites)
+
+    val favoritesPrompted: StateFlow<Boolean> = settingsPreferences.settings
+        .map { it.favoritesPrompted }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.favoritesPrompted)
+
+    /** Finish / edit: saves the choice and ends the first-run prompt. */
+    fun setFavorites(value: Favorites) {
+        viewModelScope.launch { settingsPreferences.setFavorites(value) }
+    }
+    /** Skip: remembered, so returning users are never asked again. */
+    fun skipFavorites() {
+        viewModelScope.launch { settingsPreferences.markFavoritesPrompted() }
+    }
+
     val notificationPrefs: StateFlow<NotificationPrefs> = notificationPreferences.prefs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPrefs())
 
