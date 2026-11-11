@@ -2,228 +2,90 @@
 
 **Effective date: {{EFFECTIVE_DATE}}**
 
-This Privacy Policy explains how **[DEVELOPER LEGAL NAME]**, operator of RaceDash, collects, uses, stores and shares information when you use RaceDash.
+**[DEVELOPER LEGAL NAME]** operates RaceDash and is responsible for the personal information processed for the purposes in this policy. RaceDash provides Formula 1 information, personalization and Community features. You can browse many features without an account. Those features can still make network requests and generate diagnostic information.
 
-## 1. Information we process
+## 1. Accounts and public Community activity
 
-### Account and authentication information
+Firebase Authentication handles RaceDash accounts. It processes your email address, Firebase user ID, sign-in method and the technical information needed to authenticate and secure the account. If you use Google Sign-In, Google may provide a provider identifier, name and profile-photo reference. Your public RaceDash identity uses the username you choose in the app.
 
-If you create an account, authentication is provided using Firebase Authentication.
+Other users can see your public username, race ratings, reviews, comments and replies. Active public contribution records include a Firebase user ID so RaceDash can identify the author and apply safety controls. Review and comment paths use separate content IDs. Community stores contribution timestamps, private records of your votes on comments, and rating and vote totals.
 
-Depending on the sign-in method you choose, authentication information may include:
+Your sign-in email, Google profile information, reports, block list and consent records are kept outside the public profile and posts.
 
-- email address;
-- Firebase user identifier;
-- Google authentication identifier or provider information, including a provider-supplied name or profile-photo reference when returned by Google sign-in (these are not used as your public RaceDash username or avatar);
-- authentication/security metadata necessary to maintain your account.
+When you report a user or post, we store the reason, any details you add, relevant account and content identifiers, and the time. We also store the accounts you block, moderation actions and account restrictions, and the versions of the Terms and Guidelines you accepted and when. Moderation records can include a private copy of removed content so it can be reviewed. Public posts may be copied by others. Deleting them in RaceDash cannot erase copies other people already saved.
 
-RaceDash does not intentionally publish your authentication email.
+## 2. App settings, reminders and widgets
 
-### Public RaceDash profile
+RaceDash stores settings such as theme, time display, haptics and reminder choices on your device. The app can ask Android for notification permission and schedules race reminders on your device. It does not need contacts, precise location, camera, microphone, SMS or call history for ordinary use.
 
-To participate in Community, you choose a public RaceDash username.
+Widget settings, including selected races and favorite drivers or teams, are stored locally. Widgets can use cached public race information, results and standings. Anyone who can see your unlocked home screen can see your selected widgets and the information they show. Widgets do not display private Community account information.
 
-Your public username and Community contributions are visible to other users. Active public content also contains a Firebase account identifier for ownership and safety controls. Review and comment document paths use opaque content IDs; deletion removes account identifiers from retained public thread nodes.
+## 3. Crash diagnostics and network information
 
-### Community content
+Firebase Crashlytics collection is enabled by default in the current app. RaceDash has no in-app control to turn it off. Diagnostics can include crash stack traces, app version and state, device and Android version, timestamps, installation and session identifiers, and technical messages about race-data loading. RaceDash does not add your Community user ID, email address, username or post text to Crashlytics reports.
 
-When you participate in Community, we process information including:
+When the app connects to a service, the service and network providers may receive an IP address and other request information. This happens for public race information and images as well as for sign-in and Community.
 
-- race ratings;
-- reviews;
-- comments and replies;
-- timestamps;
-- content ownership information;
-- reports you submit;
-- users you block;
-- moderation state associated with your account or content;
-- the versions of the Terms and Community Guidelines you accepted and the acceptance time.
+## 4. Why we use information
 
-### Diagnostic and technical information
+We use this information to run sign-in and Community, show contributions and totals, prevent duplicate ratings, preserve discussion threads, handle reports and blocks, moderate content and prevent fraud and abuse. We also use it to apply your settings, provide requested reminders, diagnose crashes, keep features working and meet legal obligations.
 
-RaceDash currently uses Firebase Crashlytics for crash and stability diagnostics.
+Where applicable law requires a legal basis, the basis depends on the activity. It may be performing our agreement with you, our legitimate interests in running and protecting RaceDash, consent where required, or compliance with a legal obligation.
 
-Crash reports may contain technical information such as:
+## 5. Services that process information
 
-- application version;
-- device and operating-system information;
-- crash stack traces;
-- timestamps;
-- technical identifiers or diagnostic information made available by the Firebase service, including installation and session identifiers.
+### Sign-in, storage and Community operations
 
-Crashlytics collection is enabled by default in the current app; there is no in-app diagnostics opt-out.
+Google processes Google Sign-In under its applicable terms and privacy practices. Firebase Authentication manages your sign-in session. Depending on the sign-in method and configuration, Google protections such as reCAPTCHA or Play Integrity may receive information about the app, device and interaction to help prevent abuse.
 
-Network providers and service providers may also process information such as IP address and request metadata when your device communicates with their systems.
+Cloud Firestore stores Community records, including public contributions and private safety and account data. Firebase Realtime Database supplies race-related data. Cloud Functions receive Community requests and carry out operations including username claims, acceptance of the Terms and Guidelines, moderation and account deletion. Crashlytics and supporting Firebase installation and session services process the diagnostics described above.
 
-### Device preferences
+### Motorsport data and media
 
-Preferences such as theme, local/session time display, haptics and notification choices may be stored locally on your device.
+RaceDash uses services such as OpenF1 and Jolpica for public motorsport information. It also requests some photographs, car images and circuit images from Formula 1 media hosts. These providers may receive routine network information, such as the IP address and requested resource, when your device connects directly. Historical race records describe sporting events. RaceDash's Legal Notices identify third-party sources and rights information.
 
-### Notifications
+### Other disclosures
 
-RaceDash may request Android notification permission so that requested race-session reminders can be displayed.
+We may disclose information when reasonably necessary to comply with law or lawful process, protect users, investigate fraud or security incidents, or enforce legal rights. RaceDash does not sell personal information or use it for third-party targeted advertising.
 
-RaceDash does not need access to your contacts, precise location, camera, microphone, SMS messages or call history for its ordinary functionality.
+## 6. Cookies, tracking and external websites
 
-## 2. How we use information
+The Android app shows these legal documents from its bundled files. The RaceDash legal pages use no tracking cookies or analytics scripts. A host can still process network requests when serving a page. The app does not include Firebase Analytics or an advertising SDK. Its installation and session identifiers support services such as crash diagnosis.
 
-We process information to:
+When you follow a link to an external website, that site controls how it handles information and may use cookies or other tracking. Its privacy policy applies to your visit. If you use Android’s share menu or add a race to your calendar, the receiving app can process the text, image or event details sent to it.
 
-- authenticate users;
-- operate Community accounts;
-- display usernames, ratings, reviews and discussions;
-- preserve discussion structure;
-- prevent duplicate ratings;
-- enforce Community rules;
-- investigate reports and abuse;
-- implement blocking;
-- protect RaceDash from fraud and misuse;
-- diagnose crashes and reliability problems;
-- deliver settings and requested reminders;
-- maintain and improve service functionality;
-- comply with legal obligations.
+## 7. Retention, local storage and backups
 
-Where applicable privacy law requires a legal basis, processing may be based on performance of our agreement with you, legitimate interests in operating and securing RaceDash, consent where required, and compliance with legal obligations.
+We generally keep account information while the account is active. Community content is retained until you remove it, your account is deleted, or it is removed through moderation. A private moderation copy or report can be kept as needed to review a case, investigate abuse or prevent repeated misuse. We keep other records only as long as reasonably necessary for the purpose, including any applicable legal, security, fraud prevention or dispute-resolution need.
 
-## 3. Public information
+Deleting a review or comment with replies can leave an anonymous marker in the thread, such as “Comment deleted.” RaceDash removes the original text, username and Firebase user ID from that retained public record so replies from other people can stay in context.
 
-Community content is public.
+App preferences, downloaded media, public race data and information you were authorized to access can remain in local storage or caches. Depending on your Android settings, some app data can be included in device backups or transfers. Signing out or deleting an account does not clear every device, cache or backup. Clear RaceDash storage separately on a shared device.
 
-Your username, ratings, reviews and comments may be seen, copied or captured by other users.
+Firebase may retain crash reports, infrastructure logs and backups under its service retention practices (https://firebase.google.com/support/privacy). Those records may not be linked to your RaceDash Community account, and service-provider backup erasure follows its own processing timelines.
 
-Deleting content from RaceDash cannot guarantee deletion of copies independently saved by third parties before deletion.
+## 8. Requesting account and data deletion
 
-Your email address is not intended to be part of your public RaceDash profile.
+In RaceDash, open **Settings → Account → Delete account**. Deletion requires a recent sign-in and confirmation. To request deletion without the app, use **[PUBLIC ACCOUNT-DELETION URL]** or contact **[PRIVACY/SUPPORT EMAIL]**. We verify external requests before processing them.
 
-## 4. Service providers and disclosure
+After the request is accepted, background processing removes the Firebase account, public profile and username reservation, active ratings, comment votes, review and comment text, private blocking records, and associated report, moderation and consent records that are no longer required. Removed ratings are also taken out of Community aggregates. Where other users have replied, an anonymous thread marker may remain as described above. Acceptance starts processing, which can take an hour or longer. Provider-side backup erasure follows its own timeline. Limited records may be kept only as reasonably necessary for security, fraud prevention, disputes or legal obligations.
 
-RaceDash uses third parties to provide parts of the service.
+## 9. Security and international processing
 
-These may include:
+We use measures intended to protect information, including encrypted connections and access controls for private Community data. No method of storage or transmission is completely secure. Report suspected security issues to **[PRIVACY/SUPPORT EMAIL]**.
 
-### Google / Firebase
+Cloud providers may process information in other countries. Where required, providers use legal mechanisms for international transfers.
 
-Firebase services may process authentication information, Community database information, server-function requests, Realtime Database data and crash diagnostics. Authentication may use Google abuse-protection services such as reCAPTCHA and Play Integrity, which can process device, application and interaction signals. The protections and signals used depend on the authentication provider configuration.
+## 10. Your privacy choices and rights
 
-### Google Sign-In
-
-If you choose Google Sign-In, Google processes authentication in accordance with Google's applicable terms and privacy practices.
-
-### Public motorsport-data providers
-
-RaceDash may make requests to third-party motorsport-data services such as OpenF1 and Jolpica to retrieve public race information.
-
-Data and media providers may receive normal network-request information such as your IP address when your device communicates with them. Driver photographs, car images and some circuit images are requested from Formula 1 media servers. Image libraries and Firebase may cache downloaded content on your device, including public content and account data you are authorized to access. Signing out or deleting your account does not promise immediate removal of previously cached data from every device. Clear app storage separately on shared devices.
-
-### Legal and safety disclosure
-
-Information may be disclosed where reasonably necessary to comply with applicable law, lawful legal process, protect users, investigate fraud or security incidents, or enforce legal rights.
-
-RaceDash does not sell personal information.
-
-The current RaceDash application has no advertising SDK or Firebase Analytics dependency and does not use personal information for third-party targeted advertising. Crashlytics diagnostics are separate from analytics.
-
-## 5. Historical race data
-
-Historical race information contained within RaceDash is not user personal information.
-
-Historical motorsport data may be derived from third-party datasets. Source and licensing information should be identified separately in RaceDash's Third-Party Notices.
-
-## 6. Retention
-
-Account information is generally retained while your account remains active.
-
-Community content is retained until:
-
-- you delete it;
-- you delete your account;
-- it is removed through moderation;
-- retention is otherwise required for legitimate legal or security reasons.
-
-When a comment or review with replies is deleted, RaceDash may preserve a minimal anonymous tombstone such as "Comment deleted" solely to preserve the structure of another user's conversation. Such a tombstone does not retain the deleted user's username, authentication identifier or original text.
-
-Reports may be retained for a reasonable period to investigate abuse and prevent repeated misuse.
-
-Local application preferences remain on your device until changed, cleared or the app's data is removed. Android may include app preferences or stored app data in operating-system backups or device transfers according to your device settings. Account deletion does not clear your Android preferences or backups; you can clear app storage or remove the app separately.
-
-Crash and diagnostic information may be retained according to the applicable Firebase service's retention practices (https://firebase.google.com/support/privacy). Authentication deletion also follows Firebase’s processing and backup-erasure periods; accepting an account deletion request does not mean every service-provider backup is immediately erased. RaceDash does not attach your Community account UID, username, email or post text to Crashlytics reports. Service-provider diagnostics and infrastructure logs may not be directly linked to your Community account for individual deletion.
-
-## 7. Account and data deletion
-
-You may request deletion of your RaceDash account:
-
-1. from the account controls in RaceDash Settings; or
-2. through the external deletion resource at **[PUBLIC ACCOUNT-DELETION URL]**.
-
-After a verified deletion request is accepted, trusted background processing removes:
-
-- your Firebase RaceDash account;
-- public username/profile information;
-- username reservation information;
-- active race ratings;
-- review text;
-- authored comment text;
-- private blocking information;
-- consent/account metadata that is no longer legally required.
-
-Race ratings removed during account deletion must also be removed from Community aggregate calculations.
-
-Where conversation structure must be preserved because other users replied to your content, RaceDash may retain a non-identifying tombstone and removes your personal identifier, username and original content.
-
-Information may be retained only where reasonably required for security, fraud prevention, dispute resolution or legal obligations, and only for the required period.
-
-## 8. Security
-
-RaceDash uses technical and organizational measures intended to protect information.
-
-Authentication and Community services are provided using established cloud infrastructure and encrypted network connections.
-
-No system can guarantee absolute security.
-
-If you discover a security issue, contact **[PRIVACY/SUPPORT EMAIL]**.
-
-## 9. International processing
-
-Cloud service providers may process information in countries other than your own.
-
-Where applicable, service providers use legal mechanisms intended to support international data transfers.
-
-## 10. Your privacy rights
-
-Depending on your jurisdiction, you may have rights to:
-
-- access personal information;
-- correct inaccurate information;
-- request deletion;
-- object to or restrict certain processing;
-- withdraw consent where processing depends on consent;
-- obtain a copy of certain information;
-- complain to an applicable privacy authority.
-
-To make a privacy request, contact **[PRIVACY/SUPPORT EMAIL]**.
-
-We may need to verify that a request relates to your account.
+Depending on where you live, you may be able to access or correct personal information, ask us to delete it, obtain a copy, object to or restrict processing, withdraw consent where it is the basis for processing, or complain to a privacy authority. Contact **[PRIVACY/SUPPORT EMAIL]** to make a request. We may ask for information needed to verify it.
 
 ## 11. Children
 
-RaceDash is not directed to children below the minimum age permitted for this service.
+RaceDash is for people aged 13 or older who also meet any higher minimum age that applies where they live. The Terms require parent or guardian permission where local law requires it. We do not knowingly seek information from children who cannot legally use RaceDash. Contact **[PRIVACY/SUPPORT EMAIL]** if you believe a child below the applicable age provided personal information.
 
-We do not knowingly seek to collect personal information from children who are not legally permitted to use the service.
+## 12. Changes and contact
 
-If you believe such information has been provided, contact **[PRIVACY/SUPPORT EMAIL]**.
+We may update this policy as the app or its service providers change. The effective date identifies the policy in use. The public policy address is **[PUBLIC PRIVACY URL]**.
 
-## 12. Changes
-
-This Policy may be updated as RaceDash or its service providers change.
-
-The effective date will identify the current version.
-
-The public copy of this Policy is provided at **[PUBLIC PRIVACY URL]**.
-
-## 13. Contact
-
-Privacy questions and requests:
-
-**[DEVELOPER LEGAL NAME]**
-
-**[PRIVACY/SUPPORT EMAIL]**
+For privacy questions or requests, contact **[DEVELOPER LEGAL NAME]** at **[PRIVACY/SUPPORT EMAIL]**.

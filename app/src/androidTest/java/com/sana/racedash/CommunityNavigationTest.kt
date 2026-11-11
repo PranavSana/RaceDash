@@ -75,6 +75,7 @@ class CommunityNavigationTest {
     @Test fun allSixLegalRoutesUseBundledDatedTextAndReturnToSettings() {
         settings()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val contact = LegalDocuments.config(context).getString("[PRIVACY/SUPPORT EMAIL]")
         for (document in LegalDocuments.documents) {
             ui.onNodeWithText(document.title).performScrollTo().performClick()
             val content = LegalDocuments.content(context, document)
@@ -83,6 +84,17 @@ class CommunityNavigationTest {
             assertTrue(content.isNotBlank())
             if (content.contains("Effective date:")) ui.onAllNodesWithText("Effective date:", substring = true).onFirst().assertTextContains("October 26, 2026", substring = true)
             capture("legal-${document.route}")
+            val finalSection = when (document.route) {
+                "terms" -> "12. Governing law and contact"
+                "privacy" -> "12. Changes and contact"
+                else -> null
+            }
+            if (finalSection != null) {
+                ui.onNodeWithText(finalSection).performScrollTo().assertIsDisplayed()
+                ui.onAllNodesWithText(contact, substring = true).onLast()
+                    .performScrollTo().assertIsDisplayed()
+                capture("legal-${document.route}-end")
+            }
             ui.onNodeWithContentDescription("Settings").assertDoesNotExist()
             ui.onNodeWithContentDescription("Back").performClick()
             waitText("Privacy & Legal")

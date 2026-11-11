@@ -2,161 +2,80 @@
 
 **Effective date: {{EFFECTIVE_DATE}}**
 
-These Terms of Use govern your access to and use of RaceDash, an independent motorsport information and community application operated by **[DEVELOPER LEGAL NAME]** ("RaceDash", "we", "us", or "our").
+These Terms govern the use of RaceDash, an independent Formula 1 companion app operated by **[DEVELOPER LEGAL NAME]**. In these Terms, “we” and “us” refer to the operator. By using RaceDash, you agree to these Terms. If you disagree, stop using the affected services.
 
-By accessing RaceDash, creating an account, or submitting ratings, reviews, comments, or other content, you agree to these Terms. If you do not agree, do not use the affected services.
+## 1. Eligibility and participation
 
-## 1. Eligibility
+You must be at least 13 years old and meet any higher minimum age that applies where you live. If local law requires permission from a parent or guardian, obtain it before using RaceDash. The service is intended for people who meet these conditions.
 
-You must be at least 13 years old, or the minimum age required in your jurisdiction to use an online service of this nature, whichever is higher. If applicable law requires parental or guardian consent, you may use RaceDash only after obtaining that consent.
+You can browse many features without signing in. To submit Community contributions, you need a RaceDash account and must accept the current Terms of Use and Community Guidelines.
 
-RaceDash is not directed to children below the applicable minimum age.
+## 2. Independent Formula 1 information
 
-## 2. Independent and unofficial service
+RaceDash is unofficial. Formula 1 and its companies, the FIA, teams, drivers, circuits, promoters, sponsors, broadcasters and other rights holders do not operate, sponsor, approve or endorse RaceDash. References to them identify the people, places and events discussed in the app.
 
-RaceDash is an independent and unofficial fan-created application.
+RaceDash offers schedules, results, championship standings, historical race records, driver and team profiles, and comparisons. You can add home-screen widgets, set race reminders, share supported views and join Community discussions.
 
-RaceDash is not affiliated with, endorsed by, sponsored by, approved by, or otherwise associated with Formula One Licensing B.V., Formula One World Championship Limited, Formula One Management, the Fédération Internationale de l'Automobile (FIA), any Formula 1 team, driver, circuit, race promoter, sponsor, broadcaster, or other rights holder unless expressly stated otherwise.
+Schedules, start times and classifications can change, including after publication. RaceDash uses third-party sources and may show delayed, incomplete, corrected or inaccurate information. Its timing and race status are unofficial. Use authoritative sources for time-sensitive or official decisions. RaceDash is for information and entertainment and provides no emergency service, betting service or professional advice.
 
-References to races, teams, drivers, circuits and motorsport events are provided for identification, commentary and informational purposes.
+## 3. Your account and device
 
-## 3. Informational purpose and data accuracy
+Keep your sign-in details and device secure. You are responsible for activity through your account. Use accurate sign-in information, choose a username that does not impersonate someone else, and contact **[PRIVACY/SUPPORT EMAIL]** if you suspect unauthorized access. A device with compromised security can expose your credentials or account even when you use a supported sign-in method.
 
-RaceDash provides motorsport schedules, results, standings, historical information, statistics and community discussion for informational and entertainment purposes.
+Your chosen RaceDash username identifies your public Community activity. Your sign-in email is not part of the public profile. The Privacy Policy explains what Community records can contain.
 
-RaceDash is not an official timing, scoring, regulatory, sporting or emergency-information service.
+## 4. Your Community contributions
 
-Data may originate from third-party services or datasets and may be delayed, incomplete, inaccurate, corrected after publication, temporarily unavailable, or inconsistent with official records.
+You own the original content you contribute. By posting, you give us worldwide, non-exclusive permission, without royalties, to store, reproduce, format, display and distribute that contribution as reasonably needed to run, secure and moderate RaceDash Community. You must have the rights and permissions needed to post it, including permission to share material that belongs to someone else.
 
-Do not rely on RaceDash for decisions requiring authoritative or time-critical information.
+That permission ends when the content is deleted, except as necessary to preserve a non-identifying record of the thread or meet a legal retention requirement. For example, a deleted post can leave a marker so another user's replies still make sense. The Privacy Policy and Account Deletion page explain what happens to your information when content or an account is removed.
 
-RaceDash does not provide gambling, betting, financial, legal or professional advice.
+## 5. Community rules and safety tools
 
-## 4. Accounts
+Follow the Community Guidelines when you use Community. The following conduct is prohibited:
 
-Some RaceDash features can be browsed without an account.
+- Threats, harassment, bullying, targeted abuse, hate or discrimination against protected groups
+- Sexual exploitation material, sexual content involving minors, or encouragement of violence, crime or self-harm
+- Sharing someone's private information without permission, impersonating a person or organization, or infringing intellectual-property rights
+- Spam, repeated duplicate posts, manipulated discussions, fraudulent content, malware or malicious links
+- Evading blocks, suspensions or other enforcement, abusing reports or blocks, or using automation to scrape or overload RaceDash without authorization
 
-An account is required to participate in Community features such as ratings, reviews and comments.
+Use the available controls to report an account or contribution or to block another account. We may review reports to investigate abuse and enforce the rules. Deliberately false or abusive reports can lead to enforcement. When reasonably necessary to enforce these Terms, the Guidelines, applicable law or platform rules, we may remove content, restrict posting, suspend accounts or end access.
 
-You are responsible for activity performed through your account and for maintaining the security of your authentication credentials and devices.
+## 6. Connectivity and third-party services
 
-You must provide accurate authentication information and must not impersonate another individual, organization, team or public figure.
+Many features require an internet connection. Offline views may use information stored earlier, and some features may be unavailable. Your network provider determines any mobile data and roaming charges. Network interruptions, maintenance and provider outages can affect service availability.
 
-Public Community identity is based on your chosen RaceDash username. Your authentication email is not intended to be publicly displayed by RaceDash.
+RaceDash relies on Google and Firebase for services such as sign-in, infrastructure and crash diagnostics, as well as on providers of motorsport data and images. Provider services and external websites have their own terms and privacy practices. Their availability and independent operation are outside our control.
 
-## 5. User-generated content
+## 7. App updates and availability
 
-You retain ownership of original content you submit to RaceDash.
+Changes to Android, devices or upstream services can affect compatibility. Some features may require an app or system update to keep working. Where reasonably necessary, we may change, suspend or discontinue features. We cannot promise continuous availability, error-free operation or support for every device indefinitely.
 
-By submitting a rating, review, comment or other Community contribution, you grant RaceDash a worldwide, non-exclusive, royalty-free license to host, store, reproduce, display, format and distribute that content solely as reasonably necessary to operate, secure, moderate and provide the RaceDash Community service.
+## 8. Rights in RaceDash and third-party material
 
-This license ends when the content is deleted, except to the limited extent that a non-identifying structural record must remain to preserve an existing discussion thread or where retention is required by law.
+Rights in the RaceDash software, original branding, layouts and other original material belong to **[DEVELOPER LEGAL NAME]** or its licensors unless identified otherwise. Third-party names, marks, logos, photographs, circuit designs and motorsport data remain subject to their respective owners' rights. RaceDash uses references for identification, commentary or information. Displaying or referencing third-party material grants no permission to reuse it.
 
-You represent that you have the right to submit the content and that doing so does not violate another person's copyright, trademark, privacy, publicity or other rights.
+## 9. Warranties and liability
 
-You may not submit content containing material you are not legally entitled to share.
+To the extent permitted by law, RaceDash is provided as available and without warranties about accuracy, completeness, security, currency or continuous operation. Your mandatory consumer rights and remedies still apply.
 
-## 6. Community conduct
+To the extent permitted by law, **[DEVELOPER LEGAL NAME]** is not liable for indirect, incidental, special, consequential, exemplary or punitive losses from using RaceDash or being unable to use it. This includes losses of those kinds arising from race-data errors, interruptions, third-party services, Community contributions or reliance on information in the app. Any liability that the law does not allow us to limit remains unaffected.
 
-Before submitting Community content, you must accept the current RaceDash Terms of Use and Community Guidelines.
+You are responsible for what you submit. Where the law permits, you agree to indemnify **[DEVELOPER LEGAL NAME]** against third-party claims arising directly from content you knowingly submit in violation of these Terms or another person's rights.
 
-You may not use RaceDash to:
+## 10. Deletion, suspension and ending access
 
-- threaten, harass, bully or target another person;
-- promote hatred or discrimination against protected groups;
-- publish sexual exploitation material or sexual content involving minors;
-- encourage violence, criminal conduct or self-harm;
-- publish another person's private information without authorization;
-- impersonate another person, team, company or organization;
-- spam, manipulate discussions or repeatedly post substantially identical content;
-- distribute malware, malicious links or fraudulent material;
-- infringe intellectual-property rights;
-- evade a suspension, block or moderation measure;
-- abuse reporting or blocking systems;
-- use automated systems to scrape or overload RaceDash without authorization.
+You can stop using RaceDash at any time. To delete your account and associated personal information, use **Settings → Account → Delete account**, or use the external route described in the Privacy Policy. See the Account Deletion page for processing steps and what can be retained.
 
-RaceDash may remove content, restrict Community functionality, suspend accounts or terminate accounts when reasonably necessary to enforce these Terms, the Community Guidelines, law or platform requirements.
+We may restrict or terminate access where reasonably necessary to address a material or repeated violation, fraud, a security threat, a legal obligation or a platform requirement.
 
-## 7. Reporting and blocking
+## 11. Changes to these Terms
 
-RaceDash provides tools for reporting objectionable Community content and users.
+If we make material changes, we will update the effective date. Where appropriate, you may be asked to accept the updated Terms before submitting more Community content.
 
-Users may also block other users through available Community controls.
+## 12. Governing law and contact
 
-Reports may be reviewed for moderation, safety, abuse prevention and enforcement purposes.
+The laws of **[GOVERNING JURISDICTION]** govern these Terms, subject to mandatory consumer law, including applicable rights where you live.
 
-Submitting deliberately false or abusive reports may itself violate these Terms.
-
-## 8. Intellectual property
-
-The RaceDash application software, original RaceDash branding, original layouts and original application content are owned by or licensed to **[DEVELOPER LEGAL NAME]**, except where otherwise identified.
-
-Third-party trademarks, names, logos, photographs, circuit designs, statistics, timing data, results and other materials remain the property of their respective rights holders.
-
-No ownership interest in third-party intellectual property is claimed by RaceDash.
-
-Nothing in these Terms gives you a right to use third-party intellectual property displayed or referenced through RaceDash.
-
-## 9. Third-party services
-
-RaceDash may rely on services operated by third parties, including authentication, cloud infrastructure, diagnostic services and motorsport-data providers.
-
-Their services may be governed by their own terms and privacy practices.
-
-RaceDash is not responsible for the availability or independent operation of third-party systems.
-
-## 10. Service availability and changes
-
-RaceDash may change, add, remove, suspend or discontinue functionality where reasonably necessary.
-
-Features may be unavailable because of network conditions, maintenance, third-party outages, data-source changes or other circumstances beyond our control.
-
-We do not promise uninterrupted or error-free availability.
-
-## 11. Disclaimer of warranties
-
-To the maximum extent permitted by applicable law, RaceDash is provided on an **"as is"** and **"as available"** basis.
-
-We make no warranty that RaceDash will always be available, accurate, complete, secure, current or error-free.
-
-Nothing in these Terms excludes warranties or consumer rights that cannot legally be excluded.
-
-## 12. Limitation of liability
-
-To the maximum extent permitted by applicable law, **[DEVELOPER LEGAL NAME]** will not be liable for indirect, incidental, special, consequential, exemplary or punitive damages arising from your use of or inability to use RaceDash.
-
-This includes, without limitation, losses arising from inaccurate race information, service interruption, third-party services, Community content or actions taken in reliance on information displayed by RaceDash.
-
-Nothing in these Terms excludes or limits liability where such exclusion or limitation is prohibited by applicable law.
-
-## 13. Responsibility for your content
-
-You are responsible for content you submit and for claims arising from your unlawful or unauthorized submission of that content.
-
-To the extent permitted by applicable law, you agree to indemnify **[DEVELOPER LEGAL NAME]** against third-party claims arising directly from content you knowingly submit in violation of these Terms or another person's rights.
-
-## 14. Suspension and termination
-
-You may stop using RaceDash at any time.
-
-You may request deletion of your RaceDash account and associated personal data through Settings or through the external account-deletion method described in our Privacy Policy.
-
-RaceDash may restrict or terminate access where reasonably necessary because of material or repeated violations, security threats, fraud, legal obligations or platform-policy requirements.
-
-## 15. Changes to these Terms
-
-We may update these Terms as RaceDash changes.
-
-Material changes will be identified by an updated effective date and, where appropriate, users may be required to accept updated Terms before submitting additional Community content.
-
-## 16. Governing law
-
-These Terms are governed by the laws of **[GOVERNING JURISDICTION]**, except where mandatory consumer law provides otherwise.
-
-Nothing in this section removes rights you are entitled to under mandatory law in your place of residence.
-
-## 17. Contact
-
-Questions about these Terms may be sent to:
-
-**[PRIVACY/SUPPORT EMAIL]**
+Send questions about these Terms to **[PRIVACY/SUPPORT EMAIL]**.
