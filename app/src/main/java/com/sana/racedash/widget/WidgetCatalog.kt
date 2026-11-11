@@ -30,7 +30,9 @@ enum class WidgetKind(
     NEWS("news", "F1 News", 4, 2, "NewsWidgetReceiver", "news_widget_info", "F1 news feed availability"),
     WEEKEND_SCHEDULE("weekend_schedule", "F1 Weekend Schedule", 4, 2, "RaceWeekendScheduleWidgetReceiver", "race_weekend_schedule_widget_info", "Upcoming Grand Prix weekend sessions in your local time"),
     SEASON_PROGRESS("season_progress", "Season Progress", 4, 2, "SeasonProgressWidgetReceiver", "season_progress_widget_info", "Completed Grand Prix rounds against the valid championship calendar"),
-    TEAMS_STANDINGS("teams_standings", "Teams Standings", 4, 2, "TeamsStandingsWidgetReceiver", "teams_standings_widget_info", "Official Constructors Championship leaderboard")
+    TEAMS_STANDINGS("teams_standings", "Teams Standings", 4, 2, "TeamsStandingsWidgetReceiver", "teams_standings_widget_info", "Official Constructors Championship leaderboard"),
+    LAST_RACE_PODIUM("last_race_podium", "Last Race Podium", 4, 2, "LastRacePodiumWidgetReceiver", "last_race_podium_widget_info", "Top three of the latest completed Grand Prix, by classified position"),
+    LAST_RACE_TOP_RESULTS("last_race_top_results", "Last Race Top Results", 4, 2, "LastRaceTopResultsWidgetReceiver", "last_race_top_results_widget_info", "Leading finishers of the latest completed Grand Prix")
 }
 
 val SELECTED_ENTITY_KEY = stringPreferencesKey("selected_entity")

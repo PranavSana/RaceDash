@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static launcher-picker fallback for API < 35 (and when no generated preview exists). Illustrative, no real data. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="250dp"
+    android:height="115dp"
+    android:viewportWidth="250"
+    android:viewportHeight="115">
+    <path android:fillColor="#27282C" android:pathData="M22,0h206a22,22 0,0 1,22 22v71a22,22 0,0 1,-22 22h-206a22,22 0,0 1,-22 -22v-71a22,22 0,0 1,22 -22z" />
+    <path android:fillColor="#C70000" android:pathData="M15,14h3v12h-3z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M23,15h86v4h-86z" />
+    <path android:fillColor="#B9BAC2" android:pathData="M23,22h56v3h-56z" />
+    <!-- P2 | P1 | P3 podium blocks -->
+    <path android:fillColor="#44454B" android:pathData="M30,66h54v38h-54z" />
+    <path android:fillColor="#C70000" android:pathData="M98,52h54v52h-54z" />
+    <path android:fillColor="#44454B" android:pathData="M166,76h54v28h-54z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M44,74h26v4h-26z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M112,60h26v4h-26z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M180,84h26v4h-26z" />
+    <path android:fillColor="#B9BAC2" android:pathData="M44,82h18v3h-18z" />
+    <path android:fillColor="#E8B7B2" android:pathData="M112,68h18v3h-18z" />
+    <path android:fillColor="#B9BAC2" android:pathData="M180,92h18v3h-18z" />
+</vector>
