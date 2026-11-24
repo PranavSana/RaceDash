@@ -22,6 +22,10 @@ open class CommunityTestRunner : AndroidJUnitRunner() {
     }
 
     override fun onStart() {
+        // Create these clients on the instrumentation thread before any test launches the Activity.
+        FirebaseAuth.getInstance().useEmulator("10.0.2.2", 9099)
+        FirebaseFirestore.getInstance().useEmulator("10.0.2.2", 8080)
+        FirebaseFunctions.getInstance("asia-southeast1").useEmulator("10.0.2.2", 5001)
         val automation = if (options.getString("native") == "true")
             getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) else uiAutomation
         if (Build.VERSION.SDK_INT >= 33) automation.grantRuntimePermission(targetContext.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -36,9 +40,7 @@ open class CommunityTestRunner : AndroidJUnitRunner() {
             .setApiKey("AIza" + "a".repeat(35)).setProjectId("demo-racedash-community")
             .setDatabaseUrl("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app").build())
         FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(false)
-        FirebaseAuth.getInstance().useEmulator("10.0.2.2", 9099)
-        FirebaseFirestore.getInstance().useEmulator("10.0.2.2", 8080)
-        FirebaseFunctions.getInstance("asia-southeast1").useEmulator("10.0.2.2", 5001)
+        // WorkManager can start during provider initialization, so route RTDB to the emulator here.
         FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app").apply {
             useEmulator("10.0.2.2", 9000)
             setPersistenceEnabled(false)
