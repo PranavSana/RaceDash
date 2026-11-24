@@ -54,6 +54,19 @@ class LastRaceWidgetTest {
         assertNull(latestWidgetRace(races, mapOf(1 to results(row("BBB", 2), row("CCC", 3))), now))
     }
 
+    @Test fun syntheticRanksNeverSupplyAWinnerOrPodiumFinish() {
+        val races = listOf(race(1, 1, now - 400 * hour), race(2, 2, now - 10 * hour))
+        val previous = results(row("WIN", 1), row("RET", 2, status = "DNF"), row("DNS", 3, status = "DNS"))
+        for (status in listOf("NC", "DNF", "DNS", "DSQ")) {
+            val provisional = results(row("BAD", 1, status = status))
+            val last = latestWidgetRace(races, mapOf(1 to previous, 2 to provisional), now)!!
+            assertEquals(1, last.round)
+            assertEquals(listOf("WIN"), last.podium().map { it.code })
+            assertEquals(listOf("DNF", "DNS"), last.topResults(3).drop(1).map { it.value })
+            assertTrue(last.topResults(3).drop(1).all { it.rank == null })
+        }
+    }
+
     @Test fun podiumKeepsOnlyNumericPositionsOneToThreeSortedAscending() {
         val last = latestWidgetRace(listOf(race(1, 1, now - hour)), mapOf(1 to results(
             row("CCC", 3), row("EEE", 5), row("AAA", 1), row("ZZZ", 0, status = "DNS"), row("BBB", 2), row("DDD", 4)

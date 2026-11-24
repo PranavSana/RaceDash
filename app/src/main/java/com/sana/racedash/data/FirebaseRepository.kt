@@ -670,6 +670,7 @@ class FirebaseRepository(
             r.child("classified").getValue(Boolean::class.java) == false -> "NC"
             else -> "Finished"
         }
+        val points = r.child("points").getValue(Double::class.java)
         RaceResult(
             position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
             driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
@@ -679,7 +680,9 @@ class FirebaseRepository(
             points     = "0",
             grid       = r.child("grid").getValue(Long::class.java)?.toInt() ?: 0,
             status     = status,
-            officialPoints = r.child("points").getValue(Double::class.java)?.toInt()
+            officialPoints = points?.toInt(),
+            // The feed writes zero for both genuine zero points and absent source points.
+            publishedPoints = points?.takeIf { it.isFinite() && it != 0.0 }
         )
     } catch (e: Exception) { null }
 

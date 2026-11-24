@@ -345,9 +345,12 @@ internal fun compoundTrends(stints: List<com.sana.racedash.data.StintData>, lapT
 }
 
 @Composable
-fun TyreDegradationCard(stints: List<com.sana.racedash.data.StintData>, lapTimes: List<DriverLapTimes>) {
+fun TyreDegradationCard(
+    stints: List<com.sana.racedash.data.StintData>, lapTimes: List<DriverLapTimes>,
+    pitStops: List<com.sana.racedash.data.PitStopData>
+) {
     val trends = remember(stints, lapTimes) { compoundTrends(stints, lapTimes) }
-    val fit = remember(stints, lapTimes) { fitTyreModel(stints, lapTimes) }
+    val fit = remember(stints, lapTimes, pitStops) { fitTyreModel(stints, lapTimes, pitStops) }
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()

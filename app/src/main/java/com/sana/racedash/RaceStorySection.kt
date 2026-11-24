@@ -122,7 +122,7 @@ private fun DriverStoryCard(d: DriverStory) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(d.driverCode, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = readableTeamColor(getTeamColor(d.team)))
-                Text(d.finishPosition?.let { "  ·  finished P$it" } ?: "  ·  not classified", fontSize = 12.sp, color = muted, modifier = Modifier.weight(1f))
+                Text(d.finishPosition?.let { "  ·  finished P$it" } ?: "  ·  ${d.resultStatus ?: "finish unavailable"}", fontSize = 12.sp, color = muted, modifier = Modifier.weight(1f))
                 Text("${d.cleanLaps} clean laps", fontSize = 11.sp, color = muted)
             }
             if (d.stints.isEmpty()) Text("Stint data unavailable for this driver.", fontSize = 12.sp, color = muted)

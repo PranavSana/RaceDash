@@ -11,6 +11,13 @@ class FavoritesTest {
     private val drivers = listOf(driver("NOR", 1, "McLaren", 200f, 4), driver("HAM", 2, "Ferrari", 150.5f, 2), driver("VER", 3, "Red Bull Racing"))
     private val teams = listOf(ConstructorStanding(1, "McLaren", "British", "300", "5"), ConstructorStanding(2, "Ferrari", "Italian", "220", "2"))
 
+    @Test fun skippingFirstDriverKeepsTheSecondSlotSelectedUntilSubmission() {
+        val draft = Favorites().with(FavoriteSlot.DRIVER_2, "NOR")
+        assertEquals("NOR", draft.driver2)
+        assertNull(draft.driver1)
+        assertEquals(Favorites(driver1 = "NOR"), draft.normalized())
+    }
+
     @Test fun firstRunPromptsOnlyOnceStandingsExistAndNothingWasChosen() {
         assertTrue(shouldPromptFavorites(prompted = false, Favorites(), standingsReady = true))
         assertFalse("data not loaded yet: never interrupt a blank screen", shouldPromptFavorites(false, Favorites(), standingsReady = false))
@@ -44,7 +51,7 @@ class FavoritesTest {
         assertEquals(Favorites("HAM", null, null), Favorites(null, "HAM", null).normalized())
         assertEquals(Favorites(null, null, null), Favorites(" ", "", " ").normalized())
         assertEquals(Favorites("A", "B", "t"), Favorites("A", "B", "t").with(FavoriteSlot.DRIVER_1, "A"))
-        assertEquals(Favorites("B", null, "t"), Favorites("A", "B", "t").with(FavoriteSlot.DRIVER_1, null))
+        assertEquals(Favorites("B", null, "t"), Favorites("A", "B", "t").with(FavoriteSlot.DRIVER_1, null).normalized())
     }
 
     @Test fun viewsResolveLiveStandingsInSlotOrder() {

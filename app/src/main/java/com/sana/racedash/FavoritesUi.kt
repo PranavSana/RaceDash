@@ -37,7 +37,7 @@ import com.sana.racedash.ui.theme.getTeamColorById
 /** Keeps a half-finished selection across rotation (blank string = unset). */
 private val FavoritesSaver = androidx.compose.runtime.saveable.listSaver<Favorites, String>(
     save = { listOf(it.driver1.orEmpty(), it.driver2.orEmpty(), it.team.orEmpty()) },
-    restore = { Favorites(it[0], it[1], it[2]).normalized() }
+    restore = { Favorites(it[0].ifEmpty { null }, it[1].ifEmpty { null }, it[2].ifEmpty { null }) }
 )
 
 internal data class PickOption(val key: String, val title: String, val detail: String, val color: Color)
@@ -104,7 +104,7 @@ internal fun FavoritesPickerSheet(
                 if (stage > 0) PillButton("Back", { stage -= 1 }, Modifier.weight(1f).heightIn(min = 48.dp), primary = false)
                 PillButton(
                     when { stage == 2 -> "Done"; chosen == null -> "Skip this step"; else -> "Next" },
-                    { if (stage == 2) onFinish(draft) else stage += 1 },
+                    { if (stage == 2) onFinish(draft.normalized()) else stage += 1 },
                     Modifier.weight(1f).heightIn(min = 48.dp)
                 )
             }

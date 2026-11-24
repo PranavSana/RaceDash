@@ -6,7 +6,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,6 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -37,11 +43,18 @@ private data class PendingPin(val kind: WidgetKind, val before: Int)
  * launcher pin dialog. One destination (`widget_gallery`) opened from Home → Explore and from Settings.
  * Launchers give no cancel callback, so the outcome is decided when the app resumes by comparing placed-instance counts.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WidgetGalleryScreen(viewModel: DashboardViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
-    val snapshot by produceState(WidgetSnapshot()) { value = withContext(Dispatchers.IO) { WidgetData.read(context) } }
+    val cachedSnapshots = remember(context) { WidgetData.observe(context.applicationContext) }
+    val snapshot by cachedSnapshots.collectAsStateWithLifecycle(WidgetSnapshot())
+    var configuring by rememberSaveable { mutableStateOf<WidgetKind?>(null) }
+    DisposableEffect(viewModel) {
+        viewModel.setWidgetGalleryOpen(true)
+        onDispose { viewModel.setWidgetGalleryOpen(false) }
+    }
     val supported = remember { WidgetPinning.isSupported(context) }
     var counts by remember { mutableStateOf(emptyMap<WidgetKind, Int>()) }
     var pending by remember { mutableStateOf<PendingPin?>(null) }
@@ -69,12 +82,48 @@ fun WidgetGalleryScreen(viewModel: DashboardViewModel, onBack: () -> Unit) {
     // Opportunistic: refresh Android 15+ picker previews from cached data (throttled and rate-limit aware inside).
     LaunchedEffect(snapshot.updatedAt) { withContext(Dispatchers.Default) { runCatching { WidgetPreviews.publishPending(context) } } }
 
-    fun add(kind: WidgetKind) {
+    fun add(kind: WidgetKind, selection: String? = null) {
         val before = WidgetPinning.placedCount(context, kind)
-        when (WidgetPinning.request(context, kind, defaultSelectionFor(kind, favorites, snapshot))) {
+        when (WidgetPinning.request(context, kind, selection)) {
             PinOutcome.REQUESTED -> { pending = PendingPin(kind, before); message = "Confirm ${kind.title} on your home screen." }
             PinOutcome.UNSUPPORTED -> message = "Your launcher can't add widgets from apps. Touch and hold the home screen, choose Widgets, then find RaceDash."
             PinOutcome.REJECTED -> message = "The launcher didn't accept the request. Touch and hold the home screen, choose Widgets, then find RaceDash."
+        }
+    }
+
+    configuring?.let { kind ->
+        val options = remember(kind, snapshot) { widgetOptions(kind, snapshot, System.currentTimeMillis()) }
+        val initial = defaultSelectionFor(kind, favorites, snapshot) ?: options.firstOrNull { it.id.isEmpty() }?.id
+        var selected by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+        val choice = (selected ?: initial)?.takeIf { id -> options.any { it.id == id } }
+
+        ModalBottomSheet(
+            onDismissRequest = { configuring = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(kind.title)
+                if (options.isEmpty()) {
+                    Caption("Selections are unavailable. Try again after the published data loads.", maxLines = 3)
+                } else {
+                    LazyColumn(Modifier.heightIn(max = 340.dp)) {
+                        items(options, key = { it.id }) { option ->
+                            Column(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                .selectable(choice == option.id, role = Role.RadioButton, onClick = { selected = option.id })
+                                .padding(vertical = 8.dp)) {
+                                Text(option.name, color = RD.ink)
+                                Caption(option.detail)
+                            }
+                        }
+                    }
+                    choice?.let { selection ->
+                        PillButton("Add to home screen", {
+                            configuring = null
+                            add(kind, selection)
+                        }, Modifier.fillMaxWidth().heightIn(min = 48.dp))
+                    }
+                }
+            }
         }
     }
 
@@ -102,7 +151,9 @@ fun WidgetGalleryScreen(viewModel: DashboardViewModel, onBack: () -> Unit) {
             widgetGalleryGroups().forEach { (group, rows) ->
                 item(key = "group-${group.name}") { SectionHeader(group.title) }
                 items(rows, key = { it.kind.key }) { item ->
-                    WidgetGalleryCard(item, counts[item.kind] ?: 0, supported, favorites.takeUnless { it.isEmpty }?.let { defaultSelectionFor(item.kind, it, snapshot) } != null) { add(item.kind) }
+                    WidgetGalleryCard(item, counts[item.kind] ?: 0, supported, favorites.takeUnless { it.isEmpty }?.let { defaultSelectionFor(item.kind, it, snapshot) } != null) {
+                        if (item.kind.selection == null) add(item.kind) else configuring = item.kind
+                    }
                 }
             }
         }

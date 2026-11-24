@@ -1,10 +1,14 @@
 package com.sana.racedash.widget
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.sana.racedash.Race
 import com.sana.racedash.SessionStatus
 import com.sana.racedash.data.*
 import com.sana.racedash.data.Result
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -150,6 +154,16 @@ object WidgetData {
                 .getOrDefault(emptyList()).also { champions = it }
         })
     }
+
+    internal fun observe(context: Context) = kotlinx.coroutines.flow.callbackFlow {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "snapshot") trySend(Unit)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(Unit)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate().map { withContext(Dispatchers.IO) { read(context) } }
 
     suspend fun publish(context: Context, races: List<Race>? = null, drivers: List<DriverStanding>? = null,
         teams: List<ConstructorStanding>? = null, results: Map<Int, RoundResults>? = null, updatedAt: Long? = null) =

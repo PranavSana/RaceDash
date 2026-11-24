@@ -50,6 +50,13 @@ class WidgetLifecycleTest {
             val second = bind(WidgetKind.FAVOURITE_DRIVER)
             val restored = bind(WidgetKind.FAVOURITE_DRIVER)
             val team = bind(WidgetKind.FAVOURITE_TEAM)
+            val champion = bind(WidgetKind.CHAMPION)
+            val countdown = bind(WidgetKind.COUNTDOWN)
+            WidgetPinning.onPinned(context, champion, WidgetKind.CHAMPION, "ayrton_senna")
+            WidgetPinning.onPinned(context, countdown, WidgetKind.COUNTDOWN, "24")
+            WidgetPinning.onPinned(context, countdown, WidgetKind.COUNTDOWN, "23")
+            assertEquals("ayrton_senna", selection(champion))
+            assertEquals("24", selection(countdown))
             updateAppWidgetState(context, AppWidgetId(first)) { it[SELECTED_ENTITY_KEY] = "first-driver" }
             updateAppWidgetState(context, AppWidgetId(second)) { it[SELECTED_ENTITY_KEY] = "second-driver" }
             updateAppWidgetState(context, AppWidgetId(team)) { it[SELECTED_ENTITY_KEY] = "team-selection" }

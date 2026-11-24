@@ -266,11 +266,18 @@ class DashboardViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
+    private val widgetGalleryOpen = MutableStateFlow(false)
+
+    internal fun setWidgetGalleryOpen(open: Boolean) {
+        widgetGalleryOpen.value = open
+    }
+
     init {
         com.sana.racedash.widget.WidgetRefresh.ensureScheduled(appContext)
         viewModelScope.launch {
-            com.sana.racedash.widget.WidgetRefresh.installed.collectLatest { installed ->
-                if (!installed) return@collectLatest
+            combine(com.sana.racedash.widget.WidgetRefresh.installed, widgetGalleryOpen, ::Pair)
+                .collectLatest { (installed, galleryOpen) ->
+                if (!installed && !galleryOpen) return@collectLatest
                 combine(calendarResult, standingsResult, constructorStandingsResult, resultsByRoundResult, lastUpdatedResult) { calendar, drivers, teams, results, timestamp ->
                     val racesValue = (calendar as? Result.Success)?.data
                     val driversValue = (drivers as? Result.Success)?.data
@@ -283,7 +290,7 @@ class DashboardViewModel(
                         true
                     }
                 }.collectLatest { changed ->
-                    if (changed) {
+                    if (changed && installed) {
                         kotlinx.coroutines.delay(350)
                         com.sana.racedash.widget.WidgetRefresh.updateAll(appContext)
                     }

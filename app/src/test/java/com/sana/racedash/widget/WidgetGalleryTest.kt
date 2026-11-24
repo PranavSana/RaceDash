@@ -82,8 +82,15 @@ class WidgetGalleryTest {
         val legacy = mutablePreferencesOf(SELECTED_DRIVER_CODE_KEY to "VER")
         assertFalse("existing widgets keep their legacy selection", shouldSeedSelection(legacy, WidgetKind.FAVOURITE_DRIVER, "lewis_hamilton"))
         assertFalse(shouldSeedSelection(unset, WidgetKind.FAVOURITE_DRIVER, null))
-        assertFalse("kinds without a driver/team selection are never seeded", shouldSeedSelection(unset, WidgetKind.COUNTDOWN, "x"))
-        assertFalse(shouldSeedSelection(unset, WidgetKind.CHAMPION, "ayrton_senna"))
+    }
+
+    @Test fun galleryPinSelectsAnyConfigurableKindWithoutOverwritingExistingState() {
+        val unset = mutablePreferencesOf()
+        assertTrue(shouldSeedSelection(unset, WidgetKind.CHAMPION, "ayrton_senna"))
+        assertTrue(shouldSeedSelection(unset, WidgetKind.COUNTDOWN, "24"))
+        assertFalse(shouldSeedSelection(unset, WidgetKind.COUNTDOWN, ""))
+        assertFalse(shouldSeedSelection(unset, WidgetKind.NEXT_RACE, "24"))
+        assertFalse(shouldSeedSelection(mutablePreferencesOf(SELECTED_ENTITY_KEY to "23"), WidgetKind.COUNTDOWN, "24"))
     }
 
     @Test fun previewSelectionUsesFavoriteThenLeaderAndNeverInventsOne() {
@@ -95,26 +102,22 @@ class WidgetGalleryTest {
         assertNull(previewSelection(WidgetKind.FAVOURITE_DRIVER, WidgetSnapshot(), Favorites()))
     }
 
-    @Test fun generatedPreviewsNeedApi35AndRealData() {
-        assertTrue(previewsToPublish(34, 1, emptyMap(), 10 * hour, 0).isEmpty())
-        assertTrue("no cached data yet: keep the static previewImage", previewsToPublish(35, 0, emptyMap(), 10 * hour, 0).isEmpty())
-        assertEquals(PREVIEW_MAX_PER_RUN, previewsToPublish(35, 1, emptyMap(), 10 * hour, 0).size)
-        assertEquals(PREVIEW_MAX_PER_RUN, previewsToPublish(36, 1, emptyMap(), 10 * hour, 0).size)
+    @Test fun firstGalleryVisitCanPublishAllProvidersFromOneRealSnapshotOnApi35AndUp() {
+        assertTrue(previewsToPublish(34, 1, emptyMap(), 10 * hour, emptyMap()).isEmpty())
+        assertTrue(previewsToPublish(35, 0, emptyMap(), 10 * hour, emptyMap()).isEmpty())
+        for (sdk in listOf(35, 36)) {
+            assertEquals(WidgetKind.entries.toSet(), previewsToPublish(sdk, 1, emptyMap(), 10 * hour, emptyMap()).toSet())
+        }
     }
 
-    @Test fun previewPublishingIsRateLimitAwareAndRotatesThroughEveryKind() {
+    @Test fun rateLimitBackOffDoesNotBlockOtherProviders() {
         val now = 100 * hour
-        assertTrue("rate-limit back-off", previewsToPublish(35, 1, emptyMap(), now, rateLimitedUntil = now + 1).isEmpty())
-        val published = mutableMapOf<String, Long>()
-        val seen = mutableListOf<WidgetKind>()
-        repeat(20) { run ->
-            val batch = previewsToPublish(35, 1, published, now + run, 0)
-            batch.forEach { published[it.key] = now + run }
-            seen += batch
-        }
-        assertEquals("every kind eventually gets a preview, none twice inside the refresh window", WidgetKind.entries.toSet(), seen.toSet())
-        assertEquals(seen.size, seen.toSet().size)
-        assertTrue(previewsToPublish(35, 1, published, now + 30, 0).isEmpty())
-        assertEquals(PREVIEW_MAX_PER_RUN, previewsToPublish(35, 1, published, now + 13 * hour, 0).size)
+        val limited = WidgetKind.LAST_RACE_PODIUM
+        val published = WidgetKind.entries.filter { it != limited }.associate { it.key to now }
+        val retry = mapOf(limited.key to now + hour)
+        assertEquals(16, previewsToPublish(35, 1, emptyMap(), now, retry).size)
+        assertTrue(previewsToPublish(35, 1, published, now + 30, retry).isEmpty())
+        assertEquals(listOf(limited), previewsToPublish(35, 1, published, now + hour, retry))
+        assertEquals(17, previewsToPublish(35, 1, published, now + 13 * hour, retry).size)
     }
 }

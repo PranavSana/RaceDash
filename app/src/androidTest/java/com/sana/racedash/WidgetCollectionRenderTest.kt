@@ -24,9 +24,9 @@ class WidgetCollectionRenderTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
-    @Test fun installedProvidersExposeAllFifteenSpans() {
+    @Test fun installedProvidersExposeAllSeventeenSpans() {
         val providers = AppWidgetManager.getInstance(context).installedProviders.filter { it.provider.packageName == context.packageName }
-        assertEquals(15, providers.size)
+        assertEquals(17, providers.size)
         WidgetKind.entries.forEach { kind ->
             val provider = providers.single { it.provider.className.endsWith(".${kind.providerName}") }
             assertEquals(kind.title, provider.loadLabel(context.packageManager))
@@ -67,8 +67,17 @@ class WidgetCollectionRenderTest {
         }
     }
 
+    @Test fun defaultSizeDisplaysTheWholePodiumAndFiveLeadingResults() = runBlocking {
+        val data = previewSnapshot()
+        val names = data.drivers.map { it.name }
+        render(WidgetKind.LAST_RACE_PODIUM, data, 290, 115, 1f, ThemeMode.LIGHT, "real_size_podium",
+            expected = names.take(3).toSet())
+        render(WidgetKind.LAST_RACE_TOP_RESULTS, data, 290, 115, 1f, ThemeMode.GREY, "real_size_top_results",
+            expected = names.toSet())
+    }
+
     private suspend fun render(kind: WidgetKind, data: WidgetSnapshot, width: Int, height: Int, scale: Float, theme: ThemeMode,
-                               file: String, configured: Boolean = true) {
+                               file: String, configured: Boolean = true, expected: Set<String> = emptySet()) {
         val config = android.content.res.Configuration(context.resources.configuration).apply { fontScale = scale }
         val renderContext = context.createConfigurationContext(config)
         val selected = if (!configured) null else when (kind.selection) {
@@ -90,7 +99,9 @@ class WidgetCollectionRenderTest {
             parent.addView(view, ViewGroup.LayoutParams(w, h))
             parent.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
             parent.layout(0, 0, w, h)
-            assertTrue("$file text", textViews(view).any { it.text.isNotBlank() })
+            val texts = textViews(view).map { it.text.toString() }.toSet()
+            assertTrue("$file text", texts.any { it.isNotBlank() })
+            assertTrue("$file missing ${expected - texts}", texts.containsAll(expected))
             val clipped = clippedText(parent, 0, h)
             File(context.getExternalFilesDir(null), "widget-clipping-$file.txt").writeText(clipped.joinToString("\n"))
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -140,6 +151,8 @@ class WidgetCollectionRenderTest {
         return WidgetSnapshot(updatedAt = now, drivers = drivers, teams = constructors, races = races,
             lastSession = WidgetSessionResult(2, "Preview GP", "Qualifying", now - 86_400_000,
                 drivers.mapIndexed { i, d -> WidgetResult(i + 1, d.name, d.code, d.team, "1:23.456") }),
+            lastRace = WidgetLastRace(2, 2, "Las Vegas Grand Prix", now - 86_400_000,
+                drivers.mapIndexed { i, d -> WidgetResult(i + 1, d.name, d.code, d.team, "+1.000") }),
             timelines = mapOf("leclerc" to listOf(WidgetTimelinePoint(1, "15.5", true), WidgetTimelinePoint(2, null, true),
                 WidgetTimelinePoint(3, "42.5", true), WidgetTimelinePoint(4, null, false))),
             champions = listOf(WidgetChampion("preview_champion", "Preview Champion", 3, 41, 65, 32, "Preview · illustrative career records")))

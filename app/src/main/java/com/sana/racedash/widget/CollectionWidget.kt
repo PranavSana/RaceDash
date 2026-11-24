@@ -420,30 +420,52 @@ private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapsho
     }
 }
 
-/** Last Race Podium (positions 1–3) and Top Results (up to five by classified position) for the latest completed Grand Prix. */
+/** Both last-race results fit their advertised 4 × 2 size. Larger widgets can show full row details. */
 @Composable private fun LastRace(data: WidgetSnapshot, podium: Boolean, c: WidgetColors, fontScale: Float) {
     val last = data.lastRace
     Heading(if (podium) "Last race podium" else "Last race results", data.season.toString(), c)
-    if (last == null) { Empty("No completed race yet", "Results appear when a Grand Prix classification is published.", c); return }
+    if (last == null) {
+        Empty("Race results unavailable", "Results appear after a Grand Prix classification is published.", c)
+        return
+    }
     Label("R${last.round.toString().padStart(2, '0')} · ${last.event}", c.ink, 14, true)
-    Label(widgetLocalTime(last.date, "d MMM yyyy"), c.secondary, 10)
-    Spacer(GlanceModifier.height(5.dp))
-    val fit = ((LocalSize.current.height.value - 87 * fontScale) / (22 * fontScale)).toInt()
-    val rows = if (podium) last.podium().take(fit.coerceIn(1, 3)) else last.topResults(fit.coerceIn(1, 5))
-    Column {
-        rows.forEach { row ->
-            Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(row.rank?.toString()?.padStart(2, '0') ?: "—", if ((row.rank ?: 99) <= 3) c.accent else c.secondary, 13, true, GlanceModifier.width(27.dp))
-                Box(GlanceModifier.width(2.dp).height(14.dp).background(getTeamColorById(mapConstructorId(row.team)))) {}
-                Spacer(GlanceModifier.width(5.dp))
-                Label(row.name.ifBlank { row.code }, c.ink, 12, (row.rank ?: 99) <= 3, GlanceModifier.defaultWeight())
-                if (LocalSize.current.width.value >= 330 && fontScale <= 1.2f) Label(row.team, c.secondary, 10, modifier = GlanceModifier.width(65.dp))
-                Spacer(GlanceModifier.width(4.dp))
-                Label(row.value ?: "—", c.secondary, 11)
+    val rows = if (podium) last.podium() else last.topResults(5)
+    val compact = LocalSize.current.height.value < (if (podium) 170 else 220) * fontScale
+    if (compact) {
+        Spacer(GlanceModifier.height(4.dp))
+        if (podium) {
+            Row(GlanceModifier.fillMaxWidth()) {
+                rows.forEach { row ->
+                    Column(GlanceModifier.defaultWeight().padding(end = 4.dp)) {
+                        Label("P${row.rank}", c.accent, 11, true)
+                        Label(row.name.ifBlank { row.code }, c.ink, 11, true)
+                    }
+                }
+            }
+        } else {
+            Row(GlanceModifier.fillMaxWidth()) {
+                rows.chunked(3).forEach { column ->
+                    Column(GlanceModifier.defaultWeight().padding(end = 4.dp)) {
+                        column.forEach { row -> LastRaceRow(row, c, details = false) }
+                    }
+                }
             }
         }
+    } else {
+        Label(widgetLocalTime(last.date, "d MMM yyyy"), c.secondary, 10)
+        Spacer(GlanceModifier.height(5.dp))
+        Column { rows.forEach { row -> LastRaceRow(row, c, details = true) } }
     }
     if (podium && !last.hasFullPodium()) Label("Classification incomplete", c.secondary, 10)
+}
+
+@Composable private fun LastRaceRow(row: WidgetResult, c: WidgetColors, details: Boolean) {
+    Row(GlanceModifier.fillMaxWidth().padding(vertical = if (details) 3.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Label(row.rank?.toString()?.padStart(2, '0') ?: "—", c.accent, 11, true, GlanceModifier.width(21.dp))
+        Label(row.name.ifBlank { row.code }, c.ink, 11, modifier = GlanceModifier.defaultWeight())
+        if (details || row.rank == null) Label(row.value ?: "—", c.secondary, 10)
+    }
 }
 
 @Composable private fun SeasonProgress(data: WidgetSnapshot, c: WidgetColors, small: Boolean) {

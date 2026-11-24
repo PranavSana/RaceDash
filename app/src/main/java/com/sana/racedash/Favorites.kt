@@ -24,7 +24,7 @@ data class Favorites(val driver1: String? = null, val driver2: String? = null, v
         FavoriteSlot.DRIVER_1 -> copy(driver1 = value)
         FavoriteSlot.DRIVER_2 -> copy(driver2 = value)
         FavoriteSlot.TEAM -> copy(team = value)
-    }.normalized()
+    }
 }
 
 enum class FavoriteSlot(val label: String) { DRIVER_1("Favourite driver"), DRIVER_2("Second driver"), TEAM("Favourite team") }

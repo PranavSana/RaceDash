@@ -477,7 +477,7 @@ fun RaceDetailScreen(
                                 }
                                 if (telemetry.lapTimes.isNotEmpty()) {
                                     item { TelemetrySectionHeader(title = "TYRE PACE & WEAR MODEL") }
-                                    item { TyreDegradationCard(telemetry.stints, telemetry.lapTimes) }
+                                    item { TyreDegradationCard(telemetry.stints, telemetry.lapTimes, telemetry.pitStops) }
                                 }
                             }
                         }

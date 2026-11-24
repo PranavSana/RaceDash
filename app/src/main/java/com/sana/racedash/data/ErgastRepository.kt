@@ -44,7 +44,9 @@ data class RaceResult(
     /** "Finished", "DNF", "DNS", "DSQ" or "NC" (running but not classified). */
     val status: String,
     /** Points awarded by the FIA as reported by OpenF1; null if the backend hasn't supplied them. */
-    val officialPoints: Int? = null
+    val officialPoints: Int? = null,
+    /** Fractional points where publication can be established. Legacy BFF zeros are ambiguous. */
+    val publishedPoints: Double? = officialPoints?.toDouble()
 ) {
     val isClassifiedFinish: Boolean get() = status == "Finished"
     val started: Boolean get() = status != "DNS"

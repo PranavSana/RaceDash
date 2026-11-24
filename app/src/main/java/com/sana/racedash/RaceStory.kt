@@ -27,7 +27,8 @@ data class RollingPoint(val lap: Int, val pace: Double)
 data class PaceChange(val fromStint: Int, val toStint: Int, val delta: Double)
 data class DriverStory(
     val driverCode: String, val team: String, val finishPosition: Int?, val stints: List<StintPace>,
-    val rolling: List<RollingPoint>, val cleanLaps: Int, val meanPace: Double?, val bestClean: Double?, val biggestChange: PaceChange?
+    val rolling: List<RollingPoint>, val cleanLaps: Int, val meanPace: Double?, val bestClean: Double?, val biggestChange: PaceChange?,
+    val resultStatus: String? = null
 )
 data class RaceStory(val drivers: List<DriverStory>, val cutoff: Double)
 
@@ -57,7 +58,7 @@ internal fun rollingPace(observations: List<Pair<Int, Double>>, window: Int = RO
 internal fun fieldCutoff(lapTimes: List<DriverLapTimes>): Double? =
     lapTimes.flatMap { it.laps.drop(1).filter { v -> v.isFinite() && v > 0 } }.takeIf { it.isNotEmpty() }?.let { median(it) * SLOW_LAP_FACTOR }
 
-private fun pitLapsFor(code: String, stints: List<StintData>, pitStops: List<PitStopData>): Set<Int> {
+internal fun pitLapsFor(code: String, stints: List<StintData>, pitStops: List<PitStopData>): Set<Int> {
     val ordered = stints.filter { it.driverCode == code }.sortedBy { it.lapStart }
     return (pitStops.filter { it.driverCode == code && it.lap > 0 }.map { it.lap } + ordered.dropLast(1).map { it.lapEnd }).toSet()
 }
@@ -65,7 +66,7 @@ private fun pitLapsFor(code: String, stints: List<StintData>, pitStops: List<Pit
 /** Null when no driver has at least [MIN_STORY_LAPS] racing laps — a story needs a real sample. */
 fun buildRaceStory(lapTimes: List<DriverLapTimes>, stints: List<StintData>, pitStops: List<PitStopData>, results: List<RaceResult>): RaceStory? {
     val cutoff = fieldCutoff(lapTimes) ?: return null
-    val finish = results.filter { it.position > 0 }.associate { it.driverCode to it.position }
+    val byDriver = results.associateBy { it.driverCode }
     val drivers = lapTimes.mapNotNull { driver ->
         val observations = racingLaps(driver.laps, pitLapsFor(driver.driverCode, stints, pitStops), cutoff)
         if (observations.isEmpty()) return@mapNotNull null
@@ -78,8 +79,11 @@ fun buildRaceStory(lapTimes: List<DriverLapTimes>, stints: List<StintData>, pitS
             if (a.mean != null && b.mean != null && a.cleanLaps >= MIN_STINT_LAPS && b.cleanLaps >= MIN_STINT_LAPS)
                 PaceChange(a.stintNumber, b.stintNumber, b.mean - a.mean) else null
         }.maxByOrNull { abs(it.delta) }
-        DriverStory(driver.driverCode, driver.team, finish[driver.driverCode], stintPaces, rollingPace(observations), observations.size,
-            observations.sumOf { it.second } / observations.size, observations.minOf { it.second }, change)
+        val result = byDriver[driver.driverCode]
+        val position = result?.position?.takeIf { it > 0 && result.isClassifiedFinish }
+        DriverStory(driver.driverCode, driver.team, position, stintPaces, rollingPace(observations), observations.size,
+            observations.sumOf { it.second } / observations.size, observations.minOf { it.second }, change,
+            result?.takeUnless { it.isClassifiedFinish }?.status)
     }
     if (drivers.none { it.cleanLaps >= MIN_STORY_LAPS }) return null
     return RaceStory(drivers.sortedWith(compareBy<DriverStory> { it.finishPosition ?: Int.MAX_VALUE }.thenBy { it.driverCode }), cutoff)

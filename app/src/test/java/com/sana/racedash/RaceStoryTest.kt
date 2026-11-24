@@ -64,6 +64,13 @@ class RaceStoryTest {
         assertNull(story.drivers.last().finishPosition)
     }
 
+    @Test fun aRetiredDriverWithAPositiveFallbackRankDidNotFinish() {
+        val laps = listOf(DriverLapTimes("VER", "T", verLaps()))
+        val retired = result("VER", 21).copy(status = "DNF")
+        val story = buildRaceStory(laps, stints, emptyList(), listOf(retired))!!
+        assertNull(story.drivers.single().finishPosition)
+    }
+
     @Test fun incompleteStintsHaveNoMeanAndNoChange() {
         val short = listOf(StintData(driverCode = "VER", compound = "SOFT", lapStart = 1, lapEnd = 4, stintNumber = 1),
             StintData(driverCode = "VER", compound = "HARD", lapStart = 5, lapEnd = 6, stintNumber = 2))

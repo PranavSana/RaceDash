@@ -73,15 +73,13 @@ internal fun defaultSelectionFor(kind: WidgetKind, favorites: Favorites, snapsho
     else -> null
 }
 
-/** A favourite only fills an *empty* driver/team widget; a chosen or legacy selection is always kept. */
-internal fun shouldSeedSelection(existing: Preferences, kind: WidgetKind, favoriteDefault: String?): Boolean =
-    favoriteDefault != null && (kind.selection == WidgetSelection.DRIVER || kind.selection == WidgetSelection.TEAM) &&
-        selectionForWidget(existing, kind) == null
+/** The pre-pin choice fills an empty instance. An existing current or legacy selection takes precedence. */
+internal fun shouldSeedSelection(existing: Preferences, kind: WidgetKind, selection: String?): Boolean =
+    !selection.isNullOrBlank() && kind.selection != null && selectionForWidget(existing, kind) == null
 
 // ── generated previews ──────────────────────────────────────────────────
 
 internal const val PREVIEW_MIN_SDK = 35
-internal const val PREVIEW_MAX_PER_RUN = 2
 internal const val PREVIEW_REFRESH_MS = 12L * 3_600_000
 internal const val PREVIEW_BACKOFF_MS = 60L * 60_000
 
@@ -94,17 +92,13 @@ internal fun previewSelection(kind: WidgetKind, snapshot: WidgetSnapshot, favori
         else -> null
     }
 
-/**
- * Kinds to (re)generate now. `AppWidgetManager.setWidgetPreview` is rate-limited by the platform (documented ≈2 calls/hour),
- * so at most [max] kinds go out per run, never-published and oldest first, none again within [PREVIEW_REFRESH_MS], and nothing
- * during a back-off after the platform reported a rate limit. API < 35 and an empty cache keep the static previewImage.
- */
+/** Publish due previews independently, as Android rate-limits each provider. */
 internal fun previewsToPublish(
-    sdk: Int, dataUpdatedAt: Long, publishedAt: Map<String, Long>, now: Long, rateLimitedUntil: Long, max: Int = PREVIEW_MAX_PER_RUN
+    sdk: Int, dataUpdatedAt: Long, publishedAt: Map<String, Long>, now: Long, retryAfter: Map<String, Long>
 ): List<WidgetKind> {
-    if (sdk < PREVIEW_MIN_SDK || dataUpdatedAt <= 0 || now < rateLimitedUntil) return emptyList()
-    val order = widgetGalleryItems().map { it.kind }
-    return order.filter { now - (publishedAt[it.key] ?: Long.MIN_VALUE / 2) >= PREVIEW_REFRESH_MS }
-        .sortedBy { publishedAt[it.key] ?: 0L }
-        .take(max)
+    if (sdk < PREVIEW_MIN_SDK || dataUpdatedAt <= 0) return emptyList()
+    return widgetGalleryItems().map { it.kind }.filter { kind ->
+        val last = publishedAt[kind.key]
+        now >= retryAfter.getOrDefault(kind.key, 0L) && (last == null || now - last >= PREVIEW_REFRESH_MS)
+    }
 }

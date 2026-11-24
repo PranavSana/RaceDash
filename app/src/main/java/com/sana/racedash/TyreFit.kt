@@ -1,6 +1,7 @@
 package com.sana.racedash
 
 import com.sana.racedash.data.DriverLapTimes
+import com.sana.racedash.data.PitStopData
 import com.sana.racedash.data.StintData
 import kotlin.math.abs
 import kotlin.math.max
@@ -91,10 +92,10 @@ private fun fitOnce(samples: List<Sample>): Triple<Solution, List<String>, Pair<
 }
 
 /** Null whenever the data cannot identify the model; callers show "not enough clean laps", never a number. */
-fun fitTyreModel(stints: List<StintData>, lapTimes: List<DriverLapTimes>): TyreFit? {
+fun fitTyreModel(stints: List<StintData>, lapTimes: List<DriverLapTimes>, pitStops: List<PitStopData> = emptyList()): TyreFit? {
     val cutoff = fieldCutoff(lapTimes) ?: return null
     val lapsByDriver = lapTimes.associateBy { it.driverCode }
-    val pitLapsByDriver = stints.groupBy { it.driverCode }.mapValues { (_, v) -> v.sortedBy { it.lapStart }.dropLast(1).map { it.lapEnd }.toSet() }
+    val pitLapsByDriver = lapTimes.associate { it.driverCode to pitLapsFor(it.driverCode, stints, pitStops) }
     var samples = stints.flatMap { st ->
         val compound = normalizeCompound(st.compound) ?: return@flatMap emptyList()
         val laps = lapsByDriver[st.driverCode]?.laps ?: return@flatMap emptyList()

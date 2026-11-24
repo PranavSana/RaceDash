@@ -25,7 +25,11 @@ data class WidgetLastRace(val raceId: Int, val round: Int, val event: String, va
 
 private fun raceRows(rows: List<RaceResult>): List<WidgetResult> = rows
     .filter { it.driverName.isNotBlank() || it.driverCode.isNotBlank() }
-    .map { WidgetResult(it.position.takeIf { p -> p > 0 }, it.driverName, it.driverCode, it.team, it.time.takeIf { t -> t.isNotBlank() } ?: it.status.takeIf { s -> s != "Finished" }) }
+    .map { row ->
+        val rank = row.position.takeIf { it > 0 && row.isClassifiedFinish }
+        val value = if (row.isClassifiedFinish) row.time.takeIf { it.isNotBlank() } else row.status
+        WidgetResult(rank, row.driverName, row.driverCode, row.team, value)
+    }
     .sortedBy { it.rank ?: WidgetLastRace.UNRANKED }
     .take(WidgetLastRace.MAX_ROWS)
 

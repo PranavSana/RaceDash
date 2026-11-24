@@ -33,15 +33,15 @@ private enum class FormMetric(val label: String) { Points("Points per round"), Q
  */
 @Composable
 internal fun SeasonFormSection(results: Map<Int, RoundResults>, races: List<Race>, modifier: Modifier = Modifier) {
-    val names = remember(races) { races.associate { it.round to it.name } }
-    val form = remember(results, names) { buildSeasonForm(formInputs(results, names)) }
+    val calendar = remember(races) { races.associateBy { it.round } }
+    val form = remember(results, calendar) { buildSeasonForm(formInputs(results, calendar)) }
     var metric by rememberSaveable { mutableStateOf(FormMetric.Points) }
     Column(modifier.fillMaxWidth().padding(top = 24.dp).testTag("season-form")) {
         HorizontalDivider(color = RD.hair)
         Text("Season Form", Modifier.padding(top = 16.dp).semantics { heading() }, color = RD.ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-        Caption("Published points per round and qualifying pace gap to pole · ${com.sana.racedash.data.FirebaseRepository.ACTIVE_SEASON} season", Modifier.padding(top = 4.dp), maxLines = Int.MAX_VALUE)
+        Caption("Published points per round and gap to the quickest qualifying lap · ${com.sana.racedash.data.FirebaseRepository.ACTIVE_SEASON} season", Modifier.padding(top = 4.dp), maxLines = Int.MAX_VALUE)
         if (form.rounds.isEmpty()) {
-            Caption("Season Form appears after the first published Grand Prix result.", Modifier.padding(top = 12.dp), maxLines = Int.MAX_VALUE)
+            Caption("Season Form appears when session results are available.", Modifier.padding(top = 12.dp), maxLines = Int.MAX_VALUE)
             return@Column
         }
         val order = remember(form) { form.drivers.map { it.code } }
@@ -57,14 +57,14 @@ internal fun SeasonFormSection(results: Map<Int, RoundResults>, races: List<Race
         } else FormChart(shown, form.rounds.map { it.round }, metric)
         shown.forEach { FormSummaryRow(it, metric) }
         val unknown = form.drivers.sumOf { it.unknownRounds }
-        if (unknown > 0) Caption("$unknown driver-round(s) have no published points and are left out of totals, not counted as zero.", Modifier.padding(top = 8.dp), maxLines = Int.MAX_VALUE)
-        Caption("Totals sum published race and sprint points and can differ from official standings (for example after penalties).", Modifier.padding(top = 4.dp), maxLines = Int.MAX_VALUE)
+        if (unknown > 0) Caption("$unknown driver-round(s) have incomplete points. Available session points still count toward the totals.", Modifier.padding(top = 8.dp), maxLines = Int.MAX_VALUE)
+        Caption("Totals use available race and sprint points and can differ from official standings. The feed uses zero for both zero points and missing points.", Modifier.padding(top = 4.dp), maxLines = Int.MAX_VALUE)
     }
 }
 
 @Composable
 private fun FormChart(drivers: List<FormDriver>, rounds: List<Int>, metric: FormMetric) {
-    fun value(p: FormPoint): Double? = if (metric == FormMetric.Points) p.scored?.toDouble() else p.qualiGap
+    fun value(p: FormPoint): Double? = if (metric == FormMetric.Points) p.availablePoints else p.qualiGap
     val all = drivers.flatMap { d -> d.points.mapNotNull(::value) }
     if (all.isEmpty()) {
         Caption("Select a driver with published ${if (metric == FormMetric.Points) "points" else "qualifying times"}.", Modifier.padding(vertical = 8.dp), maxLines = 2)
@@ -83,21 +83,27 @@ private fun FormChart(drivers: List<FormDriver>, rounds: List<Int>, metric: Form
             val path = Path()
             var open = false
             rounds.forEachIndexed { i, r ->
-                val v = byRound[r]?.let(::value)
+                val observation = byRound[r]
+                val v = observation?.let(::value)
                 if (v == null) { open = false; return@forEachIndexed }
                 val x = size.width * i / steps
                 val frac = ((v - lo) / (hi - lo)).toFloat()
                 // points: more is better → top; gap: smaller is better → top
                 val y = size.height * (if (metric == FormMetric.Points) 1f - frac else frac)
-                if (!open) { path.moveTo(x, y); open = true } else path.lineTo(x, y)
-                drawCircle(color, 4.dp.toPx(), Offset(x, y))
+                if (metric == FormMetric.Points && observation?.scored == null) {
+                    open = false
+                    drawCircle(color, 4.dp.toPx(), Offset(x, y), style = Stroke(1.5.dp.toPx()))
+                } else {
+                    if (!open) { path.moveTo(x, y); open = true } else path.lineTo(x, y)
+                    drawCircle(color, 4.dp.toPx(), Offset(x, y))
+                }
             }
             drawPath(path, color, style = Stroke(width = 3f))
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("R${rounds.first()}", fontSize = 10.sp, color = RD.tertiary)
-        Text(if (metric == FormMetric.Points) "0–%.0f pts · gaps in the line = no published points".format(hi) else "pole 0.000 → %.3f s · gaps = no time".format(hi), fontSize = 10.sp, color = RD.tertiary)
+        Text(if (metric == FormMetric.Points) "0–%.0f pts · outlined dots = partial points".format(hi) else "quickest lap 0.000 → %.3f s · gaps = no time".format(hi), fontSize = 10.sp, color = RD.tertiary)
         Text("R${rounds.last()}", fontSize = 10.sp, color = RD.tertiary)
     }
 }
@@ -105,7 +111,8 @@ private fun FormChart(drivers: List<FormDriver>, rounds: List<Int>, metric: Form
 @Composable
 private fun FormSummaryRow(d: FormDriver, metric: FormMetric) {
     val text = when (metric) {
-        FormMetric.Points -> "${d.totalPoints} pts" + if (d.unknownRounds > 0) " · ${d.unknownRounds} round(s) unpublished" else ""
+        FormMetric.Points -> (d.totalPoints?.let { "${formatTeamPoints(it.toFloat())} pts" } ?: "Points unavailable") +
+            if (d.unknownRounds > 0) " · ${d.unknownRounds} incomplete round(s)" else ""
         FormMetric.Qualifying -> d.avgQualiGap?.let { avg ->
             "avg +%.3f s · ${d.qualiSamples} rounds".format(avg) + (d.qualiTrend?.let { t ->
                 when { t < -0.005 -> " · closing" ; t > 0.005 -> " · opening"; else -> " · steady" }

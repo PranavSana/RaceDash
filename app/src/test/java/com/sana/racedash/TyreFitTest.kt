@@ -1,6 +1,7 @@
 package com.sana.racedash
 
 import com.sana.racedash.data.DriverLapTimes
+import com.sana.racedash.data.PitStopData
 import com.sana.racedash.data.StintData
 import org.junit.Assert.*
 import org.junit.Test
@@ -62,6 +63,14 @@ class TyreFitTest {
         assertEquals(1, fit.dropped)
         assertEquals(fuel, fit.fuelPerLap, 1e-6)
         assertTrue(fit.scale < 1e-6)
+    }
+
+    @Test fun aReportedPitStopInsideAStintExcludesBothAffectedLapsBeforeFitting() {
+        val baseline = fitTyreModel(stints(), laps())!!
+        val withStop = fitTyreModel(stints(), laps(outlierAt = "BBB" to 10), listOf(PitStopData(driverCode = "BBB", lap = 10)))!!
+        assertEquals(baseline.samples - 2, withStop.samples)
+        assertEquals(0, withStop.dropped)
+        assertEquals(fuel, withStop.fuelPerLap, 1e-6)
     }
 
     @Test fun collinearFuelAndAgeGivesNoFit() {

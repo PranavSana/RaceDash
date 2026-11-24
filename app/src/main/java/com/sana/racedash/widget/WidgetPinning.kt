@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.net.Uri
+import java.util.UUID
 import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.state.updateAppWidgetState
 import kotlinx.coroutines.CancellationException
@@ -32,29 +34,31 @@ object WidgetPinning {
         runCatching { manager(context).getAppWidgetIds(component(context, kind)).size }.getOrDefault(0)
 
     /**
-     * Asks the launcher to pin [kind]. [favoriteDefault] is only a hint: the callback applies it solely to a widget that
-     * still has no selection once the launcher has finished any configuration step.
+     * The launcher skips provider configuration for in-app pinning. Carry the user's choice
+     * in this request until the launcher supplies the newly allocated widget ID.
      */
-    fun request(context: Context, kind: WidgetKind, favoriteDefault: String?): PinOutcome {
+    fun request(context: Context, kind: WidgetKind, selection: String?): PinOutcome {
         if (!isSupported(context)) return pinOutcome(supported = false, accepted = false)
         val callbackIntent = Intent(context, WidgetPinnedReceiver::class.java)
-            .putExtra(EXTRA_PIN_KIND, kind.key).putExtra(EXTRA_PIN_DEFAULT, favoriteDefault)
+            .setData(Uri.parse("racedash-widget-pin://request/${UUID.randomUUID()}"))
+            .putExtra(EXTRA_PIN_KIND, kind.key).putExtra(EXTRA_PIN_DEFAULT, selection)
         // The system fills in EXTRA_APPWIDGET_ID, so the PendingIntent must be mutable (API 31+); the intent stays explicit.
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val flags = PendingIntent.FLAG_ONE_SHOT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         val callback = PendingIntent.getBroadcast(context, kind.ordinal, callbackIntent, flags)
         val accepted = try { manager(context).requestPinAppWidget(component(context, kind), null, callback) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { false }
+        if (!accepted) callback.cancel()
         return pinOutcome(supported = true, accepted = accepted)
     }
 
-    /** Pin confirmed. Seeds an empty selection from the favourite, then renders and queues one shared refresh. */
-    internal suspend fun onPinned(context: Context, appWidgetId: Int, kind: WidgetKind, favoriteDefault: String?) {
+    /** Pin confirmed. Stores the pre-pin choice for an empty instance, then renders and queues one shared refresh. */
+    internal suspend fun onPinned(context: Context, appWidgetId: Int, kind: WidgetKind, selection: String?) {
         val info = manager(context).getAppWidgetInfo(appWidgetId) ?: return
         if (kindForProvider(context.packageName, info.provider.className) != kind) return // callback must match the real provider
         val id = AppWidgetId(appWidgetId)
         updateAppWidgetState(context, id) { preferences ->
-            if (shouldSeedSelection(preferences, kind, favoriteDefault)) preferences[SELECTED_ENTITY_KEY] = favoriteDefault!!
+            if (shouldSeedSelection(preferences, kind, selection)) preferences[SELECTED_ENTITY_KEY] = selection!!
         }
         CollectionWidget(kind).update(context, id)
         WidgetRefresh.ensureScheduled(context)

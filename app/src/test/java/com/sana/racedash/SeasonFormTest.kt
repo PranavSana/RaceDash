@@ -42,8 +42,8 @@ class SeasonFormTest {
     @Test fun pointsAreSuppliedNotRecomputedSoHistoricScoringSurvives() {
         // 1950s style: 8 points for a win, no sprint
         val form = buildSeasonForm(listOf(round(1, listOf(race("FAN", 1, 8), race("FAR", 2, 6))), round(2, listOf(race("FAN", 2, 6), race("FAR", 1, 8)))))
-        assertEquals(14, form.drivers.first { it.code == "FAN" }.totalPoints)
-        assertEquals(listOf(8, 14), form.drivers.first { it.code == "FAN" }.points.map { it.cumulative })
+        assertEquals(14.0, form.drivers.first { it.code == "FAN" }.totalPoints)
+        assertEquals(listOf(8.0, 14.0), form.drivers.first { it.code == "FAN" }.points.map { it.cumulative })
     }
 
     @Test fun sprintPointsAreAddedWhenSprintHeldAndUnknownWhenDriverMissingFromIt() {
@@ -52,9 +52,9 @@ class SeasonFormTest {
             sprint = listOf(race("AAA", 3, 6)))))
         val a = form.drivers.first { it.code == "AAA" }.points.single()
         val b = form.drivers.first { it.code == "BBB" }.points.single()
-        assertEquals(31, a.scored)
+        assertEquals(31.0, a.scored)
         assertNull("sprint was held but BBB has no sprint row: unknown, not zero", b.scored)
-        assertEquals(18, b.race)
+        assertEquals(18.0, b.race)
         assertEquals(1, form.drivers.first { it.code == "BBB" }.unknownRounds)
     }
 
@@ -66,9 +66,41 @@ class SeasonFormTest {
         ))
         assertEquals(listOf(1, 3), form.rounds.map { it.round })
         val a = form.drivers.single()
-        assertEquals(25, a.totalPoints)
+        assertEquals(25.0, a.totalPoints)
         assertEquals(1, a.unknownRounds)
         assertNull(a.points.last().scored)
+    }
+
+    @Test fun independentlyPublishedQualifyingAndSprintSurviveMissingRaceRows() {
+        val form = buildSeasonForm(listOf(
+            round(1, sprint = listOf(race("SPR", 1, 8))),
+            round(2, listOf(race("RAC", 1, 25)),
+                quali = listOf(quali("RAC", "90.000"), quali("QLY", "90.500")))
+        ))
+        assertEquals(listOf(1, 2), form.rounds.map { it.round })
+        val sprint = form.drivers.single { it.code == "SPR" }
+        assertEquals(8.0, sprint.totalPoints!!, 0.0)
+        assertNull(sprint.points.single().scored)
+        assertEquals(8.0, sprint.points.single().availablePoints)
+        assertEquals(0.5, form.drivers.single { it.code == "QLY" }.avgQualiGap!!, 0.001)
+    }
+
+    @Test fun aKnownSprintWeekendWithoutSprintResultsRetainsPartialRacePoints() {
+        val round = round(1, race = listOf(race("RAC", 1, 25))).copy(sprintHeld = true)
+        val form = buildSeasonForm(listOf(round))
+        assertTrue(form.rounds.single().sprintHeld)
+        val point = form.drivers.single().points.single()
+        assertNull(point.scored)
+        assertEquals(25.0, point.availablePoints)
+    }
+
+    @Test fun fractionalAndUnambiguousAvailablePointsAreRetained() {
+        val half = race("HALF", 1, 12).copy(publishedPoints = 12.5)
+        val ambiguous = race("UNKNOWN", 2, 0).copy(publishedPoints = null)
+        val form = buildSeasonForm(listOf(round(1, race = listOf(half, ambiguous))))
+        assertEquals(12.5, form.drivers.first().totalPoints)
+        assertNull(form.drivers.last().totalPoints)
+        assertEquals(1, form.drivers.last().unknownRounds)
     }
 
     @Test fun driversRankByTotalWithTiesKeptInStableCodeOrder() {

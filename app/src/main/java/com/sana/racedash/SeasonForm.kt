@@ -16,12 +16,17 @@ import com.sana.racedash.data.RaceResult
  */
 internal const val MIN_TREND_SAMPLES = 4
 
-data class FormInput(val round: Int, val name: String, val race: List<RaceResult>, val sprint: List<RaceResult>, val quali: List<QualiResult>)
+data class FormInput(
+    val round: Int, val name: String, val race: List<RaceResult>, val sprint: List<RaceResult>, val quali: List<QualiResult>,
+    val sprintHeld: Boolean = sprint.isNotEmpty()
+)
 
 data class FormRound(val round: Int, val name: String, val sprintHeld: Boolean, val hasQualifyingTimes: Boolean)
-data class FormPoint(val round: Int, val race: Int?, val sprint: Int?, val scored: Int?, val cumulative: Int, val qualiGap: Double?)
+data class FormPoint(val round: Int, val race: Double?, val sprint: Double?, val scored: Double?, val cumulative: Double, val qualiGap: Double?) {
+    val availablePoints: Double? get() = race?.let { it + (sprint ?: 0.0) } ?: sprint
+}
 data class FormDriver(
-    val code: String, val name: String, val team: String, val points: List<FormPoint>, val totalPoints: Int, val unknownRounds: Int,
+    val code: String, val name: String, val team: String, val points: List<FormPoint>, val totalPoints: Double?, val unknownRounds: Int,
     val avgQualiGap: Double?, val qualiSamples: Int, val qualiTrend: Double?
 )
 data class SeasonForm(val rounds: List<FormRound>, val drivers: List<FormDriver>)
@@ -57,28 +62,44 @@ private fun slope(points: List<Pair<Int, Double>>): Double? {
 }
 
 fun buildSeasonForm(inputs: List<FormInput>): SeasonForm {
-    val rounds = inputs.filter { it.race.isNotEmpty() }.sortedBy { it.round }
-    val identity = LinkedHashMap<String, Pair<String, String>>()
-    rounds.forEach { r -> r.race.forEach { if (it.driverCode.isNotBlank()) identity[it.driverCode] = it.driverName to it.team } }
-    val drivers = identity.map { (code, who) ->
-        var running = 0
+    val rounds = inputs.filter { it.race.isNotEmpty() || it.sprint.isNotEmpty() || it.quali.isNotEmpty() }.sortedBy { it.round }
+    val identities = LinkedHashMap<String, Pair<String, String>>()
+    val gapsByRound = rounds.associate { it.round to qualiGaps(it.quali) }
+    rounds.forEach { round ->
+        round.quali.forEach { if (it.driverCode.isNotBlank()) identities[it.driverCode] = it.driverName to it.team }
+        (round.sprint + round.race).forEach { if (it.driverCode.isNotBlank()) identities[it.driverCode] = it.driverName to it.team }
+    }
+    val drivers = identities.map { (code, who) ->
+        var running = 0.0
+        var hasPoints = false
         var unknown = 0
-        val gapsByRound = rounds.associate { it.round to qualiGaps(it.quali)[code] }
         val points = rounds.mapNotNull { r ->
-            val race = r.race.firstOrNull { it.driverCode == code } ?: return@mapNotNull null
-            val racePoints = race.officialPoints
-            val sprintHeld = r.sprint.isNotEmpty()
-            val sprintPoints = if (sprintHeld) r.sprint.firstOrNull { it.driverCode == code }?.officialPoints else null
-            val scored = if (racePoints == null || (sprintHeld && sprintPoints == null)) null else racePoints + (sprintPoints ?: 0)
-            if (scored == null) unknown++ else running += scored
-            FormPoint(r.round, racePoints, sprintPoints, scored, running, gapsByRound[r.round])
+            val race = r.race.firstOrNull { it.driverCode == code }
+            val sprint = r.sprint.firstOrNull { it.driverCode == code }
+            val gap = gapsByRound.getValue(r.round)[code]
+            if (race == null && sprint == null && gap == null) return@mapNotNull null
+            val racePoints = race?.publishedPoints
+            val sprintPoints = sprint?.publishedPoints
+            val scored = racePoints?.takeIf { !r.sprintHeld || sprintPoints != null }?.plus(sprintPoints ?: 0.0)
+            val available = listOfNotNull(racePoints, sprintPoints)
+            if (available.isNotEmpty()) {
+                running += available.sum()
+                hasPoints = true
+            }
+            if (scored == null && (race != null || sprint != null)) unknown++
+            FormPoint(r.round, racePoints, sprintPoints, scored, running, gap)
         }
         val gaps = points.mapNotNull { p -> p.qualiGap?.let { p.round to it } }
-        FormDriver(code, who.first, who.second, points, running, unknown, gaps.takeIf { it.isNotEmpty() }?.map { it.second }?.average(), gaps.size, slope(gaps))
+        FormDriver(code, who.first, who.second, points, running.takeIf { hasPoints }, unknown,
+            gaps.takeIf { it.isNotEmpty() }?.map { it.second }?.average(), gaps.size, slope(gaps))
     }.sortedWith(compareByDescending<FormDriver> { it.totalPoints }.thenBy { it.code })
-    return SeasonForm(rounds.map { FormRound(it.round, it.name, it.sprint.isNotEmpty(), qualiGaps(it.quali).isNotEmpty()) }, drivers)
+    return SeasonForm(rounds.map { FormRound(it.round, it.name, it.sprintHeld, gapsByRound.getValue(it.round).isNotEmpty()) }, drivers)
 }
 
 /** Active-season inputs straight from the BFF round map; rounds are labelled by the calendar when known. */
-internal fun formInputs(results: Map<Int, com.sana.racedash.data.RoundResults>, names: Map<Int, String>): List<FormInput> =
-    results.map { (round, r) -> FormInput(round, names[round] ?: "Round $round", r.raceResults, r.sprintResults, r.qualiResults) }
+internal fun formInputs(results: Map<Int, com.sana.racedash.data.RoundResults>, calendar: Map<Int, Race>): List<FormInput> =
+    results.map { (round, r) ->
+        val race = calendar[round]
+        FormInput(round, race?.name ?: "Round $round", r.raceResults, r.sprintResults, r.qualiResults,
+            race?.isSprintWeekend == true || r.sprintResults.isNotEmpty())
+    }
