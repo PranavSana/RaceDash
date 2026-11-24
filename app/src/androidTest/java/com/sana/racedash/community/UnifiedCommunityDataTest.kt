@@ -22,7 +22,8 @@ class UnifiedCommunityDataTest {
         ui.waitUntil(15_000) { ui.onAllNodesWithText("Fixture comment 44", substring = true).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Fixture comment 44", substring = true).performScrollTo().assertIsDisplayed()
         ui.onAllNodesWithContentDescription("Upvote comment").onFirst().assertExists()
-        ui.onNodeWithText("Rate this race").assertExists()
+        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Rate this race"))
+        ui.onNodeWithText("Rate this race").assertIsDisplayed()
     }
     @Test fun pausedDiscussionRetainsPagesAndResumesWithTheSelectedSiblingSort() {
         val model = DiscussionViewModel("1998-01-gp", "vote-ui-review")
