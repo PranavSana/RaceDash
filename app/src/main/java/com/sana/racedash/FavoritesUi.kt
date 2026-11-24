@@ -81,7 +81,7 @@ internal fun FavoritesPickerSheet(
             Text(when (slot) { FavoriteSlot.DRIVER_1 -> "Who's your favourite driver?"; FavoriteSlot.DRIVER_2 -> "Add a second driver"; FavoriteSlot.TEAM -> "And your favourite team?" },
                 Modifier.semantics { heading() }, color = RD.ink, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             Caption("Used for My Grid on Home and as the starting point for new driver and team widgets. Stored on this device only.", Modifier.padding(top = 4.dp, bottom = 8.dp), maxLines = 3)
-            LazyColumn(Modifier.heightIn(max = 380.dp).selectableGroup()) {
+            LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 380.dp).selectableGroup()) {
                 items(options, key = { slot.name + it.key }) { option ->
                     val selected = option.key == chosen
                     Row(
