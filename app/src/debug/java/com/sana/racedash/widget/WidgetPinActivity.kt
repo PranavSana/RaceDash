@@ -2,6 +2,7 @@ package com.sana.racedash.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -48,7 +49,7 @@ class WidgetPinActivity : ComponentActivity() {
     private fun pin(selected: WidgetKind) {
         requested = true
         val manager = AppWidgetManager.getInstance(this)
-        if (manager.isRequestPinAppWidgetSupported) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.isRequestPinAppWidgetSupported) {
             manager.requestPinAppWidget(ComponentName(this, packageName + ".widget." + selected.providerName), null, null)
         }
     }

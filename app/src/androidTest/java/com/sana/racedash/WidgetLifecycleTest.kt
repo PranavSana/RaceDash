@@ -4,8 +4,9 @@ import android.Manifest
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
-import androidx.glance.appwidget.AppWidgetId
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
@@ -26,6 +27,8 @@ class WidgetLifecycleTest {
         val host = AppWidgetHost(context, 0x524443)
         val manager = AppWidgetManager.getInstance(context)
         val ids = mutableListOf<Int>()
+        val glance = GlanceAppWidgetManager(context)
+        fun glanceId(id: Int) = checkNotNull(glance.getGlanceIdBy(Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)))
         fun bind(kind: WidgetKind): Int {
             val id = host.allocateAppWidgetId()
             ids += id
@@ -38,7 +41,7 @@ class WidgetLifecycleTest {
             }))
             return id
         }
-        suspend fun selection(id: Int) = getAppWidgetState(context, PreferencesGlanceStateDefinition, AppWidgetId(id))[SELECTED_ENTITY_KEY]
+        suspend fun selection(id: Int) = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId(id))[SELECTED_ENTITY_KEY]
         suspend fun waitFor(message: String, condition: suspend () -> Boolean) {
             val deadline = System.currentTimeMillis() + 20_000
             while (!condition() && System.currentTimeMillis() < deadline) delay(100)
@@ -57,12 +60,12 @@ class WidgetLifecycleTest {
             WidgetPinning.onPinned(context, countdown, WidgetKind.COUNTDOWN, "23")
             assertEquals("ayrton_senna", selection(champion))
             assertEquals("24", selection(countdown))
-            updateAppWidgetState(context, AppWidgetId(first)) { it[SELECTED_ENTITY_KEY] = "first-driver" }
-            updateAppWidgetState(context, AppWidgetId(second)) { it[SELECTED_ENTITY_KEY] = "second-driver" }
-            updateAppWidgetState(context, AppWidgetId(team)) { it[SELECTED_ENTITY_KEY] = "team-selection" }
+            updateAppWidgetState(context, glanceId(first)) { it[SELECTED_ENTITY_KEY] = "first-driver" }
+            updateAppWidgetState(context, glanceId(second)) { it[SELECTED_ENTITY_KEY] = "second-driver" }
+            updateAppWidgetState(context, glanceId(team)) { it[SELECTED_ENTITY_KEY] = "team-selection" }
             assertEquals("first-driver", selection(first))
             assertEquals("second-driver", selection(second))
-            updateAppWidgetState(context, AppWidgetId(first)) { it[SELECTED_ENTITY_KEY] = "changed-driver" }
+            updateAppWidgetState(context, glanceId(first)) { it[SELECTED_ENTITY_KEY] = "changed-driver" }
             assertEquals("second-driver", selection(second))
 
             // The restore callback must migrate same-provider IDs and reject a different provider.
@@ -71,6 +74,13 @@ class WidgetLifecycleTest {
             waitFor("Old selection was not cleared after restore") { selection(first) == null }
             assertEquals("team-selection", selection(team))
             assertEquals("second-driver", selection(second))
+
+            val unbound = host.allocateAppWidgetId().also { ids += it }
+            val afterUnboundRestore = bind(WidgetKind.FAVOURITE_DRIVER)
+            assertNull(manager.getAppWidgetInfo(unbound))
+            updateAppWidgetState(context, glanceId(unbound)) { it[SELECTED_ENTITY_KEY] = "unbound-backup" }
+            DriverSpotlightWidgetReceiver().onRestored(context, intArrayOf(unbound), intArrayOf(afterUnboundRestore))
+            waitFor("Restoring an unbound old ID lost its state") { selection(afterUnboundRestore) == "unbound-backup" }
 
             val restoredState = File(context.filesDir, "datastore/appWidget-$restored.preferences_pb")
             assertTrue("Restored instance did not persist its state", restoredState.exists())

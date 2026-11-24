@@ -9,7 +9,7 @@ import android.content.Intent
 import android.os.Build
 import android.net.Uri
 import java.util.UUID
-import androidx.glance.appwidget.AppWidgetId
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +38,9 @@ object WidgetPinning {
      * in this request until the launcher supplies the newly allocated widget ID.
      */
     fun request(context: Context, kind: WidgetKind, selection: String?): PinOutcome {
-        if (!isSupported(context)) return pinOutcome(supported = false, accepted = false)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !manager(context).isRequestPinAppWidgetSupported) {
+            return PinOutcome.UNSUPPORTED
+        }
         val callbackIntent = Intent(context, WidgetPinnedReceiver::class.java)
             .setData(Uri.parse("racedash-widget-pin://request/${UUID.randomUUID()}"))
             .putExtra(EXTRA_PIN_KIND, kind.key).putExtra(EXTRA_PIN_DEFAULT, selection)
@@ -56,7 +58,7 @@ object WidgetPinning {
     internal suspend fun onPinned(context: Context, appWidgetId: Int, kind: WidgetKind, selection: String?) {
         val info = manager(context).getAppWidgetInfo(appWidgetId) ?: return
         if (kindForProvider(context.packageName, info.provider.className) != kind) return // callback must match the real provider
-        val id = AppWidgetId(appWidgetId)
+        val id = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
         updateAppWidgetState(context, id) { preferences ->
             if (shouldSeedSelection(preferences, kind, selection)) preferences[SELECTED_ENTITY_KEY] = selection!!
         }
