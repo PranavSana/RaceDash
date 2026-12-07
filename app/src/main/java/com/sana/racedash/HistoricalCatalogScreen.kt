@@ -22,7 +22,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 
-class HistoricalCatalogViewModel(private val id: String, private val repository: RaceCatalogRepository) : ViewModel() {
+class HistoricalCatalogViewModel(
+    private val id: String,
+    private val repository: RaceCatalogRepository,
+    private val checkCommunity: Boolean = true
+) : ViewModel() {
     val historical = repository.historical
     private val mutable = MutableStateFlow<Result<CatalogRaceDetail>>(Result.Loading)
     val state = mutable.asStateFlow()
@@ -36,7 +40,9 @@ class HistoricalCatalogViewModel(private val id: String, private val repository:
             mutable.value = Result.Loading
             try {
                 mutable.value = Result.Success(repository.race(id))
-                available.value = communityResult { CommunityRepository().hasCompletedRace(id) }.getOrDefault(false)
+                if (checkCommunity) {
+                    available.value = communityResult { CommunityRepository().hasCompletedRace(id) }.getOrDefault(false)
+                }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { mutable.value = Result.Error("Couldn’t load this race. Check your connection and try again.") }
         }
@@ -44,7 +50,7 @@ class HistoricalCatalogViewModel(private val id: String, private val repository:
 }
 
 @Composable
-fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () -> Unit, onCommunity: (String) -> Unit) {
+fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () -> Unit, onCommunity: ((String) -> Unit)?) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val communityAvailable by viewModel.communityAvailable.collectAsStateWithLifecycle()
     when (val result = state) {
@@ -53,7 +59,7 @@ fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () ->
         is Result.Success -> {
             val detail = result.data
             val race = detail.race
-            val community: (() -> Unit)? = if (race.completed && communityAvailable) ({ onCommunity(race.id) }) else null
+            val community: (() -> Unit)? = if (race.completed && communityAvailable && onCommunity != null) ({ onCommunity(race.id) }) else null
             if (race.meetingKey != null) {
                 HistoricalRaceScreen(viewModel.historical, race.meetingKey, "${race.name} ${race.season}", onBack, community, race)
             } else LegacyRaceDetail(detail, onBack, community)

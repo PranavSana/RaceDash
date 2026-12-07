@@ -27,11 +27,11 @@ private val ticketDate = DateTimeFormatter.ofPattern("d MMMM")
 @Composable
 internal fun FeaturedRaceTicket(race: ArchiveRace, onClick: () -> Unit) {
     RDCard(Modifier.fillMaxWidth().testTag("community-feature-ticket").clickable(
-        role = Role.Button, onClickLabel = "Open race results", onClick = rememberHapticClick(onClick = onClick)
+        role = Role.Button, onClickLabel = "Open Grand Prix in Community", onClick = rememberHapticClick(onClick = onClick)
     )) {
         BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)) {
             val inlineArt = race.outlineKey != null && maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.4f
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(race.identity.season.toString(), color = RD.ink, style = MaterialTheme.typography.displayMedium)
@@ -39,7 +39,7 @@ internal fun FeaturedRaceTicket(race: ArchiveRace, onClick: () -> Unit) {
                         color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
                 }
                 if (inlineArt) {
-                    RDCircuit(checkNotNull(race.outlineKey), Modifier.width(146.dp).height(84.dp).clearAndSetSemantics {})
+                    RDCircuit(checkNotNull(race.outlineKey), Modifier.width(146.dp).height(78.dp).clearAndSetSemantics {})
                 }
             }
         }
@@ -49,7 +49,7 @@ internal fun FeaturedRaceTicket(race: ArchiveRace, onClick: () -> Unit) {
             Text(race.name, style = MaterialTheme.typography.headlineMedium, color = RD.ink)
             Caption(race.circuit, color = RD.secondary, maxLines = Int.MAX_VALUE)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Race results", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                Text("Open in Community", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary)
                 CommunityArrow()
             }
@@ -62,7 +62,7 @@ internal fun RaceTicket(race: ArchiveRace, note: String? = null, onClick: () -> 
     HorizontalDivider(color = RD.hair)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(
-            role = Role.Button, onClickLabel = "Open race results", onClick = rememberHapticClick(onClick = onClick)
+            role = Role.Button, onClickLabel = "Open Grand Prix in Community", onClick = rememberHapticClick(onClick = onClick)
         ).padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
     ) {

@@ -14,19 +14,35 @@ import com.sana.racedash.DeepLinkTarget
 import com.sana.racedash.data.RaceIdentity
 import com.sana.racedash.ui.share.shareText
 
+private const val ARCHIVE_TICKET_ORIGIN = "archiveTicket"
+internal const val ARCHIVE_RESULTS_ORIGIN = "fromCommunity"
+
+internal fun NavController.openCommunityArchiveRace(id: String) {
+    navigate("community_race/$id?$ARCHIVE_TICKET_ORIGIN=true") { launchSingleTop = true }
+}
+
 internal fun NavGraphBuilder.communityDestinations(
     navController: NavController,
     accountViewModel: AccountViewModel,
     discover: CommunityDiscoverViewModel,
+    retryArchive: () -> Unit,
     openRaceResults: (String) -> Unit,
     raceName: (RaceIdentity) -> String
 ) {
-    composable("community_race/{communityId}", arguments = listOf(navArgument("communityId") { type = NavType.StringType })) { back ->
+    composable("community_race/{communityId}?$ARCHIVE_TICKET_ORIGIN={$ARCHIVE_TICKET_ORIGIN}", arguments = listOf(
+        navArgument("communityId") { type = NavType.StringType },
+        navArgument(ARCHIVE_TICKET_ORIGIN) { type = NavType.BoolType; defaultValue = false }
+    )) { back ->
         val raceId = back.arguments?.getString("communityId") ?: return@composable
         val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
         val context = LocalContext.current
+        val fromArchive = back.arguments?.getBoolean(ARCHIVE_TICKET_ORIGIN) == true
+        val archivedResults: (() -> Unit)? = if (fromArchive) ({
+            navController.navigate("catalog_race/$raceId?$ARCHIVE_RESULTS_ORIGIN=true") { launchSingleTop = true }
+        }) else null
         RaceCommunityScreen(communityViewModel, accountViewModel,
-            onRaceDetails = { openRaceResults(raceId) },
+            onRaceDetails = archivedResults ?: { openRaceResults(raceId) },
+            onArchivedResultsFallback = archivedResults,
             onShare = RaceIdentity.parse(raceId)?.let { identity ->
                 { shareText(context, DeepLink.shareText(DeepLinkTarget.Community(identity), raceName(identity))) }
             },
@@ -44,8 +60,8 @@ internal fun NavGraphBuilder.communityDestinations(
         val id = back.arguments?.getString("listId")
         val archive by discover.archive.collectAsStateWithLifecycle()
         CommunityCollectionScreen(
-            CommunityEditorial.entries.firstOrNull { it.id == id }, archive, discover::retryArchive,
-            onBack = { navController.popBackStack() }, onRace = openRaceResults
+            CommunityEditorial.entries.firstOrNull { it.id == id }, archive, retryArchive,
+            onBack = { navController.popBackStack() }, onRace = navController::openCommunityArchiveRace
         )
     }
 }

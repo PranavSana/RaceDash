@@ -34,7 +34,7 @@ class CommunityDiscoverLayoutTest {
     private val date = LocalDate.of(2022, 11, 20)
     private val name = "British Grand Prix at Silverstone International Circuit"
     private val race = ArchiveRace(RaceIdentity(1950, 1), name, LocalDate.of(1950, 5, 13),
-        "Silverstone Circuit", "Silverstone", true, emptyList())
+        "Silverstone Circuit", "Silverstone", true, listOf("farina" to "Nino Farina"))
     private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
     @Test fun loadingEmptyAndRetryStayReachableWithoutEmptySocialShelves() {
@@ -74,6 +74,7 @@ class CommunityDiscoverLayoutTest {
         }
         ui.onNode(hasText("On this day") and heading).assertIsDisplayed()
         assertNoOverflow(name)
+        ui.onNodeWithText("Farina", substring = true).assertDoesNotExist()
         ui.onNodeWithTag("community-feature-ticket").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(race.id, openedRace)
         CommunityNavigationTest.captureScreen("anniversary-360-font200")
@@ -81,6 +82,8 @@ class CommunityDiscoverLayoutTest {
         ui.onNodeWithText("Classic races").performClick()
         ui.onNode(hasText("Classic races") and heading).assertIsDisplayed()
         assertNoOverflow(name)
+        ui.onNodeWithText("The inaugural World Championship round at Silverstone.").assertIsDisplayed()
+        ui.onNodeWithText("Farina", substring = true).assertDoesNotExist()
         CommunityNavigationTest.captureScreen("collection-360-font200")
     }
 
@@ -101,6 +104,26 @@ class CommunityDiscoverLayoutTest {
         assertEquals(rated.id, openedRace)
         ui.onNodeWithText("Browse ratings").assertHeightIsAtLeast(48.dp).performClick()
         assertTrue(openedRatings)
+    }
+
+    @Test fun lateRankingsStayBelowTheCollectionShelfAndStaleRowsAreLabelled() {
+        val ranked = CommunityRace(CatalogRace(RaceIdentity(2022, 22), "Abu Dhabi Grand Prix", date,
+            CatalogCircuit(null, "Yas Marina Circuit", "Abu Dhabi", "UAE"), RaceCatalogSource.KAGGLE_LEGACY, true),
+            0, 4.8, 4, 0)
+        val state = mutableStateOf(DiscoverRankings())
+        val collection = CommunityCollection(CommunityEditorial.TITLE_DECIDERS, listOf(race))
+        val archive = Result.Success(CommunityArchive(false, emptyList(), listOf(collection)))
+        ui.setContent {
+            themed {
+                CommunityDiscover(archive, state.value.races, 2022, {}, {}, {}, {}, {}, {}, rankingsStale = state.value.stale)
+            }
+        }
+        val shelf = ui.onNode(hasText("Collections") and heading)
+        val originalTop = shelf.getBoundsInRoot().top
+        ui.onNodeWithText("Reveals race outcomes").assertIsDisplayed()
+        ui.runOnIdle { state.value = DiscoverRankings(listOf(ranked), stale = true) }
+        assertEquals(originalTop, shelf.getBoundsInRoot().top)
+        ui.onNodeWithText("Showing earlier ratings").assertIsDisplayed()
     }
 
     @Test fun allFiveBottomNavigationLabelsFitAt360dpAndTwoHundredPercent() {

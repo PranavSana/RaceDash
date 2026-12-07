@@ -20,7 +20,14 @@ import com.sana.racedash.ui.components.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: AccountViewModel, onBack: () -> Unit, onRaceDetails: (() -> Unit)? = null, onShare: (() -> Unit)? = null) {
+fun RaceCommunityScreen(
+    viewModel: RaceCommunityViewModel,
+    accountViewModel: AccountViewModel,
+    onBack: () -> Unit,
+    onRaceDetails: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
+    onArchivedResultsFallback: (() -> Unit)? = null
+) {
     val observedState by viewModel.state.collectAsStateWithLifecycle()
     val observedAccount by accountViewModel.state.collectAsStateWithLifecycle()
     // Lazy content must use the same snapshot as its prepared thread controllers.
@@ -57,11 +64,17 @@ fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: Acc
         RDTopBar("Community", onBack, onShare = onShare, shareLabel = "Share Community")
         when (val result = state.race) {
             CommunityLoad.Loading -> CommunityLoading()
-            is CommunityLoad.Failed -> CommunityError(result.message) { viewModel.start(account.uid) }
+            is CommunityLoad.Failed -> {
+                CommunityError(result.message) { viewModel.start(account.uid) }
+                onArchivedResultsFallback?.let { ArchivedResultsFallback(it) }
+            }
             is CommunityLoad.Ready -> {
                 val race = result.value
-                if (race == null || !race.completed) RDState("Grand Prix unavailable", "This race has no community page available.")
-                else {
+                if (race == null || !race.completed) {
+                    val detail = if (result.fromCache) "Connect to load the Community page." else "This race has no Community page available."
+                    RDState("Community unavailable", detail)
+                    onArchivedResultsFallback?.let { ArchivedResultsFallback(it) }
+                } else {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                             item("race-header", contentType = "race-header") { CommunityRaceHeader(race, onRaceDetails); CacheNotice(result.fromCache) }
@@ -133,6 +146,14 @@ fun RaceCommunityScreen(viewModel: RaceCommunityViewModel, accountViewModel: Acc
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ArchivedResultsFallback(onOpen: () -> Unit) {
+    TextButton(onClick = rememberHapticClick(onClick = onOpen),
+        modifier = Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp)) {
+        Text("View race results")
     }
 }
 

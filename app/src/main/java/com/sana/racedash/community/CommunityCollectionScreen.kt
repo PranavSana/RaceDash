@@ -27,7 +27,7 @@ internal fun CommunityCollectionScreen(
     onRace: (String) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("Collections", onBack)
+        RDTopBar(editorial?.title ?: "Collections", onBack)
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = 720.dp).fillMaxSize().testTag("community-collection-list"),
@@ -43,13 +43,13 @@ internal fun CommunityCollectionScreen(
                         } else {
                             item("collection-intro", contentType = "intro") {
                                 Column(Modifier.padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    RDDisplay(collection.editorial.title, size = 42)
+                                    CommunityHeading(collection.editorial.title, style = MaterialTheme.typography.displayMedium)
                                     Text(collection.editorial.description, color = RD.secondary, style = MaterialTheme.typography.bodyLarge)
-                                    val first = collection.races.first().identity.season
-                                    val last = collection.races.last().identity.season
-                                    val range = if (first == last) first.toString() else "$first–$last"
-                                    val count = if (collection.races.size == 1) "1 Grand Prix" else "${collection.races.size} Grands Prix"
-                                    Text("$range · $count", color = RD.secondary, style = MaterialTheme.typography.labelLarge)
+                                    Text(collection.summary, color = RD.secondary, style = MaterialTheme.typography.labelLarge)
+                                    if (collection.editorial.revealsOutcome) {
+                                        Text("This collection reveals race outcomes.", color = RD.secondary,
+                                            style = MaterialTheme.typography.bodyMedium)
+                                    }
                                 }
                             }
                             items(collection.races, key = { it.id }, contentType = { "race-ticket" }) { race ->

@@ -1,5 +1,6 @@
 package com.sana.racedash.community
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,9 +20,20 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sana.racedash.data.RaceCatalogRepository
@@ -38,7 +50,8 @@ internal fun CommunityHome(
     tabState: SaveableStateHolder,
     discover: CommunityDiscoverViewModel,
     catalog: RaceCatalogRepository,
-    onRaceResults: (String) -> Unit,
+    onRetryArchive: () -> Unit,
+    onArchiveRace: (String) -> Unit,
     onRaceCommunity: (String) -> Unit,
     onCollection: (String) -> Unit
 ) {
@@ -55,17 +68,27 @@ internal fun CommunityHome(
                     val archive by discover.archive.collectAsStateWithLifecycle()
                     val rankings by discover.rankings.collectAsStateWithLifecycle()
                     var lastRandomId by rememberSaveable { mutableStateOf<String?>(null) }
-                    CommunityLifecycle(discover::loadDiscover, stop = {})
+                    val lifecycle = LocalLifecycleOwner.current.lifecycle
+                    DisposableEffect(lifecycle, discover) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_START) discover.loadDiscover()
+                        }
+                        lifecycle.addObserver(observer)
+                        onDispose { lifecycle.removeObserver(observer) }
+                    }
                     CommunityDiscover(
-                        archive, rankings, discover.season, discover::retryArchive,
-                        onRaceResults, onRaceCommunity, onCollection,
+                        archive, rankings.races, discover.season, onRetryArchive,
+                        onArchiveRace, onRaceCommunity, onCollection,
                         onRatings = { onTab(CommunityTab.RATINGS) },
                         onRandomClassic = {
-                            discover.randomClassic(lastRandomId)?.let { id ->
-                                lastRandomId = id
-                                onRaceResults(id)
+                            (archive as? Result.Success)?.data?.let { snapshot ->
+                                discover.randomClassic(snapshot, lastRandomId)?.let { id ->
+                                    lastRandomId = id
+                                    onArchiveRace(id)
+                                }
                             }
-                        }
+                        },
+                        rankingsStale = rankings.stale
                     )
                 }
                 CommunityTab.RATINGS -> {
@@ -83,11 +106,12 @@ internal fun CommunityDiscover(
     rankings: List<CommunityRace>,
     season: Int,
     onRetry: () -> Unit,
-    onRaceResults: (String) -> Unit,
+    onArchiveRace: (String) -> Unit,
     onRaceCommunity: (String) -> Unit,
     onCollection: (String) -> Unit,
     onRatings: () -> Unit,
-    onRandomClassic: () -> Unit
+    onRandomClassic: () -> Unit,
+    rankingsStale: Boolean = false
 ) {
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyColumn(
@@ -104,36 +128,22 @@ internal fun CommunityDiscover(
                         item("daily-feature", contentType = "feature") {
                             val heading = if (data.anniversary) "On this day" else "From the archive"
                             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                RDDisplay(heading, size = 38)
-                                FeaturedRaceTicket(feature) { onRaceResults(feature.id) }
+                                CommunityHeading(heading, style = MaterialTheme.typography.displaySmall)
+                                FeaturedRaceTicket(feature) { onArchiveRace(feature.id) }
                             }
                         }
                         if (data.anniversary && data.daily.size > 1) {
                             item("more-anniversaries") {
                                 val date = feature.date.format(DateTimeFormatter.ofPattern("d MMMM"))
-                                RDDisplay("Also on $date", Modifier.padding(top = 16.dp, bottom = 6.dp), size = 22)
+                                CommunityHeading("Also on $date", Modifier.padding(top = 16.dp, bottom = 6.dp), MaterialTheme.typography.titleLarge)
                             }
                             items(data.daily.drop(1), key = { "day-${it.id}" }, contentType = { "race-ticket" }) { race ->
-                                RaceTicket(race) { onRaceResults(race.id) }
+                                RaceTicket(race) { onArchiveRace(race.id) }
                             }
                         }
                     } else if (data.collections.isEmpty()) {
                         item("archive-empty") { RDState("No archived races", "You can still browse Community ratings.") }
                     }
-                    if (data.collections.any { it.editorial == CommunityEditorial.CLASSICS }) {
-                        item("random-classic") { RandomClassic(onRandomClassic) }
-                    }
-                }
-            }
-
-            if (rankings.isNotEmpty()) {
-                item("top-rated-heading") { DiscoverHeading("Top rated in $season") }
-                itemsIndexed(rankings, key = { _, race -> "rated-${race.id}" }, contentType = { _, _ -> "ranking" }) { index, race ->
-                    RankingRow(index + 1, race, compact = true) { onRaceCommunity(race.id) }
-                }
-                item("more-ratings") {
-                    TextButton(onClick = rememberHapticClick(onClick = onRatings), modifier = Modifier.heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 0.dp)) { Text("Browse ratings") }
                 }
             }
 
@@ -144,6 +154,26 @@ internal fun CommunityDiscover(
                     CollectionLink(collection) { onCollection(collection.editorial.id) }
                 }
                 item("collections-end") { HorizontalDivider(color = RD.hair) }
+                if (collections.any { it.editorial == CommunityEditorial.CLASSICS }) {
+                    item("random-classic") { RandomClassic(onRandomClassic) }
+                }
+            }
+
+            if (rankings.isNotEmpty()) {
+                item("top-rated-heading") {
+                    DiscoverHeading("Top rated in $season")
+                    if (rankingsStale) {
+                        Text("Showing earlier ratings", Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.bodyMedium, color = RD.secondary)
+                    }
+                }
+                itemsIndexed(rankings, key = { _, race -> "rated-${race.id}" }, contentType = { _, _ -> "ranking" }) { index, race ->
+                    RankingRow(index + 1, race, compact = true) { onRaceCommunity(race.id) }
+                }
+                item("more-ratings") {
+                    TextButton(onClick = rememberHapticClick(onClick = onRatings), modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 0.dp)) { Text("Browse ratings") }
+                }
             }
         }
     }
@@ -151,7 +181,7 @@ internal fun CommunityDiscover(
 
 @Composable
 private fun DiscoverHeading(title: String) {
-    RDDisplay(title, Modifier.padding(top = 26.dp, bottom = 12.dp), size = 30)
+    CommunityHeading(title, Modifier.padding(top = 26.dp, bottom = 12.dp), MaterialTheme.typography.headlineMedium)
 }
 
 @Composable
@@ -171,18 +201,46 @@ private fun RandomClassic(onClick: () -> Unit) {
 }
 
 @Composable
+internal fun CommunityHeading(title: String, modifier: Modifier = Modifier, style: TextStyle) {
+    Text(title, modifier.semantics { heading() }, style = style, color = RD.ink)
+}
+
+@Composable
 private fun CollectionLink(collection: CommunityCollection, onClick: () -> Unit) {
     HorizontalDivider(color = RD.hair)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = rememberHapticClick(onClick = onClick))
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(collection.editorial.title, style = MaterialTheme.typography.titleLarge, color = RD.ink)
-            Text(collection.editorial.description, style = MaterialTheme.typography.bodyMedium, color = RD.secondary)
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(
+        role = Role.Button, onClickLabel = "Open collection", onClick = rememberHapticClick(onClick = onClick)
+    ).padding(vertical = 14.dp)) {
+        val showTimeline = maxWidth >= 320.dp && LocalDensity.current.fontScale < 1.4f
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(collection.editorial.title, style = MaterialTheme.typography.titleLarge, color = RD.ink)
+                Text(collection.summary, style = MaterialTheme.typography.bodyMedium, color = RD.secondary)
+                if (collection.editorial.revealsOutcome) {
+                    Text("Reveals race outcomes", style = MaterialTheme.typography.bodySmall, color = RD.secondary)
+                }
+            }
+            if (showTimeline) CollectionTimeline(collection)
+            CommunityArrow()
         }
-        CommunityArrow()
+    }
+}
+
+/** Each mark represents one season in the collection. The spoken summary carries the range. */
+@Composable
+private fun CollectionTimeline(collection: CommunityCollection) {
+    val rail = RD.hair
+    val mark = MaterialTheme.colorScheme.primary.copy(alpha = .75f)
+    Canvas(Modifier.width(64.dp).height(25.dp)) {
+        val middle = size.height / 2f
+        val first = collection.firstSeason
+        val span = (collection.lastSeason - first).coerceAtLeast(1)
+        drawLine(rail, Offset(0f, middle), Offset(size.width, middle), strokeWidth = 1.dp.toPx())
+        collection.races.distinctBy { it.identity.season }.forEach { race ->
+            val x = 2.dp.toPx() + (size.width - 4.dp.toPx()) * (race.identity.season - first) / span
+            drawLine(mark, Offset(x, middle - 5.dp.toPx()), Offset(x, middle + 5.dp.toPx()),
+                strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+        }
     }
 }
 

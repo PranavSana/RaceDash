@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.auth.FirebaseAuth
 import com.sana.racedash.legal.LegalDocuments
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
@@ -192,19 +193,31 @@ class CommunityNavigationTest {
         ui.onNodeWithTag("community-collection-list").assertIsDisplayed()
         capture("collection-classics")
         ui.onNodeWithText("British Grand Prix").performClick()
-        waitText("Community rating")
-        ui.onNodeWithText("Community rating").performClick()
         waitText("Rate this race")
+        tab("Community").assertIsSelected()
         capture("archive-community-page")
+        ui.onNodeWithText("Race details").performClick()
+        waitText("Podium")
+        tab("Community").assertIsSelected()
         ui.onNodeWithContentDescription("Back").performClick()
-        waitText("Community rating")
+        waitText("Rate this race")
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithTag("community-collection-list").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
         communityTab("Discover").assertIsSelected()
+        list.performScrollToNode(hasTestTag("community-feature-ticket"))
+        ui.onNodeWithTag("community-feature-ticket").performClick()
+        waitText("Race details")
+        tab("Community").assertIsSelected()
+        ui.onNodeWithContentDescription("Back").performClick()
+        communityTab("Discover").assertIsSelected()
         list.performScrollToNode(hasText("Pick a random classic"))
         ui.onNodeWithText("Pick a random classic").performClick()
-        waitText("Podium")
+        ui.waitUntil(20_000) {
+            ui.onAllNodesWithText("Race details").fetchSemanticsNodes(false).isNotEmpty() ||
+                ui.onAllNodesWithText("View race results").fetchSemanticsNodes(false).isNotEmpty()
+        }
+        tab("Community").assertIsSelected()
         ui.onNodeWithContentDescription("Back").performClick()
         communityTab("Ratings").performClick()
         waitText("Race ratings")
@@ -215,6 +228,31 @@ class CommunityNavigationTest {
         communityTab("Ratings").assertIsSelected()
         ui.activityRule.scenario.recreate()
         ui.waitUntil(10_000) { runCatching { communityTab("Ratings").assertIsSelected() }.isSuccess }
+    }
+
+    @Test fun unlistedArchiveRaceOffersResultsAndPreservesCommunitySelection() {
+        // The review fixture omits this public projection and keeps the bundled catalog race.
+        assumeTrue(InstrumentationRegistry.getArguments().getString("unlistedArchiveFixture") == "true")
+        tab("Community").performClick()
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("community-feature-ticket").fetchSemanticsNodes(false).isNotEmpty() }
+        val discover = ui.onNodeWithTag("community-discover-list")
+        discover.performScrollToNode(hasText("Classic races"))
+        ui.onNodeWithText("Classic races").performClick()
+        val collection = ui.onNodeWithTag("community-collection-list")
+        collection.performScrollToNode(hasText("Italian Grand Prix"))
+        ui.onAllNodesWithText("Italian Grand Prix").onFirst().performClick()
+        waitText("View race results")
+        tab("Community").assertIsSelected()
+        ui.onNodeWithText("Podium").assertDoesNotExist()
+        capture("unlisted-race-fallback")
+        ui.onNodeWithText("View race results").performClick()
+        waitText("Podium")
+        tab("Community").assertIsSelected()
+        capture("unlisted-race-results")
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitText("View race results")
+        ui.onNodeWithContentDescription("Back").performClick()
+        collection.assertIsDisplayed()
     }
 
     @Test fun ratingsTabRemainsSelectedWhenEmulatorRotates() {

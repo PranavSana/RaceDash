@@ -101,9 +101,11 @@ class MainActivity : ComponentActivity() {
 
 enum class BottomTab { HOME, RACES, DRIVERS, TEAMS, COMMUNITY }
 
-internal fun highlightedBottomTab(route: String, selected: BottomTab, settings: BottomTab): BottomTab = when {
+internal fun highlightedBottomTab(
+    route: String, selected: BottomTab, settings: BottomTab, fromCommunity: Boolean = false
+): BottomTab = when {
     route == "settings" || route.startsWith("legal/") -> settings
-    route.startsWith("community_") -> BottomTab.COMMUNITY
+    route.startsWith("community_") || fromCommunity -> BottomTab.COMMUNITY
     route.startsWith("race_") || route.startsWith("session_") || route.startsWith("history_") || route.startsWith("catalog_race") -> BottomTab.RACES
     route == "head_to_head" -> BottomTab.DRIVERS
     else -> selected
@@ -197,7 +199,7 @@ fun App(
     var selectedTab by rememberSaveable { mutableStateOf(BottomTab.HOME) }
     var communityTab by rememberSaveable { mutableStateOf(CommunityTab.DISCOVER) }
     val discoverViewModel: CommunityDiscoverViewModel = viewModel(factory = communityFactory {
-        CommunityDiscoverViewModel(discoveryViewModel, dashboardViewModel.raceCatalog.activeSeason)
+        CommunityDiscoverViewModel(discoveryViewModel.archive, dashboardViewModel.raceCatalog.activeSeason)
     })
     val profileScope = rememberCoroutineScope()
     val profileMessages = remember { SnackbarHostState() }
@@ -270,7 +272,10 @@ fun App(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: "home"
     var settingsSection by remember { mutableStateOf(BottomTab.HOME) }
-    val highlightedTab = highlightedBottomTab(currentRoute, selectedTab, settingsSection)
+    val highlightedTab = highlightedBottomTab(
+        currentRoute, selectedTab, settingsSection,
+        fromCommunity = navBackStackEntry?.arguments?.getBoolean(ARCHIVE_RESULTS_ORIGIN) == true
+    )
 
     CompositionLocalProvider(
         LocalRDSettings provides { settingsSection = highlightedTab; navController.navigate("settings") { launchSingleTop = true } },
@@ -319,7 +324,8 @@ fun App(
                             BottomTab.COMMUNITY -> CommunityHome(
                                 tab = communityTab, onTab = { communityTab = it }, tabState = communityTabState,
                                 discover = discoverViewModel, catalog = dashboardViewModel.raceCatalog,
-                                onRaceResults = ::openCatalogRace,
+                                onRetryArchive = discoveryViewModel::load,
+                                onArchiveRace = navController::openCommunityArchiveRace,
                                 onRaceCommunity = { navController.navigate("community_race/$it") { launchSingleTop = true } },
                                 onCollection = { navController.navigate("community_list/$it") { launchSingleTop = true } }
                             )
@@ -335,7 +341,7 @@ fun App(
         composable("legal/{document}", arguments = listOf(navArgument("document") { type = NavType.StringType })) { back ->
             LegalDocumentScreen(back.arguments?.getString("document").orEmpty(), accountViewModel) { navController.popBackStack() }
         }
-        communityDestinations(navController, accountViewModel, discoverViewModel, ::openCatalogRace) { identity ->
+        communityDestinations(navController, accountViewModel, discoverViewModel, discoveryViewModel::load, ::openCatalogRace) { identity ->
             races.firstOrNull { identity.season == dashboardViewModel.raceCatalog.activeSeason && it.round == identity.round }?.name.orEmpty()
         }
 
@@ -388,11 +394,17 @@ fun App(
             }
         }
 
-        composable("catalog_race/{canonicalId}", arguments = listOf(navArgument("canonicalId") { type = NavType.StringType })) { back ->
+        composable("catalog_race/{canonicalId}?$ARCHIVE_RESULTS_ORIGIN={$ARCHIVE_RESULTS_ORIGIN}", arguments = listOf(
+            navArgument("canonicalId") { type = NavType.StringType },
+            navArgument(ARCHIVE_RESULTS_ORIGIN) { type = NavType.BoolType; defaultValue = false }
+        )) { back ->
             val id = back.arguments?.getString("canonicalId") ?: return@composable
-            val historical: HistoricalCatalogViewModel = viewModel(factory = communityFactory { HistoricalCatalogViewModel(id, dashboardViewModel.raceCatalog) })
+            val fromCommunity = back.arguments?.getBoolean(ARCHIVE_RESULTS_ORIGIN) == true
+            val historical: HistoricalCatalogViewModel = viewModel(factory = communityFactory {
+                HistoricalCatalogViewModel(id, dashboardViewModel.raceCatalog, checkCommunity = !fromCommunity)
+            })
             HistoricalCatalogScreen(historical, onBack = { navController.popBackStack() },
-                onCommunity = { navController.navigate("community_race/$it") })
+                onCommunity = if (fromCommunity) null else { raceId -> navController.navigate("community_race/$raceId") })
         }
 
         /* ── HISTORICAL RACE ── */
