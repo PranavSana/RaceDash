@@ -26,6 +26,8 @@ import com.sana.racedash.ui.components.*
 @Composable
 fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val tracking = LocalTracking.current
+    val visibleRaces = state.races.filterNot { tracking?.obscured(it.id) == true }
     val currentYear = state.seasons.firstOrNull()
     val mode = when { state.period.season != null -> 1; state.period.decade != null -> 2; else -> 0 }
     Column(Modifier.fillMaxSize()) {
@@ -70,7 +72,10 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
                         Caption("No Community rankings are available for ${state.period.label.lowercase()}. Try another period.", maxLines = Int.MAX_VALUE)
                     }
                 }
-                itemsIndexed(state.races, key = { _, race -> race.id }) { index, race -> RankingRow(index + 1, race) { onRace(race.id) } }
+                if (visibleRaces.size < state.races.size) item("ratings-spoilers") {
+                    Caption("Spoiler protection hides some race ratings.", maxLines = Int.MAX_VALUE)
+                }
+                itemsIndexed(visibleRaces, key = { _, race -> race.id }) { index, race -> RankingRow(index + 1, race) { onRace(race.id) } }
                 if (state.loading) item { CommunityLoading() }
                 if (state.more && !state.loading) item { PillButton("Load more races", viewModel::more, Modifier.fillMaxWidth().padding(top = 12.dp), primary = false) }
             }

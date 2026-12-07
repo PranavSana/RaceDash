@@ -11,7 +11,7 @@ import kotlinx.coroutines.tasks.await
 data class PrivateCommunityAccount(
     val termsVersion: String = "", val guidelinesVersion: String = "",
     val suspended: Boolean = false, val deleting: Boolean = false,
-    val blocked: Map<String, String> = emptyMap()
+    val blocked: Map<String, String> = emptyMap(), val exists: Boolean = false
 )
 
 class CommunitySafetyRepository {
@@ -23,7 +23,7 @@ class CommunitySafetyRepository {
                 if (error != null) trySend(kotlin.Result.failure(error))
                 else if (d != null) trySend(kotlin.Result.success(PrivateCommunityAccount(
                     d.getString("termsVersion").orEmpty(), d.getString("guidelinesVersion").orEmpty(),
-                    d.getBoolean("suspended") == true, d.getBoolean("deleting") == true)))
+                    d.getBoolean("suspended") == true, d.getBoolean("deleting") == true, exists = d.exists())))
             }
             awaitClose { registration.remove() }
         },

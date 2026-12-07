@@ -109,6 +109,22 @@ def deleteRaceDashAccount(req: https_fn.CallableRequest):
 
 
 @https_fn.on_call()
+def prepareRaceTracking(req: https_fn.CallableRequest):
+    uid = authenticated(req)
+    if req.data:
+        invalid("No tracking data is needed for setup.")
+
+    @firestore.transactional
+    def prepare(tx):
+        account = require_account(STORE, tx, uid, allow_new=True)
+        if not account:
+            tx.set(account_ref(STORE, uid), {"createdAt": firestore.SERVER_TIMESTAMP}, merge=True)
+        return {"ready": True}
+
+    return prepare(STORE.transaction())
+
+
+@https_fn.on_call()
 def writeRaceCommunity(req: https_fn.CallableRequest):
     uid = authenticated(req)
     data = req.data

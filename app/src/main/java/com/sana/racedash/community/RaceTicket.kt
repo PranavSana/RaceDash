@@ -3,6 +3,9 @@ package com.sana.racedash.community
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,10 +28,11 @@ import java.time.format.DateTimeFormatter
 private val ticketDate = DateTimeFormatter.ofPattern("d MMMM")
 
 @Composable
-internal fun FeaturedRaceTicket(race: ArchiveRace, onClick: () -> Unit) {
-    RDCard(Modifier.fillMaxWidth().testTag("community-feature-ticket").clickable(
+internal fun FeaturedRaceTicket(race: ArchiveRace, onClick: (() -> Unit)?) {
+    val action = if (onClick == null) Modifier else Modifier.clickable(
         role = Role.Button, onClickLabel = "Open Grand Prix in Community", onClick = rememberHapticClick(onClick = onClick)
-    )) {
+    )
+    RDCard(Modifier.fillMaxWidth().testTag("community-feature-ticket").then(action)) {
         BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)) {
             val inlineArt = race.outlineKey != null && maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.4f
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
@@ -48,7 +52,7 @@ internal fun FeaturedRaceTicket(race: ArchiveRace, onClick: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(race.name, style = MaterialTheme.typography.headlineMedium, color = RD.ink)
             Caption(race.circuit, color = RD.secondary, maxLines = Int.MAX_VALUE)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (onClick != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Open in Community", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary)
                 CommunityArrow()
@@ -58,7 +62,7 @@ internal fun FeaturedRaceTicket(race: ArchiveRace, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun RaceTicket(race: ArchiveRace, note: String? = null, onClick: () -> Unit) {
+internal fun RaceTicket(race: ArchiveRace, note: String? = null, watched: Boolean = false, onClick: () -> Unit) {
     HorizontalDivider(color = RD.hair)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(
@@ -74,6 +78,10 @@ internal fun RaceTicket(race: ArchiveRace, note: String? = null, onClick: () -> 
             Text(race.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = RD.ink)
             Caption(race.circuit, color = RD.secondary, maxLines = Int.MAX_VALUE)
             if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = RD.secondary)
+            if (watched) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(Icons.Outlined.CheckCircle, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                Caption("Watched", maxLines = Int.MAX_VALUE)
+            }
         }
         CommunityArrow()
     }

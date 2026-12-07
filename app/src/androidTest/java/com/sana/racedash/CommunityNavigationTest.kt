@@ -23,8 +23,8 @@ import android.graphics.Bitmap
 /** Real app navigation; every Firebase transport is redirected before Activity construction. */
 class CommunityNavigationTest {
     companion object {
-        fun captureScreen(name: String) {
-            if (InstrumentationRegistry.getArguments().getString("visual") != "true") return
+        fun captureScreen(name: String, enabled: Boolean = InstrumentationRegistry.getArguments().getString("visual") == "true") {
+            if (!enabled) return
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             instrumentation.waitForIdleSync()
             android.os.SystemClock.sleep(500)
@@ -181,8 +181,8 @@ class CommunityNavigationTest {
     @Test fun discoverCollectionsRoundTripAndTabSelectionSurvivesRecreation() {
         tab("Community").performClick()
         communityTab("Discover").assertIsSelected()
-        ui.onNodeWithText("Diary").assertDoesNotExist()
-        ui.onNodeWithText("You").assertDoesNotExist()
+        communityTab("Diary").assertIsNotSelected()
+        communityTab("You").assertIsNotSelected()
         ui.waitUntil(20_000) { ui.onAllNodesWithTag("community-feature-ticket").fetchSemanticsNodes().isNotEmpty() }
         capture("discover")
         val list = ui.onNodeWithTag("community-discover-list")

@@ -346,6 +346,12 @@ def test_delete_account_actual_flow_survives_interruption_and_retries(user, race
     call('communitySafety', b, action='report', targetType='review',targetUid=a['uid'],raceId=ref.id,reviewId=review.id,reason='spam')
     change_content(store, review, 'hide', operator='Test', reason='Test')
     assert archive_ref(store, review).get().exists
+    account = store.collection("communityAccounts").document(a["uid"])
+    batch = store.batch()
+    for i in range(27):
+        batch.set(account.collection("viewings").document(str(i)), {"raceId": ref.id, "note": "Private viewing"})
+    batch.set(account.collection("watchLater").document(ref.id), {"addedAt": firestore.SERVER_TIMESTAMP})
+    batch.commit()
     assert call('deleteRaceDashAccount', a, confirm=True) == {'pending':True}
     assert call('deleteRaceDashAccount', a, confirm=True) == {'pending':True}
     with rejected('FAILED_PRECONDITION'): rating(a)
@@ -367,6 +373,8 @@ def test_delete_account_actual_flow_survives_interruption_and_retries(user, race
         retry_deletion(store,a['uid'])
         continue_deletion(store,a['uid'])
     assert not job.get().exists, phases
+    assert phases.count('viewings') >= 3
+    assert phases.count('watchLater') >= 2
     assert phases.count('comments') >= 3  # 28 authored comments require two bounded pages plus phase advancement
     for _ in range(2): continue_deletion(store,a['uid'])
     with pytest.raises(auth.UserNotFoundError): auth.get_user(a['uid'])
@@ -384,7 +392,7 @@ def test_delete_account_actual_flow_survives_interruption_and_retries(user, race
             assert (value['text'],value['username'],value['authorUid'],value['deleted']) == ('','','',True)
     erased = review.get().to_dict()
     assert (erased['reviewText'],erased['username'],erased['authorUid']) == ('','','')
-    for group in ('ratings','blocks'):
+    for group in ('ratings','blocks','viewings','watchLater'):
         assert not list(store.document(f'communityAccounts/{a["uid"]}').collection(group).stream())
     survivor = comments.document('survivor').get().to_dict()
     assert survivor['authorUid'] == b['uid'] and survivor['parentId'] == 'own0'
@@ -499,3 +507,36 @@ def test_stored_consent_and_suspension_reject_modified_client(user, race, store,
     store.document(f'communityAccounts/{a["uid"]}').update(state)
     with rejected('FAILED_PRECONDITION'):
         rating(a, text='Bypassed UI')
+
+
+def test_private_tracking_setup_requires_only_live_auth_and_respects_erasure(user, store, race):
+    from community_safety import continue_deletion
+    viewer = user(consent=False)
+    race_ref = race()
+    uid = viewer["uid"]
+    account = store.document(f"communityAccounts/{uid}")
+    assert not account.get().exists
+    with rejected("UNAUTHENTICATED"):
+        call("prepareRaceTracking")
+    assert call("prepareRaceTracking", viewer) == {"ready": True}
+    assert call("prepareRaceTracking", viewer) == {"ready": True}
+    assert set(account.get().to_dict()) == {"createdAt"}
+    assert not store.document(f"communityUsers/{uid}").get().exists
+    account.collection("viewings").document("legacy-log").set({"private": True})
+    account.collection("watchLater").document(race_ref.id).set({"private": True})
+    call("deleteRaceDashAccount", viewer, confirm=True)
+    with rejected("FAILED_PRECONDITION"):
+        call("prepareRaceTracking", viewer)
+    # A job that had reached Auth under older code still drains the new subcollections.
+    job = store.document(f"communityDeletionJobs/{uid}")
+    job.update({"phase": "auth"})
+    for _ in range(10):
+        if not job.get().exists:
+            break
+        continue_deletion(store, uid)
+    assert not job.get().exists
+    assert not list(account.collection("viewings").stream())
+    assert not list(account.collection("watchLater").stream())
+    assert not account.get().exists
+    with rejected("UNAUTHENTICATED"):
+        call("prepareRaceTracking", viewer)

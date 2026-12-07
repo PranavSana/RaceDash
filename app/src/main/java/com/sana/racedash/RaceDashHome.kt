@@ -1,5 +1,7 @@
 package com.sana.racedash
 
+import com.sana.racedash.community.LocalTracking
+import com.sana.racedash.data.RaceIdentity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,6 +56,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     val publishedDriverPoints = remember(driverState) {
         (driverState as? Result.Success)?.data?.associate { it.driverCode to it.points }.orEmpty()
     }
+    val tracking = LocalTracking.current
     val race = nextHomeRace(races, LocalDateTime.now())
     Column(Modifier.fillMaxSize()) {
         RDTopBar(race?.let { "${it.name} ${it.raceDateTime.year}" } ?: "RaceDash")
@@ -95,14 +98,15 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             }
             val last = races.filter { results[it.round]?.raceResults?.isNotEmpty() == true }.maxByOrNull { it.round }
             if (last != null) item(key = "last") {
+                val hidden = tracking?.obscured(RaceIdentity(viewModel.raceCatalog.activeSeason, last.round).id) == true
                 SectionHeader("Last race", onClick = { onRace(last.id) })
                 RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open race results", onClick = rememberHapticClick { onRace(last.id) })) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         RDCircuit(last.circuitName, Modifier.size(64.dp).clearAndSetSemantics {})
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             RDLabel("Round ${last.round} · ${last.city}")
-                            Text("${results[last.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverName ?: "Race complete"}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink, modifier = Modifier.padding(vertical = 6.dp))
-                            Caption(last.name, maxLines = 2)
+                            Text(if (hidden) last.name else results[last.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverName ?: "Race complete", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink, modifier = Modifier.padding(vertical = 6.dp))
+                            Caption(if (hidden) last.circuitName else last.name, maxLines = 2)
                         }
                     }
                     RDFooter("${last.shortName} · Full results  →")

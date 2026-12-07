@@ -345,7 +345,7 @@ def suspend_account(store, uid, suspended, reason, operator):
 
 
 DELETION_PHASES = ("reviews", "comments", "reportsBy", "reportsAbout", "archives", "moderation",
-                   "incomingBlocks", "blocks", "ratings", "commentVotes", "profile", "auth")
+                   "incomingBlocks", "blocks", "ratings", "commentVotes", "viewings", "watchLater", "profile", "auth")
 
 
 def request_deletion(store, uid, *, channel="app", verification=""):
@@ -442,9 +442,12 @@ def continue_deletion(store, uid):
                         "lastError": error or firestore.DELETE_FIELD, "updatedAt": firestore.SERVER_TIMESTAMP})
 
     try:
-        # Jobs already past the new phase on deployment must still erase their private votes.
-        if phase in ("profile", "auth") and next(deletion_query(store, uid, "commentVotes").stream(), None):
-            phase = "commentVotes"
+        # Resume jobs created before a private subcollection was added.
+        if phase in ("profile", "auth"):
+            for private_phase in ("commentVotes", "viewings", "watchLater"):
+                if next(deletion_query(store, uid, private_phase).stream(), None):
+                    phase = private_phase
+                    break
         if phase == "profile":
             @firestore.transactional
             def remove_profile(tx):

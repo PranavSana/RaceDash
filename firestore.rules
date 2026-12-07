@@ -1,8 +1,53 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only the authenticated callable service and trusted catalog sync may write.
+    // Public data and aggregates are written only by trusted services.
     match /communityUsers/{uid} { allow read: if true; allow write: if false; }
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function trackingOwner(uid) {
+      return owner(uid) && !exists(/databases/$(database)/documents/communityDeletionJobs/$(uid))
+        && (!exists(/databases/$(database)/documents/communityAccounts/$(uid))
+          || !get(/databases/$(database)/documents/communityAccounts/$(uid)).data.get('deleting', false));
+    }
+    // A trusted account document prevents stale ID tokens from recreating erased records.
+    function trackingWriter(uid) {
+      return trackingOwner(uid)
+        && exists(/databases/$(database)/documents/communityAccounts/$(uid));
+    }
+    function validRaceId(id) {
+      return id is string && id.matches('[0-9]{4}-(0[1-9]|[1-9][0-9]{1,2})-gp');
+    }
+    function raceData(id) {
+      return get(/databases/$(database)/documents/communityRaces/$(id)).data;
+    }
+    function completedGp(race, id) {
+      return race.completed == true && race.sessionKind == 'gp' && race.raceId == id;
+    }
+    function isoDate(value) {
+      let parts = value.split('-');
+      return timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
+    }
+    function validViewingDate(value, race) {
+      return value is string
+        && value.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+        && isoDate(value).day() == int(value.split('-')[2])
+        && isoDate(value) >= isoDate(race.raceDateOnly)
+        // Dates are local to the viewer. UTC+14 is the furthest timezone ahead.
+        && isoDate(value) <= request.time + duration.value(14, 'h');
+    }
+    function validViewing(entryId, data) {
+      let fields = ['raceId', 'watchedOn', 'mode', 'note', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && validRaceId(data.raceId)
+        && (entryId.matches('[A-Za-z0-9]{20}') || entryId == 'watched-' + data.raceId)
+        && data.mode in [null, 'live', 'replay', 'highlights', 'attended']
+        && data.note is string && data.note.size() <= 1000
+        && data.createdAt is timestamp && data.updatedAt == request.time
+        && completedGp(raceData(data.raceId), data.raceId)
+        && validViewingDate(data.watchedOn, raceData(data.raceId));
+    }
     // Consent, moderation state, uniqueness and block relationships are owner-private.
     match /communityAccounts/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
@@ -14,6 +59,23 @@ service cloud.firestore {
       match /blocks/{targetUid} {
         allow read: if request.auth != null && request.auth.uid == uid;
         allow write: if false;
+      }
+      match /viewings/{entryId} {
+        allow read: if trackingOwner(uid);
+        allow delete: if trackingWriter(uid);
+        allow create: if trackingWriter(uid) && validViewing(entryId, request.resource.data)
+          && request.resource.data.createdAt == request.time;
+        allow update: if trackingWriter(uid) && validViewing(entryId, request.resource.data)
+          && request.resource.data.raceId == resource.data.raceId
+          && request.resource.data.createdAt == resource.data.createdAt;
+      }
+      match /watchLater/{raceId} {
+        allow read: if trackingOwner(uid);
+        allow delete: if trackingWriter(uid);
+        allow create, update: if trackingWriter(uid) && validRaceId(raceId)
+          && completedGp(raceData(raceId), raceId)
+          && request.resource.data.keys().hasOnly(['addedAt'])
+          && request.resource.data.addedAt == request.time;
       }
       // Vote identity is private; only the trusted callable may change votes or totals.
       match /commentVotes/{voteId} {

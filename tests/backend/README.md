@@ -53,3 +53,26 @@ Native runtime/keyboard sessions run separately using the same runner with `-e n
 For focused comment-voting Android integration, skip the large catalog/BFF fixture and run `python tests/backend/seed_comment_voting_android.py` with the demo/localhost environment above, then the `CommentDiscussionDataTest` and `CommentDiscussionLayoutTest` instrumentation classes. The small fixture seeds 45 root comments and two replies, plus the existing blocked-author test’s compact discussion (six roots and 27 replies). Run `CommunityPresentationTest` for the existing safety/composer/theme regressions. SDK HTTP emulator transport remains unchanged; real callable votes are exercised by Python HTTP tests, while Android verifies public queries, sort reloads, auth-gate routing and optimistic state/UI contracts.
 
 `firebase.emulators.json` lives at the project root because current Firebase CLI versions reject rules paths outside the config directory. The earlier nested config has been replaced.
+
+## Phase 2 private tracking
+
+Run the dedicated ownership, schema, date and deletion-lock suite against the same demo emulator.
+
+```sh
+NODE_PATH=/tmp/racedash-community-tests/node/node_modules node --test tests/backend/tracking_rules.test.cjs
+```
+
+The Python suite also exercises the setup callable, verifies the account has no public profile, and runs the trusted account-deletion worker through viewing and queue cleanup. It includes a resumed job that reached Auth before the tracking phases were added. A stale identity without a trusted private account document cannot write tracking records.
+
+For the authenticated Android journey, build the opt-in debug manifest and install both APKs using the API 35 emulator serial.
+
+```sh
+./gradlew -PcommunityEmulatorAuth=true assembleDebug assembleDebugAndroidTest
+adb -s <api35-serial> install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s <api35-serial> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s <api35-serial> shell am instrument -w -r \
+  -e class com.sana.racedash.community.CommunityTrackingJourneyTest \
+  com.sana.racedash.test/com.sana.racedash.CommunityTestRunner
+```
+
+The opt-in manifest permits cleartext for the emulator host at `10.0.2.2` for this debug build. The runner directs Auth, Functions, Firestore and RTDB to the demo project. The journey verifies real local-first Firestore writes, reconnects, waits for pending writes and reads the acknowledged record from the server. Use the ordinary `assembleDebug` task without the property for the exportable APK.

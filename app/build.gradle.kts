@@ -32,6 +32,14 @@ android {
             )
         }
     }
+    // Opt-in loopback transport for authenticated Android emulator tests.
+    if (providers.gradleProperty("communityEmulatorAuth").orNull == "true") {
+        sourceSets.named("debug") {
+            manifest.srcFile("src/emulatorAuth/AndroidManifest.xml")
+            res.srcDir("src/emulatorAuth/res")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

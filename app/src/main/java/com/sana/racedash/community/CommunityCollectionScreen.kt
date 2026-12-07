@@ -26,6 +26,7 @@ internal fun CommunityCollectionScreen(
     onBack: () -> Unit,
     onRace: (String) -> Unit
 ) {
+    val tracking = LocalTracking.current
     Column(Modifier.fillMaxSize()) {
         RDTopBar(editorial?.title ?: "Collections", onBack)
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
@@ -46,14 +47,22 @@ internal fun CommunityCollectionScreen(
                                     CommunityHeading(collection.editorial.title, style = MaterialTheme.typography.displayMedium)
                                     Text(collection.editorial.description, color = RD.secondary, style = MaterialTheme.typography.bodyLarge)
                                     Text(collection.summary, color = RD.secondary, style = MaterialTheme.typography.labelLarge)
+                                    tracking?.snapshot?.let { ProgressMeter(it.progress(collection.races.map { race -> race.id })) }
                                     if (collection.editorial.revealsOutcome) {
                                         Text("This collection reveals race outcomes.", color = RD.secondary,
                                             style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
                             }
-                            items(collection.races, key = { it.id }, contentType = { "race-ticket" }) { race ->
-                                RaceTicket(race, collection.note(race)) { onRace(race.id) }
+                            val visible = if (collection.editorial.revealsOutcome) {
+                                collection.races.filterNot { tracking?.obscured(it.id) == true }
+                            } else collection.races
+                            if (visible.size < collection.races.size) item("spoiler-notice") {
+                                Caption("Spoiler protection hides some races in this collection.", maxLines = Int.MAX_VALUE)
+                            }
+                            items(visible, key = { it.id }, contentType = { "race-ticket" }) { race ->
+                                val note = collection.note(race).takeUnless { tracking?.obscured(race.id) == true }
+                                RaceTicket(race, note, watched = tracking?.snapshot?.byRace?.containsKey(race.id) == true) { onRace(race.id) }
                             }
                             item("collection-end") { HorizontalDivider(color = RD.hair) }
                         }

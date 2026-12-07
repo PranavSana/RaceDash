@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -143,7 +144,8 @@ fun RaceDetailScreen(
     onAddToCalendar: ((Session) -> Unit)? = null,
     onShareSchedule: (() -> Unit)? = null,
     onCopySchedule: (() -> Unit)? = null,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    trackingActions: (@Composable () -> Unit)? = null
 ) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     var selectedTab by remember { mutableStateOf(if (race.status == SessionStatus.COMPLETED) RaceDetailTab.Results else RaceDetailTab.Schedule) }
@@ -207,7 +209,8 @@ fun RaceDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .testTag("race-detail-content"),
             contentPadding = PaddingValues(bottom = 56.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
@@ -224,7 +227,8 @@ fun RaceDetailScreen(
             }
 
             if (race.hasFinishedGrandPrix() && roundResults?.raceResults?.isNotEmpty() == true && onCommunity != null) item {
-                PillButton("Community rating", onCommunity, Modifier.fillMaxWidth().padding(vertical = 12.dp), primary = false)
+                trackingActions?.invoke()
+                PillButton(if (trackingActions != null) "Race discussion" else "Community rating", onCommunity, Modifier.fillMaxWidth().padding(vertical = 12.dp), primary = false)
             }
 
             // ── Sprint Weekend Banner ──────────────────────────────────

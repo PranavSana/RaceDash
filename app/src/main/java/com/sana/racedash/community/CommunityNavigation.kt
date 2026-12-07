@@ -1,6 +1,10 @@
 package com.sana.racedash.community
 
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sana.racedash.ui.components.RDTopBar
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,31 +25,39 @@ internal fun NavController.openCommunityArchiveRace(id: String) {
     navigate("community_race/$id?$ARCHIVE_TICKET_ORIGIN=true") { launchSingleTop = true }
 }
 
+internal fun NavController.openCommunityRating(id: String) {
+    navigate("community_race/$id?rate=true") { launchSingleTop = true }
+}
+
 internal fun NavGraphBuilder.communityDestinations(
     navController: NavController,
     accountViewModel: AccountViewModel,
     discover: CommunityDiscoverViewModel,
     retryArchive: () -> Unit,
     openRaceResults: (String) -> Unit,
+    activeSeason: Int,
     raceName: (RaceIdentity) -> String
 ) {
-    composable("community_race/{communityId}?$ARCHIVE_TICKET_ORIGIN={$ARCHIVE_TICKET_ORIGIN}", arguments = listOf(
+    composable("community_race/{communityId}?$ARCHIVE_TICKET_ORIGIN={$ARCHIVE_TICKET_ORIGIN}&rate={rate}", arguments = listOf(
         navArgument("communityId") { type = NavType.StringType },
-        navArgument(ARCHIVE_TICKET_ORIGIN) { type = NavType.BoolType; defaultValue = false }
+        navArgument(ARCHIVE_TICKET_ORIGIN) { type = NavType.BoolType; defaultValue = false },
+        navArgument("rate") { type = NavType.BoolType; defaultValue = false }
     )) { back ->
         val raceId = back.arguments?.getString("communityId") ?: return@composable
         val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
         val context = LocalContext.current
         val fromArchive = back.arguments?.getBoolean(ARCHIVE_TICKET_ORIGIN) == true
-        val archivedResults: (() -> Unit)? = if (fromArchive) ({
+        val isHistorical = RaceIdentity.parse(raceId)?.season?.let { it < activeSeason } == true
+        val archivedResults: (() -> Unit)? = if (isHistorical) ({
             navController.navigate("catalog_race/$raceId?$ARCHIVE_RESULTS_ORIGIN=true") { launchSingleTop = true }
         }) else null
         RaceCommunityScreen(communityViewModel, accountViewModel,
             onRaceDetails = archivedResults ?: { openRaceResults(raceId) },
-            onArchivedResultsFallback = archivedResults,
+            onArchivedResultsFallback = archivedResults.takeIf { fromArchive },
             onShare = RaceIdentity.parse(raceId)?.let { identity ->
                 { shareText(context, DeepLink.shareText(DeepLinkTarget.Community(identity), raceName(identity))) }
             },
+            initialRate = back.arguments?.getBoolean("rate") == true,
             onBack = { navController.popBackStack() })
     }
     composable("community_discussion/{communityId}/{reviewId}", arguments = listOf(
@@ -54,7 +66,23 @@ internal fun NavGraphBuilder.communityDestinations(
         val raceId = back.arguments?.getString("communityId") ?: return@composable
         val reviewId = back.arguments?.getString("reviewId") ?: return@composable
         val discussionViewModel: DiscussionViewModel = viewModel(factory = communityFactory { DiscussionViewModel(raceId, reviewId) })
-        ReviewDiscussionScreen(discussionViewModel, accountViewModel) { navController.popBackStack() }
+        val tracking = LocalTracking.current
+        if (tracking?.obscured(raceId, allowReveal = true) == true) {
+            val known = tracking.snapshot?.shielded(raceId) == true
+            Column {
+                RDTopBar("Discussion", onBack = { navController.popBackStack() })
+                Box(Modifier.padding(16.dp)) {
+                    SpoilerNotice("Reveal ratings & discussion", if (known) ({ tracking.model.reveal(raceId) }) else null,
+                        waiting = !known, onRetry = tracking.account.uid?.let { uid -> { tracking.model.retry(uid) } })
+                }
+            }
+        } else ReviewDiscussionScreen(discussionViewModel, accountViewModel) { navController.popBackStack() }
+    }
+    composable("community_season/{year}", arguments = listOf(navArgument("year") { type = NavType.IntType })) { back ->
+        val year = back.arguments?.getInt("year") ?: return@composable
+        CommunitySeasonScreen(year, onBack = { navController.popBackStack() }) { id ->
+            navController.navigate("community_race/$id") { launchSingleTop = true }
+        }
     }
     composable("community_list/{listId}", arguments = listOf(navArgument("listId") { type = NavType.StringType })) { back ->
         val id = back.arguments?.getString("listId")

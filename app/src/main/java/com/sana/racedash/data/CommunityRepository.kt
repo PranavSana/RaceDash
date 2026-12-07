@@ -61,13 +61,20 @@ class CommunityRepository {
         return page(query, cursor, pageSize, ::race)
     }
 
+    internal suspend fun completedRaces(season: Int): CommunityLoad.Ready<List<TrackingRace>> {
+        val records = races.whereEqualTo("completed", true).whereEqualTo("season", season).get().await()
+        return CommunityLoad.Ready(records.documents.filter { it.getString("sessionKind") == "gp" }
+            .map { race(it).race.trackingRace() }.sortedBy { it.identity.round }, records.metadata.isFromCache)
+    }
+
     suspend fun hasCompletedRace(id: String): Boolean {
         val record = races.document(id).get(Source.SERVER).await()
         return record.exists() && record.getString("raceId") == id && record.getBoolean("completed") == true && record.getString("sessionKind") == "gp"
     }
 
-    suspend fun raceForMeeting(meetingKey: Int): String? = races.whereEqualTo("completed", true)
-        .whereEqualTo("sourceMeetingKey", meetingKey).limit(1).get(Source.SERVER).await().documents.firstOrNull()?.id
+    internal suspend fun raceForMeeting(meetingKey: Int): CommunityRace? =
+        races.whereEqualTo("completed", true).whereEqualTo("sourceMeetingKey", meetingKey).limit(1)
+            .get(Source.SERVER).await().documents.firstOrNull()?.let(::race)
 
     fun raceFlow(raceId: String) = documentFlow(races.document(raceId), ::race)
     fun reviewFlow(raceId: String, id: String) = documentFlow(reviews(raceId).document(id), ::review)

@@ -49,12 +49,16 @@ class RatingsViewModel(private val catalog: RaceCatalogRepository) : ViewModel()
 }
 
 /** Historical screens only expose a link once the trusted catalog contains that completed GP. */
-class HistoricalCommunityViewModel(meetingKey: Int) : ViewModel() {
-    private val mutable = MutableStateFlow<String?>(null)
-    val raceId = mutable.asStateFlow()
-    init {
+class HistoricalCommunityViewModel(private val meetingKey: Int) : ViewModel() {
+    private val mutable = MutableStateFlow<CommunityLoad<CommunityRace?>>(CommunityLoad.Loading)
+    val race = mutable.asStateFlow()
+    init { load() }
+
+    fun load() {
+        mutable.value = CommunityLoad.Loading
         viewModelScope.launch {
-            communityResult { CommunityRepository().raceForMeeting(meetingKey) }.onSuccess { mutable.value = it }
+            mutable.value = communityResult { CommunityRepository().raceForMeeting(meetingKey) }
+                .fold({ CommunityLoad.Ready(it) }, { CommunityLoad.Failed("Couldn’t load Community race details.") })
         }
     }
 }

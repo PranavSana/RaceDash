@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import com.sana.racedash.community.LocalTracking
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -189,9 +190,10 @@ private fun ChampionshipStatus(title: String, detail: String, retry: (() -> Unit
 @Composable
 internal fun CatalogRaceCard(race: CatalogRace, next: Boolean, onClick: () -> Unit) {
     val date = race.date.format(DateTimeFormatter.ofPattern("d MMM"))
+    val winner = race.winnerCode.takeUnless { LocalTracking.current?.obscured(race.id) == true }
     val status = when {
         race.currentRace?.status == SessionStatus.CANCELLED -> "Cancelled"
-        race.completed -> race.winnerCode ?: "Done"
+        race.completed -> winner ?: "Done"
         next -> "Next"
         else -> null
     }
@@ -207,11 +209,11 @@ internal fun CatalogRaceCard(race: CatalogRace, next: Boolean, onClick: () -> Un
                         Modifier.padding(top = 3.dp).testTag("calendar-name-${race.id}"), color = RD.ink, style = MaterialTheme.typography.titleMedium)
                     Text(if (race.currentRace != null) race.circuit.name else listOf(race.circuit.name, race.circuit.country).filter { it.isNotBlank() }.joinToString(" · "),
                         Modifier.padding(top = 3.dp), color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
-                    if (compact && status != null) Text(if (race.completed && race.winnerCode != null) "Winner · $status" else status,
+                    if (compact && status != null) Text(if (race.completed && winner != null) "Winner · $status" else status,
                         Modifier.padding(top = 6.dp), color = RD.ink, style = MaterialTheme.typography.labelLarge)
                 }
                 if (!compact && status != null) StatusPill(status, highlighted = next,
-                    modifier = Modifier.semantics { if (race.completed && race.winnerCode != null) contentDescription = "Winner $status" })
+                    modifier = Modifier.semantics { if (race.completed && winner != null) contentDescription = "Winner $status" })
             }
             HorizontalDivider(color = RD.hair)
         }

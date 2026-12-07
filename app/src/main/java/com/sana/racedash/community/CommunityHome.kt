@@ -41,7 +41,7 @@ import com.sana.racedash.data.Result
 import com.sana.racedash.ui.components.*
 import java.time.format.DateTimeFormatter
 
-internal enum class CommunityTab(val label: String) { DISCOVER("Discover"), RATINGS("Ratings") }
+internal enum class CommunityTab(val label: String) { DISCOVER("Discover"), RATINGS("Ratings"), DIARY("Diary"), YOU("You") }
 
 @Composable
 internal fun CommunityHome(
@@ -53,7 +53,8 @@ internal fun CommunityHome(
     onRetryArchive: () -> Unit,
     onArchiveRace: (String) -> Unit,
     onRaceCommunity: (String) -> Unit,
-    onCollection: (String) -> Unit
+    onCollection: (String) -> Unit,
+    onSeason: (Int) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Community")
@@ -88,13 +89,18 @@ internal fun CommunityHome(
                                 }
                             }
                         },
-                        rankingsStale = rankings.stale
+                        rankingsStale = rankings.stale,
+                        onSeason = onSeason,
+                        onSignIn = LocalTracking.current?.signIn,
+                        onQueueRace = onRaceCommunity
                     )
                 }
                 CommunityTab.RATINGS -> {
                     val ratings: RatingsViewModel = viewModel(factory = communityFactory { RatingsViewModel(catalog) })
                     RaceRatingsScreen(ratings, onRaceCommunity)
                 }
+                CommunityTab.DIARY -> CommunityDiary(onRaceCommunity, onSeason) { onTab(CommunityTab.DISCOVER) }
+                CommunityTab.YOU -> CommunityYou { onTab(CommunityTab.DIARY) }
             }
         }
     }
@@ -111,13 +117,55 @@ internal fun CommunityDiscover(
     onCollection: (String) -> Unit,
     onRatings: () -> Unit,
     onRandomClassic: () -> Unit,
-    rankingsStale: Boolean = false
+    rankingsStale: Boolean = false,
+    onSeason: ((Int) -> Unit)? = null,
+    onSignIn: (() -> Unit)? = null,
+    onQueueRace: (String) -> Unit = onRaceCommunity
 ) {
+    val tracking = LocalTracking.current
+    val snapshot = tracking?.snapshot
+    val queued = snapshot?.queue?.firstOrNull()
+    val seasons = tracking?.model?.seasons?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val seasonProgress = (seasons[season] as? CommunityLoad.Ready)?.takeUnless { it.fromCache }
+        ?.let { loaded -> snapshot?.progress(loaded.value.map { it.id }) }
+    val queueRace = tracking?.model?.let { trackingMetadata(it, listOfNotNull(queued?.raceId)) }?.get(queued?.raceId)
+    if (snapshot != null) LaunchedEffect(season, tracking.model) { tracking.model.loadSeason(season) }
+    val visibleRankings = rankings.filterNot { tracking?.obscured(it.id) == true }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = 720.dp).fillMaxSize().testTag("community-discover-list"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 28.dp)
         ) {
+            if (queued != null) item("continue-watching") {
+                DiscoverHeading("Continue watching")
+                RDCard(Modifier.fillMaxWidth()) {
+                    Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        TrackingRaceRow(queued.raceId, queueRace, if (snapshot.shielded(queued.raceId)) "Spoiler shield on" else "Watched") {
+                            onQueueRace(queued.raceId)
+                        }
+                    }
+                }
+            }
+            if (seasonProgress != null && onSeason != null) item("your-season") {
+                DiscoverHeading("Your season")
+                RDCard(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open season checklist",
+                    onClick = rememberHapticClick { onSeason(season) })) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(season.toString(), style = MaterialTheme.typography.titleLarge, color = RD.ink)
+                        Column(Modifier.weight(1f)) { ProgressMeter(seasonProgress) }
+                        CommunityArrow()
+                    }
+                }
+            } else if (tracking != null && tracking.account.uid == null && !tracking.account.loading && onSignIn != null) {
+                item("track-races") {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Track the Grands Prix you watch", Modifier.weight(1f), color = RD.ink,
+                            style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = onSignIn, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign in") }
+                    }
+                }
+            }
             when (archive) {
                 Result.Loading -> item("archive-loading") { CommunityArchiveLoading() }
                 is Result.Error -> item("archive-error") { CommunityError(archive.message, onRetry) }
@@ -128,7 +176,8 @@ internal fun CommunityDiscover(
                         item("daily-feature", contentType = "feature") {
                             val heading = if (data.anniversary) "On this day" else "From the archive"
                             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                CommunityHeading(heading, style = MaterialTheme.typography.displaySmall)
+                                CommunityHeading(heading, Modifier.padding(top = if (queued != null || seasonProgress != null) 20.dp else 0.dp),
+                                    style = MaterialTheme.typography.displaySmall)
                                 FeaturedRaceTicket(feature) { onArchiveRace(feature.id) }
                             }
                         }
@@ -138,7 +187,7 @@ internal fun CommunityDiscover(
                                 CommunityHeading("Also on $date", Modifier.padding(top = 16.dp, bottom = 6.dp), MaterialTheme.typography.titleLarge)
                             }
                             items(data.daily.drop(1), key = { "day-${it.id}" }, contentType = { "race-ticket" }) { race ->
-                                RaceTicket(race) { onArchiveRace(race.id) }
+                                RaceTicket(race, watched = snapshot?.byRace?.containsKey(race.id) == true) { onArchiveRace(race.id) }
                             }
                         }
                     } else if (data.collections.isEmpty()) {
@@ -151,7 +200,8 @@ internal fun CommunityDiscover(
             if (collections.isNotEmpty()) {
                 item("collections-heading") { DiscoverHeading("Collections") }
                 items(collections, key = { it.editorial.id }, contentType = { "collection-link" }) { collection ->
-                    CollectionLink(collection) { onCollection(collection.editorial.id) }
+                    val entryIds = collection.races.map { it.id }
+                    CollectionLink(collection, snapshot?.progress(entryIds)) { onCollection(collection.editorial.id) }
                 }
                 item("collections-end") { HorizontalDivider(color = RD.hair) }
                 if (collections.any { it.editorial == CommunityEditorial.CLASSICS }) {
@@ -159,7 +209,7 @@ internal fun CommunityDiscover(
                 }
             }
 
-            if (rankings.isNotEmpty()) {
+            if (visibleRankings.isNotEmpty()) {
                 item("top-rated-heading") {
                     DiscoverHeading("Top rated in $season")
                     if (rankingsStale) {
@@ -167,7 +217,7 @@ internal fun CommunityDiscover(
                             style = MaterialTheme.typography.bodyMedium, color = RD.secondary)
                     }
                 }
-                itemsIndexed(rankings, key = { _, race -> "rated-${race.id}" }, contentType = { _, _ -> "ranking" }) { index, race ->
+                itemsIndexed(visibleRankings, key = { _, race -> "rated-${race.id}" }, contentType = { _, _ -> "ranking" }) { index, race ->
                     RankingRow(index + 1, race, compact = true) { onRaceCommunity(race.id) }
                 }
                 item("more-ratings") {
@@ -206,7 +256,7 @@ internal fun CommunityHeading(title: String, modifier: Modifier = Modifier, styl
 }
 
 @Composable
-private fun CollectionLink(collection: CommunityCollection, onClick: () -> Unit) {
+private fun CollectionLink(collection: CommunityCollection, progress: TrackingProgress?, onClick: () -> Unit) {
     HorizontalDivider(color = RD.hair)
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(
         role = Role.Button, onClickLabel = "Open collection", onClick = rememberHapticClick(onClick = onClick)
@@ -216,6 +266,7 @@ private fun CollectionLink(collection: CommunityCollection, onClick: () -> Unit)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(collection.editorial.title, style = MaterialTheme.typography.titleLarge, color = RD.ink)
                 Text(collection.summary, style = MaterialTheme.typography.bodyMedium, color = RD.secondary)
+                progress?.let { ProgressMeter(it) }
                 if (collection.editorial.revealsOutcome) {
                     Text("Reveals race outcomes", style = MaterialTheme.typography.bodySmall, color = RD.secondary)
                 }

@@ -1,0 +1,264 @@
+package com.sana.racedash.community
+
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.net.Uri
+import android.security.NetworkSecurityPolicy
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
+import com.sana.racedash.CommunityNavigationTest
+import com.sana.racedash.MainActivity
+import com.sana.racedash.SettingsPreferences
+import com.sana.racedash.ThemeMode
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+class CommunityTrackingJourneyTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    private val auth = FirebaseAuth.getInstance()
+    private val store = FirebaseFirestore.getInstance()
+    private val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+    private val raceId = "1998-01-gp"
+    private val otherRace = "2022-02-gp"
+
+    @Before fun configuredEmulator() {
+        assumeTrue("Run with -PcommunityEmulatorAuth=true", NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("10.0.2.2"))
+        assertFalse(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("example.com"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        InstrumentationRegistry.getArguments().getString("theme")?.let { value ->
+            runBlocking { SettingsPreferences(instrumentation.targetContext).setThemeMode(ThemeMode.fromStored(value)) }
+        }
+        auth.signOut()
+    }
+
+    @After fun cleanup() {
+        if (!NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("10.0.2.2")) return
+        val editor = ui.onNodeWithContentDescription("Close viewing editor")
+        if (runCatching { editor.assertExists() }.isSuccess) editor.performScrollTo().performClick()
+        runBlocking { withTimeout(15_000) { store.enableNetwork().await() } }
+        auth.signOut()
+    }
+
+    private fun text(label: String) = ui.onNodeWithText(label)
+    private fun waitFor(label: String) = ui.waitUntil(20_000) {
+        ui.onAllNodesWithText(label).fetchSemanticsNodes(false).isNotEmpty()
+    }
+    private fun clickWhenEnabled(label: String) {
+        ui.waitUntil(20_000) { runCatching { text(label).assertIsEnabled() }.isSuccess }
+        text(label).performClick()
+    }
+    private fun select(label: String) = ui.onAllNodes(hasText(label) and tab).onLast().performClick()
+    private fun back() = ui.onNodeWithContentDescription("Back").performClick()
+    private fun open(kind: String, id: String) {
+        ui.activityRule.scenario.onActivity {
+            val link = Intent(Intent.ACTION_VIEW, Uri.parse("racedash://$kind/$id")).setPackage(it.packageName)
+            val launchIntent = it.intent
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, link)
+            // ActivityScenario matches lifecycle callbacks against the launch intent.
+            it.intent = launchIntent
+        }
+    }
+    private fun scrollTo(label: String) = ui.onNodeWithTag("community-tracking-list").performScrollToNode(hasText(label))
+    private fun capture(name: String) {
+        val options = InstrumentationRegistry.getArguments()
+        CommunityNavigationTest.captureScreen(name, options.getString("visual") == "true" || options.getString("trackingVisual") == "true")
+    }
+
+    @Test fun authenticatedQueueShieldRepeatDiaryStatsAndOfflineCommit() {
+        // New Auth account, no public username and no acceptance required.
+        val uid = runBlocking {
+            withTimeout(15_000) {
+                auth.createUserWithEmailAndPassword("phase2-${System.nanoTime()}@example.test", "demo-test-password").await().user!!.uid
+            }
+        }
+        open("community", raceId)
+        clickWhenEnabled("Watch later")
+        waitFor("Reveal ratings & discussion")
+        text("Community rating").assertDoesNotExist()
+        text("Discussion").assertDoesNotExist()
+        capture("shielded-community")
+        text("Reveal ratings & discussion").performClick()
+        waitFor("Discussion")
+
+        // Results have their own explicit reveal even after revealing the discussion.
+        open("race", raceId)
+        waitFor("Reveal race results")
+        text("Podium").assertDoesNotExist()
+        capture("shielded-results")
+        back()
+
+        open("community", otherRace)
+        clickWhenEnabled("Watch later")
+        waitFor("Reveal ratings & discussion")
+        select("Community")
+        select("Diary")
+        select("Watch later")
+        waitFor("Spoiler shield on")
+        capture("watch-later")
+        scrollTo("Saudi Arabian Grand Prix")
+        text("Saudi Arabian Grand Prix").performClick()
+        clickWhenEnabled("Log")
+        waitFor("Log viewing")
+        text("Replay").performClick()
+        text("Ratings are public. Your viewing stays private.").assertExists()
+        capture("log-viewing")
+        val date = ui.onNodeWithTag("viewing-date")
+        date.performClick().performTextClearance()
+        date.performTextInput("2020-01-01")
+        date.assertTextContains("2020-01-01")
+        text("Save viewing").assertIsNotEnabled()
+        date.performTextClearance()
+        date.performTextInput("2024-03-02")
+        date.assertTextContains("2024-03-02")
+        text("Save viewing").assertIsEnabled()
+        val note = ui.onNodeWithTag("viewing-note")
+        note.performScrollTo().performClick().performTextInput("The closing laps made this worth revisiting.")
+        note.assertTextContains("The closing laps made this worth revisiting.")
+        runBlocking { withTimeout(15_000) { store.disableNetwork().await() } }
+        text("Save viewing").performScrollTo().performClick()
+        waitFor("Rate")
+        // The diary receives the local mutation before the server can acknowledge it.
+        select("Community")
+        select("Diary")
+        select("Diary")
+        waitFor("Changes waiting to sync")
+        waitFor("The closing laps made this worth revisiting.")
+        capture("offline-diary")
+        runBlocking {
+            withTimeout(20_000) {
+                store.enableNetwork().await()
+                store.waitForPendingWrites().await()
+                val saved = store.collection("communityAccounts").document(uid).collection("viewings").get(Source.SERVER).await()
+                assertEquals(1, saved.size())
+                assertEquals("2024-03-02", saved.documents.single().getString("watchedOn"))
+            }
+        }
+        text("Saudi Arabian Grand Prix").performClick()
+        clickWhenEnabled("Log")
+        text("Live").performClick()
+        text("Save viewing").performScrollTo().performClick()
+        select("Community")
+        select("Diary")
+        select("Diary")
+        waitFor("2 viewings · 1 Grand Prix")
+        val snackbarDismiss = ui.onNodeWithContentDescription("Dismiss")
+        if (runCatching { snackbarDismiss.assertExists() }.isSuccess) snackbarDismiss.performClick()
+        capture("viewing-diary")
+        select("You")
+        waitFor("2 viewings across 1 Grand Prix")
+        capture("personal-stats")
+        select("Diary")
+        select("Seasons")
+        scrollTo("2022")
+        text("2022").performClick()
+        waitFor("1 of 22 Grands Prix watched")
+        capture("season-checklist")
+        back()
+        select("Discover")
+        waitFor("Continue watching")
+        capture("personalized-discover")
+
+        auth.signOut()
+        waitFor("Sign in")
+        text("2 viewings · 1 Grand Prix").assertDoesNotExist()
+    }
+
+    @Test fun quickWatchedUpdatesCollectionAndQueueRemovalCanBeUndone() {
+        runBlocking {
+            SettingsPreferences(InstrumentationRegistry.getInstrumentation().targetContext).setThemeMode(ThemeMode.LIGHT)
+            withTimeout(15_000) {
+                auth.createUserWithEmailAndPassword("phase2-quick-${System.nanoTime()}@example.test", "demo-test-password").await()
+            }
+        }
+        open("community", "1950-01-gp")
+        clickWhenEnabled("Watch later")
+        waitFor("Reveal ratings & discussion")
+        clickWhenEnabled("Watched")
+        waitFor("Viewing added. Remove from Watch later?")
+        text("Remove").performClick()
+        waitFor("Removed from Watch later")
+        text("Undo").performClick()
+        ui.waitUntil(10_000) {
+            runCatching { text("Watch later").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On")) }.isSuccess
+        }
+        text("Reveal ratings & discussion").assertDoesNotExist()
+        select("Community")
+        select("Discover")
+        val discover = ui.onNodeWithTag("community-discover-list")
+        discover.performScrollToNode(hasText("Classic races"))
+        text("Classic races").performClick()
+        waitFor("1 of 10 Grands Prix watched")
+        capture("collection-progress")
+    }
+
+    @Test fun currentRaceCanBeQueuedFromResultsAndRequiresExplicitReveal() {
+        runBlocking {
+            withTimeout(15_000) {
+                auth.createUserWithEmailAndPassword("phase2-current-${System.nanoTime()}@example.test", "demo-test-password").await()
+            }
+        }
+        open("race", "2026-01-gp")
+        ui.waitUntil(20_000) {
+            runCatching {
+                ui.onNodeWithTag("race-detail-content").performScrollToNode(hasTestTag("race-tracking-actions"))
+                text("Watch later").assertIsEnabled()
+            }.isSuccess
+        }
+        text("Watch later").performClick()
+        waitFor("Reveal race results")
+        ui.onNodeWithTag("race-detail-content").assertDoesNotExist()
+        text("Reveal race results").performClick()
+        ui.onNodeWithTag("race-detail-content").assertExists()
+    }
+
+    @Test fun compactSheetActionsAndDiarySegmentSurviveRotation() {
+        runBlocking {
+            withTimeout(15_000) {
+                auth.createUserWithEmailAndPassword("phase2-layout-${System.nanoTime()}@example.test", "demo-test-password").await()
+            }
+        }
+        open("community", raceId)
+        clickWhenEnabled("Log")
+        waitFor("Log viewing")
+        text("Date watched").assertExists()
+        text("Replay").performScrollTo().assertHeightIsAtLeast(48.dp)
+        text("Replay").performClick()
+        text("Save viewing").performScrollTo().assertIsDisplayed()
+        capture("compact-log")
+        text("Save viewing").performClick()
+        select("Community")
+        select("Diary")
+        select("Watch later")
+        waitFor("Your queue is empty")
+        val before = ui.activity.resources.configuration.orientation
+        val target = if (before == Configuration.ORIENTATION_PORTRAIT)
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        try {
+            ui.activityRule.scenario.onActivity { it.requestedOrientation = target }
+            ui.waitUntil(15_000) { ui.activity.resources.configuration.orientation != before }
+            ui.onNode(hasText("Watch later") and tab).assertIsSelected()
+            // At large text sizes the lazy empty-state row begins below the compact landscape viewport.
+            ui.waitUntil(15_000) {
+                runCatching { scrollTo("Your queue is empty"); text("Your queue is empty").assertIsDisplayed() }.isSuccess
+            }
+        } finally {
+            ui.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        }
+    }
+}

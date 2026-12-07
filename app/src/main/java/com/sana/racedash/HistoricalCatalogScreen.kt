@@ -1,5 +1,8 @@
 package com.sana.racedash
 
+import com.sana.racedash.community.RaceTrackingActions
+import com.sana.racedash.community.TrackingRacePageGate
+import com.sana.racedash.community.trackingRace
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,7 +53,7 @@ class HistoricalCatalogViewModel(
 }
 
 @Composable
-fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () -> Unit, onCommunity: ((String) -> Unit)?) {
+fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () -> Unit, onCommunity: ((String) -> Unit)?, onRate: ((String) -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val communityAvailable by viewModel.communityAvailable.collectAsStateWithLifecycle()
     when (val result = state) {
@@ -60,15 +63,22 @@ fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () ->
             val detail = result.data
             val race = detail.race
             val community: (() -> Unit)? = if (race.completed && communityAvailable && onCommunity != null) ({ onCommunity(race.id) }) else null
-            if (race.meetingKey != null) {
-                HistoricalRaceScreen(viewModel.historical, race.meetingKey, "${race.name} ${race.season}", onBack, community, race)
-            } else LegacyRaceDetail(detail, onBack, community)
+            val metadata = race.trackingRace()
+            val rate = { onRate?.invoke(race.id); Unit }
+            val actions: (@Composable () -> Unit)? = if (race.completed && communityAvailable && onRate != null) {
+                { RaceTrackingActions(metadata, rate) }
+            } else null
+            TrackingRacePageGate(metadata.takeIf { actions != null }, race.id.takeIf { race.completed }, onBack, rate) {
+                if (race.meetingKey != null) {
+                    HistoricalRaceScreen(viewModel.historical, race.meetingKey, "${race.name} ${race.season}", onBack, community, race, actions)
+                } else LegacyRaceDetail(detail, onBack, community, actions)
+            }
         }
     }
 }
 
 @Composable
-private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCommunity: (() -> Unit)?) {
+private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCommunity: (() -> Unit)?, trackingActions: (@Composable () -> Unit)?) {
     val race = detail.race
     val podium = remember(detail) { detail.classification.filter { it.position?.let { position -> position in 1..3 } == true } }
     Column(Modifier.fillMaxSize()) {
@@ -89,7 +99,8 @@ private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCo
                         }
                     }
                 }
-                if (onCommunity != null) item { PillButton("Community rating", onCommunity, Modifier.fillMaxWidth(), primary = false) }
+                if (trackingActions != null) item("race-actions") { trackingActions() }
+                if (onCommunity != null) item { PillButton(if (trackingActions != null) "Race discussion" else "Community rating", onCommunity, Modifier.fillMaxWidth(), primary = false) }
                 if (podium.isNotEmpty()) item {
                     RDLabel("Podium", Modifier.padding(vertical = 8.dp))
                     RDCard(Modifier.fillMaxWidth()) {
