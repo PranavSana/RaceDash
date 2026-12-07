@@ -14,7 +14,8 @@ data class UserSettings(
     val useLocalTime: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** RaceDash-triggered haptics; the Android touch-feedback setting still takes precedence. */
-    val haptics: Boolean = true
+    val haptics: Boolean = true,
+    val favorites: Favorites = Favorites()
 )
 
 /** SYSTEM resolves to LIGHT or GREY only; AMOLED is always an explicit choice. */
@@ -55,10 +56,25 @@ class SettingsPreferences(private val context: Context) {
         context.settingsDataStore.edit { it[HAPTICS] = value }
     }
 
+    /** Finish and later edits: stores the normalised favourites and marks the first-run prompt as done. */
+    suspend fun setFavorites(value: Favorites) {
+        val clean = value.normalized()
+        context.settingsDataStore.edit {
+            fun put(key: Preferences.Key<String>, v: String?) { if (v == null) it.remove(key) else it[key] = v }
+            put(FAV_DRIVER_1, clean.driver1); put(FAV_DRIVER_2, clean.driver2); put(FAV_TEAM, clean.team)
+            it[FAVORITES_PROMPTED] = true
+        }
+    }
+
+    /** Skip: remember that the user was asked; existing favourites (if any) are kept. */
     internal companion object {
         val USE_LOCAL_TIME = booleanPreferencesKey("use_local_time")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HAPTICS = booleanPreferencesKey("haptics")
+        val FAV_DRIVER_1 = stringPreferencesKey("fav_driver_1")
+        val FAV_DRIVER_2 = stringPreferencesKey("fav_driver_2")
+        val FAV_TEAM = stringPreferencesKey("fav_team")
+        val FAVORITES_PROMPTED = booleanPreferencesKey("favorites_prompted")
     }
 }
 
@@ -66,5 +82,6 @@ class SettingsPreferences(private val context: Context) {
 internal fun userSettingsFrom(p: Preferences) = UserSettings(
     useLocalTime = p[SettingsPreferences.USE_LOCAL_TIME] ?: true,
     themeMode = ThemeMode.fromStored(p[SettingsPreferences.THEME_MODE]),
-    haptics = p[SettingsPreferences.HAPTICS] ?: true
+    haptics = p[SettingsPreferences.HAPTICS] ?: true,
+    favorites = Favorites(p[SettingsPreferences.FAV_DRIVER_1], p[SettingsPreferences.FAV_DRIVER_2], p[SettingsPreferences.FAV_TEAM]).normalized()
 )
