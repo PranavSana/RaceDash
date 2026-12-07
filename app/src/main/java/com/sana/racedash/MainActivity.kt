@@ -22,10 +22,12 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -193,6 +195,10 @@ fun App(
         navController.navigate(raceRoute(identity, dashboardViewModel.raceCatalog.activeSeason))
     }
     var selectedTab by rememberSaveable { mutableStateOf(BottomTab.HOME) }
+    var communityTab by rememberSaveable { mutableStateOf(CommunityTab.DISCOVER) }
+    val discoverViewModel: CommunityDiscoverViewModel = viewModel(factory = communityFactory {
+        CommunityDiscoverViewModel(discoveryViewModel, dashboardViewModel.raceCatalog.activeSeason)
+    })
     val profileScope = rememberCoroutineScope()
     val profileMessages = remember { SnackbarHostState() }
     fun openProfile(kind: ProfileKind, value: String, canonicalId: String? = null) {
@@ -278,6 +284,7 @@ fun App(
 
         /* ── HOME ── */
         composable("home") {
+                val communityTabState = rememberSaveableStateHolder()
                 Column(Modifier.fillMaxSize()) {
 
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -309,10 +316,13 @@ fun App(
                                 onTeamClick = { team -> openProfile(ProfileKind.CONSTRUCTOR, team.id) },
                                 viewModel = dashboardViewModel
                             )
-                            BottomTab.COMMUNITY -> {
-                                val ratingsViewModel: RatingsViewModel = viewModel(factory = communityFactory { RatingsViewModel(dashboardViewModel.raceCatalog) })
-                                RaceRatingsScreen(ratingsViewModel, onRace = { navController.navigate("community_race/$it") })
-                            }
+                            BottomTab.COMMUNITY -> CommunityHome(
+                                tab = communityTab, onTab = { communityTab = it }, tabState = communityTabState,
+                                discover = discoverViewModel, catalog = dashboardViewModel.raceCatalog,
+                                onRaceResults = ::openCatalogRace,
+                                onRaceCommunity = { navController.navigate("community_race/$it") { launchSingleTop = true } },
+                                onCollection = { navController.navigate("community_list/$it") { launchSingleTop = true } }
+                            )
                         }
                     }
                 }
@@ -325,26 +335,8 @@ fun App(
         composable("legal/{document}", arguments = listOf(navArgument("document") { type = NavType.StringType })) { back ->
             LegalDocumentScreen(back.arguments?.getString("document").orEmpty(), accountViewModel) { navController.popBackStack() }
         }
-        composable("community_race/{communityId}", arguments = listOf(navArgument("communityId") { type = NavType.StringType })) { back ->
-            val raceId = back.arguments?.getString("communityId") ?: return@composable
-            val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
-            RaceCommunityScreen(communityViewModel, accountViewModel,
-                onRaceDetails = { openCatalogRace(raceId) },
-                onShare = RaceIdentity.parse(raceId)?.let { identity ->
-                    {
-                        val name = races.firstOrNull { identity.season == dashboardViewModel.raceCatalog.activeSeason && it.round == identity.round }?.name.orEmpty()
-                        shareText(context, DeepLink.shareText(DeepLinkTarget.Community(identity), name))
-                    }
-                },
-                onBack = { navController.popBackStack() })
-        }
-        composable("community_discussion/{communityId}/{reviewId}", arguments = listOf(
-            navArgument("communityId") { type = NavType.StringType }, navArgument("reviewId") { type = NavType.StringType }
-        )) { back ->
-            val raceId = back.arguments?.getString("communityId") ?: return@composable
-            val reviewId = back.arguments?.getString("reviewId") ?: return@composable
-            val discussionViewModel: DiscussionViewModel = viewModel(factory = communityFactory { DiscussionViewModel(raceId, reviewId) })
-            ReviewDiscussionScreen(discussionViewModel, accountViewModel) { navController.popBackStack() }
+        communityDestinations(navController, accountViewModel, discoverViewModel, ::openCatalogRace) { identity ->
+            races.firstOrNull { identity.season == dashboardViewModel.raceCatalog.activeSeason && it.round == identity.round }?.name.orEmpty()
         }
 
         /* ── SEASON AWARDS ── */
@@ -499,19 +491,21 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
     )
     val ink = RD.ink
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth < 360.dp
-        val labelSize = if (compact) 9.sp else 10.sp
+        val fitLargeLabels = maxWidth < 520.dp && LocalDensity.current.fontScale >= 1.5f
+        val compactLabels = maxWidth < 360.dp || fitLargeLabels
+        val labelSize = if (compactLabels) 9.sp else 10.sp
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = .94f)).navigationBarsPadding()) {
             HorizontalDivider(color = RD.hair)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 items.forEach { (tab, icon, label) ->
                     val active = selectedTab == tab
                     val select = rememberHapticSelect(active) { onTabSelected(tab) }
-                    Column(Modifier.weight(1f).heightIn(min = 58.dp).semantics { selected = active }.clickable(role = Role.Tab, onClick = select), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val width = if (fitLargeLabels) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f)
+                    Column(width.heightIn(min = 58.dp).semantics { selected = active }.clickable(role = Role.Tab, onClick = select), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.width(18.dp).height(2.dp).background(if (active) RD.Red else Color.Transparent))
                         Spacer(Modifier.height(10.dp))
                         Icon(icon, null, Modifier.size(21.dp), tint = if (active) ink else ink.copy(alpha = .44f))
-                        Text(label, color = if (active) ink else ink.copy(alpha = .55f), fontSize = labelSize, letterSpacing = if (compact) (-.5).sp else (-.1).sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                        Text(label, color = if (active) ink else ink.copy(alpha = .55f), fontSize = labelSize, letterSpacing = if (compactLabels) (-.5).sp else (-.1).sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
                     }
                 }
             }

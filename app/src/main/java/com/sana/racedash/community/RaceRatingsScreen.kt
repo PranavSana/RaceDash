@@ -29,7 +29,6 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
     val currentYear = state.seasons.firstOrNull()
     val mode = when { state.period.season != null -> 1; state.period.decade != null -> 2; else -> 0 }
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("Community")
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp)
@@ -99,7 +98,7 @@ internal fun CommunityPeriodTabs(selected: Int, onSelect: (Int) -> Unit) {
 
 /** Keep the rank and score scannable while the race name and counts can wrap independently. */
 @Composable
-internal fun RankingRow(rank: Int, race: CommunityRace, onClick: () -> Unit) {
+internal fun RankingRow(rank: Int, race: CommunityRace, compact: Boolean = false, onClick: () -> Unit) {
     val click = rememberHapticClick(onClick = onClick)
     Column(Modifier.fillMaxWidth().clearAndSetSemantics {
         contentDescription = rankingDescription(rank, race)
@@ -107,7 +106,7 @@ internal fun RankingRow(rank: Int, race: CommunityRace, onClick: () -> Unit) {
         onClick("Open race Community") { click(); true }
     }.clickable(onClick = click)) {
         HorizontalDivider(color = RD.hair)
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 10.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(rank.toString().padStart(2, '0'), Modifier.widthIn(min = 28.dp), color = RD.secondary,
                 style = MaterialTheme.typography.titleLarge)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -116,11 +115,16 @@ internal fun RankingRow(rank: Int, race: CommunityRace, onClick: () -> Unit) {
                     if (race.ratingCount > 0) CommunityScore(race.average)
                     else Text("—", color = RD.secondary, style = MaterialTheme.typography.headlineSmall)
                 }
-                Caption("${race.season} · ${race.circuit}", maxLines = Int.MAX_VALUE)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Caption("${communityCount(race.ratingCount, "rating")} · ${communityCount(race.reviewCount, "review")}",
-                        Modifier.weight(1f), maxLines = Int.MAX_VALUE)
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = RD.secondary)
+                val ratings = communityCount(race.ratingCount, "rating")
+                if (compact) {
+                    Caption("${race.circuit} · $ratings", maxLines = Int.MAX_VALUE)
+                } else {
+                    Caption("${race.season} · ${race.circuit}", maxLines = Int.MAX_VALUE)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Caption("$ratings · ${communityCount(race.reviewCount, "review")}",
+                            Modifier.weight(1f), maxLines = Int.MAX_VALUE)
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = RD.secondary)
+                    }
                 }
             }
         }

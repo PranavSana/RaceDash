@@ -1,5 +1,8 @@
 package com.sana.racedash
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -45,6 +48,7 @@ class CommunityNavigationTest {
         ui.waitForIdle()
         captureScreen(name)
     }
+    private fun communityTab(label: String) = ui.onNode(hasText(label) and tabRole)
     private fun settings() { ui.onNodeWithContentDescription("Settings").performClick(); waitText("Privacy & Legal") }
 
     @Test fun fiveTabsSettingsBackAndAnonymousCommunity() {
@@ -52,7 +56,10 @@ class CommunityNavigationTest {
         ui.onNodeWithText("Profile").assertDoesNotExist()
         for (label in listOf("Home", "Races", "Drivers", "Teams", "Community")) {
             tab(label).performClick(); tab(label).assertIsSelected()
-            if (label == "Community") ui.waitUntil(20_000) { ui.onAllNodes(hasContentDescription("Rank ", substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            if (label == "Community") {
+                communityTab("Ratings").performClick()
+                ui.waitUntil(20_000) { ui.onAllNodes(hasContentDescription("Rank ", substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            }
             capture("root-${label.lowercase()}")
             settings()
             capture("settings-${label.lowercase()}")
@@ -146,6 +153,7 @@ class CommunityNavigationTest {
 
     @Test fun completedCommunityRaceDiscussionAndAnonymousParticipation() {
         tab("Community").performClick()
+        communityTab("Ratings").performClick()
         val cards = hasContentDescription("Rank ", substring = true) and hasClickAction()
         ui.waitUntil(20_000) { ui.onAllNodes(cards).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         ui.onAllNodes(cards).onFirst().performClick()
@@ -167,6 +175,64 @@ class CommunityNavigationTest {
         ui.onNodeWithContentDescription("Back").performClick()
         tab("Community").assertIsSelected()
         ui.onNodeWithText("Rate this race").assertDoesNotExist()
+    }
+
+    @Test fun discoverCollectionsRoundTripAndTabSelectionSurvivesRecreation() {
+        tab("Community").performClick()
+        communityTab("Discover").assertIsSelected()
+        ui.onNodeWithText("Diary").assertDoesNotExist()
+        ui.onNodeWithText("You").assertDoesNotExist()
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("community-feature-ticket").fetchSemanticsNodes().isNotEmpty() }
+        capture("discover")
+        val list = ui.onNodeWithTag("community-discover-list")
+        list.performScrollToNode(hasText("Classic races"))
+        capture("discover-collections")
+        ui.onNodeWithText("Classic races").performClick()
+        waitText("Classic races")
+        ui.onNodeWithTag("community-collection-list").assertIsDisplayed()
+        capture("collection-classics")
+        ui.onNodeWithText("British Grand Prix").performClick()
+        waitText("Community rating")
+        ui.onNodeWithText("Community rating").performClick()
+        waitText("Rate this race")
+        capture("archive-community-page")
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitText("Community rating")
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithTag("community-collection-list").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back").performClick()
+        communityTab("Discover").assertIsSelected()
+        list.performScrollToNode(hasText("Pick a random classic"))
+        ui.onNodeWithText("Pick a random classic").performClick()
+        waitText("Podium")
+        ui.onNodeWithContentDescription("Back").performClick()
+        communityTab("Ratings").performClick()
+        waitText("Race ratings")
+        ui.waitUntil(20_000) { ui.onAllNodes(hasContentDescription("Rank ", substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        capture("ratings")
+        tab("Home").performClick()
+        tab("Community").performClick()
+        communityTab("Ratings").assertIsSelected()
+        ui.activityRule.scenario.recreate()
+        ui.waitUntil(10_000) { runCatching { communityTab("Ratings").assertIsSelected() }.isSuccess }
+    }
+
+    @Test fun ratingsTabRemainsSelectedWhenEmulatorRotates() {
+        tab("Community").performClick()
+        communityTab("Ratings").performClick().assertIsSelected()
+        val initial = ui.activity.resources.configuration.orientation
+        val requested = if (initial == Configuration.ORIENTATION_PORTRAIT) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        try {
+            ui.activityRule.scenario.onActivity { it.requestedOrientation = requested }
+            ui.waitUntil(15_000) { ui.activity.resources.configuration.orientation != initial }
+            communityTab("Ratings").assertIsSelected()
+            tab("Community").assertIsSelected()
+            capture("ratings-after-rotation")
+        } finally {
+            ui.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        }
     }
 
     @Test fun driverDetailRetainsDriversSelection() {

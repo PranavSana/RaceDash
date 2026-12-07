@@ -46,7 +46,9 @@ class CommunityRepository {
     private fun reviews(raceId: String) = races.document(raceId).collection("reviews")
     private fun comments(raceId: String, uid: String) = reviews(raceId).document(uid).collection("comments")
 
-    suspend fun rankings(period: RatingPeriod, sort: RatingSort, cursor: DocumentSnapshot?): CommunityPage<CommunityRace> {
+    suspend fun rankings(
+        period: RatingPeriod, sort: RatingSort, cursor: DocumentSnapshot?, pageSize: Long = 25
+    ): CommunityPage<CommunityRace> {
         var query: Query = races.whereEqualTo("completed", true)
         period.season?.let { query = query.whereEqualTo("season", it) }
         period.decade?.let { query = query.whereEqualTo("decade", it) }
@@ -56,7 +58,7 @@ class CommunityRepository {
         if (sort.field != "ratingCount") query = query.orderBy("ratingCount", Query.Direction.DESCENDING)
         if (sort.field != "raceDate") query = query.orderBy("raceDate", Query.Direction.DESCENDING)
         query = query.orderBy(FieldPath.documentId(), Query.Direction.ASCENDING)
-        return page(query, cursor, 25, ::race)
+        return page(query, cursor, pageSize, ::race)
     }
 
     suspend fun hasCompletedRace(id: String): Boolean {
