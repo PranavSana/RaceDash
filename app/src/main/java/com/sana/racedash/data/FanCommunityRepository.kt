@@ -30,7 +30,7 @@ internal class FanCommunityRepository {
         val profile = (response["profile"] as? Map<*, *>)?.let { data ->
             FanProfile(uid, data.text("username"),
                 Favorites(data["driver1"] as? String, data["driver2"] as? String, data["team"] as? String).normalized(),
-                data.objects("races").map(::race), (data["stats"] as? Map<*, *>)?.let {
+                data.objects("races").map(::parseFanRace), (data["stats"] as? Map<*, *>)?.let {
                     PublicFanStats(it.number("viewings").toInt(), it.number("races").toInt())
                 }, data["showStats"] == true, (data["revision"] as? Number)?.toInt() ?: 0)
         }
@@ -53,18 +53,20 @@ internal class FanCommunityRepository {
         functions.getHttpsCallable("readFanCommunity").call(fields).await().getData() as Map<*, *>
 
     private fun page(data: Map<*, *>) = FanReviewPage(
-        data.objects("reviews").map { row ->
-            FanReview(row.text("reviewId"), row.text("authorUid"), row.text("username"), race(row),
-                row.text("text"), row.number("rating").toInt(), row.number("createdAt").toLong())
-        }, (data["cursor"] as? List<*>)?.filterIsInstance<String>()?.takeIf { it.size == 3 }
+        parseFanReviews(data), (data["cursor"] as? List<*>)?.filterIsInstance<String>()?.takeIf { it.size == 3 }
     )
-
-    private fun race(data: Map<*, *>) = FanRace(
-        data.text("raceId"), data.text("raceName"), data.text("circuitName"),
-        data.number("season").toInt(), data.number("round").toInt(), data.text("date")
-    )
-
-    private fun Map<*, *>.text(key: String) = this[key] as String
-    private fun Map<*, *>.number(key: String) = this[key] as Number
-    private fun Map<*, *>.objects(key: String) = (this[key] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
 }
+
+internal fun parseFanReviews(data: Map<*, *>) = data.objects("reviews").map { row ->
+    FanReview(row.text("reviewId"), row.text("authorUid"), row.text("username"), parseFanRace(row),
+        row.text("text"), row.number("rating").toInt(), row.number("createdAt").toLong())
+}
+
+internal fun parseFanRace(data: Map<*, *>) = FanRace(
+    data.text("raceId"), data.text("raceName"), data.text("circuitName"),
+    data.number("season").toInt(), data.number("round").toInt(), data.text("date")
+)
+
+internal fun Map<*, *>.text(key: String) = this[key] as String
+internal fun Map<*, *>.number(key: String) = this[key] as Number
+internal fun Map<*, *>.objects(key: String) = (this[key] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()

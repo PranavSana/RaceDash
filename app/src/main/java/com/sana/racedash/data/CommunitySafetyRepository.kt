@@ -42,6 +42,9 @@ class CommunitySafetyRepository {
     suspend fun accept(termsVersion: String, guidelinesVersion: String) {
         functions.getHttpsCallable("acceptCommunityTerms").call(mapOf("termsVersion" to termsVersion, "guidelinesVersion" to guidelinesVersion)).await()
     }
-    suspend fun action(fields: Map<String, Any>) { functions.getHttpsCallable("communitySafety").call(fields).await() }
+    suspend fun action(fields: Map<String, Any>) {
+        functions.getHttpsCallable(if (fields["targetType"] == "list") "writeFanSocial" else "communitySafety")
+            .call(fields).await()
+    }
     suspend fun deleteAccount() { functions.getHttpsCallable("deleteRaceDashAccount").call(mapOf("confirm" to true)).await() }
 }

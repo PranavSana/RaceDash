@@ -43,6 +43,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sana.racedash.DashboardViewModel
 import com.sana.racedash.data.FanCommunityRepository
 import com.sana.racedash.data.FanReview
+import com.sana.racedash.data.FanList
+import com.sana.racedash.data.FanSocialRepository
 import com.sana.racedash.data.communityResult
 import com.sana.racedash.data.RaceCatalogRepository
 import com.sana.racedash.data.Result
@@ -68,6 +70,11 @@ internal fun CommunityHome(
     onProfile: (String) -> Unit,
     onEditProfile: () -> Unit,
     onPrivateStats: () -> Unit,
+    onLists: (String) -> Unit,
+    onList: (String) -> Unit,
+    onBrowseLists: () -> Unit,
+    onFollowing: () -> Unit,
+    onRecap: () -> Unit,
     onDiscussion: (String, String) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -93,6 +100,8 @@ internal fun CommunityHome(
                     }
                     val account by accountModel.state.collectAsStateWithLifecycle()
                     val recent = key(account.uid) { rememberRecentFanReviews(account) }
+                    val social = remember { FanSocialRepository() }
+                    val shelf = (socialLoad(account) { social.lists() } as? CommunityLoad.Ready)?.value
                     CommunityDiscover(
                         archive, rankings.races, discover.season, onRetryArchive,
                         onArchiveRace, onRaceCommunity, onCollection,
@@ -109,7 +118,9 @@ internal fun CommunityHome(
                         onSeason = onSeason,
                         onSignIn = LocalTracking.current?.signIn,
                         onQueueRace = onRaceCommunity,
-                        recentReviews = recent, onAuthor = onProfile, onDiscussion = onDiscussion
+                        recentReviews = recent, onAuthor = onProfile, onDiscussion = onDiscussion,
+                        fanLists = shelf?.lists.orEmpty().filterNot { it.authorUid in account.blocked }.take(3),
+                        onFanList = onList, onBrowseFanLists = onBrowseLists, onFollowing = onFollowing
                     )
                 }
                 CommunityTab.RATINGS -> {
@@ -117,7 +128,7 @@ internal fun CommunityHome(
                     RaceRatingsScreen(ratings, onRaceCommunity)
                 }
                 CommunityTab.DIARY -> CommunityDiary(onRaceCommunity, onSeason) { onTab(CommunityTab.DISCOVER) }
-                CommunityTab.YOU -> YouFanProfile(accountModel, dashboard, onEditProfile, onPrivateStats, onArchiveRace, onDiscussion)
+                CommunityTab.YOU -> YouFanProfile(accountModel, dashboard, onEditProfile, onPrivateStats, onLists, onRecap, onArchiveRace, onDiscussion)
             }
         }
     }
@@ -140,7 +151,11 @@ internal fun CommunityDiscover(
     onQueueRace: (String) -> Unit = onRaceCommunity,
     recentReviews: List<FanReview> = emptyList(),
     onAuthor: (String) -> Unit = {},
-    onDiscussion: (String, String) -> Unit = { _, _ -> }
+    onDiscussion: (String, String) -> Unit = { _, _ -> },
+    fanLists: List<FanList> = emptyList(),
+    onFanList: (String) -> Unit = {},
+    onBrowseFanLists: (() -> Unit)? = null,
+    onFollowing: (() -> Unit)? = null
 ) {
     val tracking = LocalTracking.current
     val snapshot = tracking?.snapshot
@@ -245,6 +260,19 @@ internal fun CommunityDiscover(
                     TextButton(onClick = rememberHapticClick(onClick = onRatings), modifier = Modifier.heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 0.dp)) { Text("Browse ratings") }
                 }
+            }
+            if (fanLists.isNotEmpty()) {
+                item("fan-lists-heading") { DiscoverHeading("Fan lists") }
+                items(fanLists, key = { "fan-list-${it.id}" }, contentType = { "fan-list" }) { list ->
+                    Box(Modifier.padding(bottom = 8.dp)) { FanListTile(list, tracking) { onFanList(list.id) } }
+                }
+                if (onBrowseFanLists != null) item("browse-fan-lists") {
+                    TextButton(onClick = onBrowseFanLists, modifier = Modifier.heightIn(min = 48.dp)) { Text("Browse fan lists") }
+                }
+            }
+            if (onFollowing != null) item("following-entry") {
+                Spacer(Modifier.height(18.dp))
+                ProfileLink("Following", "Reviews and lists from fans you follow", onFollowing)
             }
             if (recentReviews.isNotEmpty()) {
                 item("recent-reviews-heading") {

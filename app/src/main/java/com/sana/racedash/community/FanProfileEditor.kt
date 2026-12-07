@@ -208,7 +208,7 @@ private fun FanProfileForm(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FanRacePicker(activeSeason: Int, selected: List<String>, onClose: () -> Unit, onRace: (String) -> Unit) {
+internal fun FanRacePicker(activeSeason: Int, selected: List<String>, onClose: () -> Unit, onRace: (String) -> Unit) {
     var year by rememberSaveable { mutableStateOf(activeSeason.toString()) }
     var retry by remember { mutableIntStateOf(0) }
     val season = year.toIntOrNull()?.takeIf { it in 1950..activeSeason }

@@ -379,6 +379,10 @@ fun App(
                                 onProfile = navController::openFanProfile,
                                 onEditProfile = { navController.navigate("community_profile_edit") { launchSingleTop = true } },
                                 onPrivateStats = { navController.navigate("community_private_stats") { launchSingleTop = true } },
+                                onLists = navController::openFanLists, onList = navController::openFanList,
+                                onBrowseLists = { navController.navigate("community_fan_lists") { launchSingleTop = true } },
+                                onFollowing = { navController.navigate("community_following") { launchSingleTop = true } },
+                                onRecap = { navController.navigate("community_season_recap") { launchSingleTop = true } },
                                 onDiscussion = navController::openFanDiscussion
                             )
                         }
@@ -395,7 +399,7 @@ fun App(
         }
         communityDestinations(navController, accountViewModel, discoverViewModel, discoveryViewModel::load, ::openCatalogRace,
             dashboardViewModel.raceCatalog.activeSeason, dashboardViewModel,
-            onDiary = { communityTab = CommunityTab.DIARY }) { identity ->
+            onDiary = { communityTab = CommunityTab.DIARY }, onDiscover = { communityTab = CommunityTab.DISCOVER }) { identity ->
             races.firstOrNull { identity.season == dashboardViewModel.raceCatalog.activeSeason && it.round == identity.round }?.name.orEmpty()
         }
 

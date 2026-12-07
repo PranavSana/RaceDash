@@ -30,7 +30,10 @@ internal val ShareCardHeight = 425.dp
  * from [accent] (capped so white text stays readable on bright team colours), content, then the wordmark footer.
  */
 @Composable
-internal fun ShareCardBase(accent: Color, modifier: Modifier = Modifier, accentRight: Color? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun ShareCardBase(
+    accent: Color, modifier: Modifier = Modifier, accentRight: Color? = null,
+    showAppLabel: Boolean = true, content: @Composable ColumnScope.() -> Unit
+) {
     val shape = RoundedCornerShape(6.dp)
     fun wash(color: Color) = Brush.verticalGradient(listOf(color.copy(alpha = 0.5f), color.copy(alpha = 0.16f), Color.Transparent))
     Box(modifier.width(ShareCardWidth).height(ShareCardHeight).clip(shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape).background(Color.Black)) {
@@ -45,7 +48,7 @@ internal fun ShareCardBase(accent: Color, modifier: Modifier = Modifier, accentR
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(R.drawable.logo_racedash), contentDescription = "RaceDash", contentScale = ContentScale.Fit, modifier = Modifier.height(14.dp))
-                Text("Open in app", fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+                if (showAppLabel) Text("Open in app", fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -60,9 +63,10 @@ fun ShareFrame(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
+    showAppLabel: Boolean = true,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
-    ShareCardBase(accent, modifier) {
+    ShareCardBase(accent, modifier, showAppLabel = showAppLabel) {
         Text(kicker.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(16.dp))
         Text(hero, fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, lineHeight = 68.sp)

@@ -12,12 +12,13 @@ from firebase_admin import initialize_app, db, firestore
 from firebase_functions import https_fn, scheduler_fn, options
 from google.cloud.firestore_v1.base_query import FieldFilter
 from fan_community import read_community, save_profile
+from fan_social import read_social, write_social
 from catalog import CURRENT_SEASON, approved_catalog_race, canonical_id, upsert_catalog
 from community_safety import (
     fail, invalid, identifier, text_value, authenticated, require_account,
     account_ref, require_interaction, accept_terms, safety_action, adjust_rating,
     archive_ref, tombstone, delete_account_request, continue_deletion, commit_mutation,
-    comment_vote_ref, comment_vote_totals,
+    comment_vote_ref, comment_vote_totals, purge_list,
 )
 
 initialize_app(options={
@@ -102,7 +103,10 @@ def acceptCommunityTerms(req: https_fn.CallableRequest):
 
 @https_fn.on_call()
 def communitySafety(req: https_fn.CallableRequest):
-    return safety_action(STORE, authenticated(req), req.data)
+    uid = authenticated(req)
+    if req.data.get("targetType") == "list":
+        invalid("Use the race list reporting action.")
+    return safety_action(STORE, uid, req.data)
 
 
 @https_fn.on_call()
@@ -144,6 +148,18 @@ def readFanCommunity(req: https_fn.CallableRequest):
     if not isinstance(req.data, dict):
         invalid("Invalid request.")
     return read_community(STORE, req.auth.uid if req.auth else None, req.data)
+
+
+@https_fn.on_call(enforce_app_check=not DEMO_EMULATOR)
+def writeFanSocial(req: https_fn.CallableRequest):
+    return write_social(STORE, authenticated(req), req.data)
+
+
+@https_fn.on_call()
+def readFanSocial(req: https_fn.CallableRequest):
+    if not isinstance(req.data, dict):
+        invalid("Invalid request.")
+    return read_social(STORE, req.auth.uid if req.auth else None, req.data)
 
 
 @https_fn.on_call()
@@ -308,6 +324,13 @@ def processCommunityDeletions(event: scheduler_fn.ScheduledEvent) -> None:
             continue_deletion(STORE, job.id)
         except Exception as error:
             logging.error("Community deletion page failed: %s", type(error).__name__)
+
+    removed = STORE.collection("communityFanLists").where(filter=FieldFilter("pendingPurge", "==", True))
+    for removed_list in removed.limit(10).stream():
+        try:
+            purge_list(STORE, removed_list.reference)
+        except Exception as error:
+            logging.error("Community list cleanup failed: %s", type(error).__name__)
 
 
 @scheduler_fn.on_schedule(schedule="every 30 minutes", timezone="UTC", timeout_sec=120)

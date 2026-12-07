@@ -68,9 +68,13 @@ internal fun ParticipationGate(accountViewModel: AccountViewModel, onDismiss: ()
     }
 }
 
-data class CommunityTarget(val raceId: String, val reviewId: String, val authorUid: String, val commentId: String? = null) {
-    fun fields(type: String): Map<String, Any> = mapOf("targetType" to type, "raceId" to raceId, "reviewId" to reviewId, "targetUid" to authorUid) +
-        (commentId?.let { mapOf("commentId" to it) } ?: emptyMap())
+data class CommunityTarget(val raceId: String, val reviewId: String, val authorUid: String, val commentId: String? = null, val listId: String? = null) {
+    fun fields(type: String): Map<String, Any> = when (type) {
+        "user" -> mapOf("targetType" to type, "targetUid" to authorUid)
+        "list" -> mapOf("targetType" to type, "targetUid" to authorUid, "listId" to requireNotNull(listId))
+        else -> mapOf("targetType" to type, "raceId" to raceId, "reviewId" to reviewId, "targetUid" to authorUid) +
+            (commentId?.let { mapOf("commentId" to it) } ?: emptyMap())
+    }
 }
 
 private val reportReasons = listOf(
@@ -106,6 +110,9 @@ internal fun CommunitySafetyMenu(
             if (extraItems != null) HorizontalDivider(color = RD.hair) // content actions above, safety actions below
             if (target.reviewId.isNotEmpty()) DropdownMenuItem(text = { Text(if (target.commentId == null) "Report review" else "Report comment") }, onClick = {
                 menu = false; viewModel.clearMessage(); reportType = if (target.commentId == null) "review" else "comment"
+            })
+            if (target.listId != null) DropdownMenuItem(text = { Text("Report list") }, onClick = {
+                menu = false; viewModel.clearMessage(); reportType = "list"
             })
             DropdownMenuItem(text = { Text("Report user") }, onClick = { menu = false; viewModel.clearMessage(); reportType = "user" })
             DropdownMenuItem(text = { Text(if (target.authorUid in account.blocked) "Unblock user" else "Block user") }, onClick = { menu = false; viewModel.clearMessage(); block = true })

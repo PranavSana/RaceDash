@@ -82,3 +82,9 @@ The opt-in manifest permits cleartext for the emulator host at `10.0.2.2` for th
 The Python fan suite uses real demo Auth and callable requests. It verifies profile replacement, concurrent privacy edits, revocation, blocking, review moderation, pagination and account deletion. The rules suite verifies that direct client collection-group reads and profile writes are denied. The cloud-mode App Check test supplies emulated Auth and expects rejection when the attestation token is missing or malformed.
 
 After the destructive rules and callable tests, run the existing `seed_android.py` and build with `-PcommunityEmulatorAuth=true`. Run `com.sana.racedash.community.FanProfileJourneyTest` on the API 35 AVD. The journey uses the seeded demo accounts and verifies editing and revocation against the callable, Discover spoiler shielding, visitor navigation, and blocking. Set `-e visual true -e theme GREY -e config phase3` to save representative captures.
+
+## Phase 4 fan lists, following and sharing
+
+`test_fan_social.py` exercises private drafts, ordered race selection, stale writes, publication and withdrawal, list likes, follow/mute/block behaviour, reporting, moderation and account erasure with the real demo callables. The rules suite denies direct access to raw lists and private social edges. The cloud-mode App Check test covers both new social writes and the earlier profile mutation.
+
+After the destructive backend suites, run the existing `seed_android.py` and build with `-PcommunityEmulatorAuth=true`. Run `com.sana.racedash.community.FanSocialJourneyTest` on an API 35 AVD. Its test accounts are fixture-only. Adding `-e visual true -e theme GREY -e config phase4` captures participant, moderation and sharing surfaces. Run the test journey before applying the specific discussion fixture, which rewrites a seeded race projection.

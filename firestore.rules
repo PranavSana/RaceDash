@@ -3,6 +3,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Public data and aggregates are written only by trusted services.
     match /communityUsers/{uid} { allow read: if true; allow write: if false; }
+    // Lists, likes and following are callable projections, including owner operations.
+    match /communityFanLists/{document=**} { allow read, write: if false; }
     function owner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }

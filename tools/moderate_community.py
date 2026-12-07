@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functions"))
 from firebase_admin import initialize_app, firestore
 from community_safety import (
-    identifier, text_value, archive_ref, change_content, suspend_account,
+    identifier, text_value, archive_ref, change_content, change_list, suspend_account,
     request_deletion, retry_deletion, continue_deletion,
 )
 
@@ -44,6 +44,8 @@ def main():
             command.add_argument("review_id")
             if kind == "comment":
                 command.add_argument("comment_id")
+    for action in ("hide", "restore", "remove"):
+        commands.add_parser(f"{action}-list").add_argument("list_id")
     for action in ("suspend", "unsuspend", "deletion-status", "deletion-retry", "delete-verified-account"):
         command = commands.add_parser(action)
         command.add_argument("uid")
@@ -103,6 +105,12 @@ def main():
                                    "resolutionReason": args.reason, "resolvedBy": args.operator,
                                    "resolvedAt": firestore.SERVER_TIMESTAMP})
             resolve_report(store.transaction())
+    elif args.command.endswith("-list"):
+        target = store.collection("communityFanLists").document(identifier(args.list_id))
+        output({"project": args.project, "action": args.command, "path": target.path,
+                "before": target.get().to_dict(), "apply": args.apply})
+        if args.apply:
+            change_list(store, target, args.command.split("-", 1)[0], reason=args.reason, operator=args.operator)
     elif args.command.endswith(("-review", "-comment")):
         target = store.collection("communityRaces").document(identifier(args.race_id)).collection("reviews").document(identifier(args.review_id))
         if args.command.endswith("-comment"):

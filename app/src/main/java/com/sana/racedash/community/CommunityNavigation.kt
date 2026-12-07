@@ -39,6 +39,14 @@ internal fun NavController.openFanDiscussion(raceId: String, reviewId: String) {
     navigate("community_discussion/${Uri.encode(raceId)}/${Uri.encode(reviewId)}") { launchSingleTop = true }
 }
 
+internal fun NavController.openFanLists(uid: String) {
+    navigate("community_fan_lists/${Uri.encode(uid)}") { launchSingleTop = true }
+}
+
+internal fun NavController.openFanList(id: String) {
+    navigate("community_fan_list/${Uri.encode(id)}") { launchSingleTop = true }
+}
+
 internal fun NavGraphBuilder.communityDestinations(
     navController: NavController,
     accountViewModel: AccountViewModel,
@@ -48,6 +56,7 @@ internal fun NavGraphBuilder.communityDestinations(
     activeSeason: Int,
     dashboard: DashboardViewModel,
     onDiary: () -> Unit,
+    onDiscover: () -> Unit,
     raceName: (RaceIdentity) -> String
 ) {
     composable("community_race/{communityId}?$ARCHIVE_TICKET_ORIGIN={$ARCHIVE_TICKET_ORIGIN}&rate={rate}", arguments = listOf(
@@ -95,10 +104,39 @@ internal fun NavGraphBuilder.communityDestinations(
         val uid = back.arguments?.getString("uid") ?: return@composable
         VisitorFanProfile(uid, accountViewModel, { navController.popBackStack() },
             navController::openCommunityArchiveRace, navController::openFanDiscussion,
-            onEditOwnProfile = { navController.navigate("community_profile_edit") { launchSingleTop = true } })
+            onEditOwnProfile = { navController.navigate("community_profile_edit") { launchSingleTop = true } },
+            onLists = { navController.openFanLists(uid) })
     }
     composable("community_profile_edit") {
         FanProfileEditor(accountViewModel, dashboard) { navController.popBackStack() }
+    }
+    composable("community_fan_lists/{author}", arguments = listOf(navArgument("author") { type = NavType.StringType })) { back ->
+        val author = back.arguments?.getString("author") ?: return@composable
+        FanListsScreen(author, accountViewModel, { navController.popBackStack() }, navController::openFanList) {
+            navController.navigate("community_list_editor/new")
+        }
+    }
+    composable("community_fan_lists") {
+        FanListsScreen(null, accountViewModel, { navController.popBackStack() }, navController::openFanList, {})
+    }
+    composable("community_fan_list/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { back ->
+        val id = back.arguments?.getString("id") ?: return@composable
+        FanListScreen(id, accountViewModel, { navController.popBackStack() },
+            { navController.navigate("community_list_editor/${Uri.encode(id)}") },
+            navController::openCommunityArchiveRace, navController::openFanProfile)
+    }
+    composable("community_list_editor/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { back ->
+        FanListEditor(back.arguments?.getString("id")?.takeUnless { it == "new" }, activeSeason, accountViewModel) {
+            navController.popBackStack()
+        }
+    }
+    composable("community_following") {
+        FollowingScreen(accountViewModel, { navController.popBackStack() }, { onDiscover(); navController.popBackStack() },
+            navController::openFanList, navController::openFanProfile, navController::openCommunityArchiveRace,
+            navController::openFanDiscussion)
+    }
+    composable("community_season_recap") {
+        FanSeasonRecapScreen({ navController.popBackStack() }, { onDiary(); navController.popBackStack() })
     }
     composable("community_private_stats") {
         Column(Modifier.fillMaxSize()) {

@@ -132,12 +132,14 @@ def public_profile(store, uid, viewer, *, settings_only=False):
     return read(store.transaction(read_only=True))
 
 
-def review_page(store, viewer, author, cursor):
+def review_page(store, viewer, author, cursor, *, audience=None):
     if author and visible_author(store, author, viewer) is None:
         return {"reviews": []}
     query = store.collection_group("reviews").where(filter=FieldFilter("hasReview", "==", True))
     if author:
         query = query.where(filter=FieldFilter("authorUid", "==", author))
+    if audience is not None:
+        query = query.where(filter=FieldFilter("authorUid", "in", audience))
     query = query.order_by("createdAt", direction=firestore.Query.DESCENDING).order_by(
         "__name__", direction=firestore.Query.DESCENDING)
     if cursor is not None:

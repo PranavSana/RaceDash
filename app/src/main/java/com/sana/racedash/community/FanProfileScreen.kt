@@ -36,6 +36,8 @@ internal fun YouFanProfile(
     dashboard: DashboardViewModel,
     onEdit: () -> Unit,
     onStats: () -> Unit,
+    onLists: (String) -> Unit,
+    onRecap: () -> Unit,
     onRace: (String) -> Unit,
     onDiscussion: (String, String) -> Unit
 ) {
@@ -48,7 +50,8 @@ internal fun YouFanProfile(
     val uid = account.uid
     if (uid != null && account.username != null && !account.deleting) {
         FanProfileBody(uid, account, accountModel, owner = true, onRace, onDiscussion,
-            onEdit = onEdit, onStats = onStats, onDevice = { editingDevice = true })
+            onEdit = onEdit, onStats = onStats, onDevice = { editingDevice = true },
+            onLists = { onLists(uid) }, onRecap = onRecap)
     } else TrackingList {
         item {
             CommunityHeading("Your fan profile", style = MaterialTheme.typography.displaySmall)
@@ -63,8 +66,10 @@ internal fun YouFanProfile(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp))
             }
         }
-        if (uid != null && !account.deleting) item {
-            ProfileLink("Private viewing statistics", "Your race history", onStats)
+        if (uid != null && !account.deleting) {
+            item { ProfileLink("Your race lists", "Organise Grands Prix in private lists", { onLists(uid) }) }
+            item { ProfileLink("Season in review", "Preview a card from your viewing history", onRecap) }
+            item { ProfileLink("Private viewing statistics", "Your race history", onStats) }
         }
         item { ProfileLink("Device favourites", "Saved on this device", { editingDevice = true }) }
     }
@@ -80,13 +85,14 @@ internal fun VisitorFanProfile(
     onBack: () -> Unit,
     onRace: (String) -> Unit,
     onDiscussion: (String, String) -> Unit,
-    onEditOwnProfile: () -> Unit
+    onEditOwnProfile: () -> Unit,
+    onLists: () -> Unit
 ) {
     val account by accountModel.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Fan profile", onBack)
         FanProfileBody(uid, account, accountModel, owner = account.uid == uid, onRace, onDiscussion,
-            onEdit = if (account.uid == uid) onEditOwnProfile else null)
+            onEdit = if (account.uid == uid) onEditOwnProfile else null, onLists = onLists)
     }
 }
 
@@ -94,7 +100,8 @@ internal fun VisitorFanProfile(
 private fun FanProfileBody(
     uid: String, account: AccountState, accountModel: AccountViewModel, owner: Boolean,
     onRace: (String) -> Unit, onDiscussion: (String, String) -> Unit,
-    onEdit: (() -> Unit)? = null, onStats: (() -> Unit)? = null, onDevice: (() -> Unit)? = null
+    onEdit: (() -> Unit)? = null, onStats: (() -> Unit)? = null, onDevice: (() -> Unit)? = null,
+    onLists: (() -> Unit)? = null, onRecap: (() -> Unit)? = null
 ) {
     if (account.loading || account.uid != null && account.safetyLoading) {
         CommunityLoading()
@@ -147,7 +154,13 @@ private fun FanProfileBody(
                     item("fan-unavailable") { RDState("Profile unavailable", "This fan profile cannot be displayed.") }
                 }
             }
+            if (onLists != null && owner) item("your-race-lists") {
+                ProfileLink("Your race lists", "Private drafts and published collections", onLists)
+            }
             if (profile != null) {
+                if (onLists != null && !owner) item("fan-connection") {
+                    FanConnectionActions(uid, account, accountModel, onLists)
+                }
                 val favoriteRaces = profile.races
                 if (!profile.favorites.isEmpty || favoriteRaces.isNotEmpty()) {
                     item("fan-favourites") { FanSection("Favourites") }
@@ -178,6 +191,9 @@ private fun FanProfileBody(
                 val reviews = page.reviews.filterNot { it.authorUid in account.blocked }
                 if (onStats != null) item("fan-private") {
                     ProfileLink("Private viewing statistics", "Your race history", onStats)
+                }
+                if (onRecap != null) item("fan-season-recap") {
+                    ProfileLink("Season in review", "Preview a card from your viewing history", onRecap)
                 }
                 item("fan-reviews") { FanSection("Reviews") }
                 if (reviews.isEmpty() && page.cursor == null) item("fan-no-reviews") {

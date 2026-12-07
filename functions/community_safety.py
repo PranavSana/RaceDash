@@ -14,7 +14,7 @@ from pathlib import Path
 from firebase_admin import auth, firestore
 from firebase_functions import https_fn
 from google.cloud.firestore_v1.base_query import FieldFilter
-from google.api_core.exceptions import Aborted
+from google.api_core.exceptions import Aborted, NotFound
 
 LEGAL_VERSIONS = json.loads(Path(__file__).with_name("legal_versions.json").read_text())
 REPORT_REASONS = {"harassment", "hate", "violence", "sexual", "privacy", "spam",
@@ -129,7 +129,7 @@ def safety_action(store, uid, data):
     if action not in ("report", "block", "unblock"):
         invalid("Unknown safety action.")
     target_type = data.get("targetType") if action == "report" else "user"
-    if target_type not in ("user", "review", "comment"):
+    if target_type not in ("user", "review", "comment", "list"):
         invalid("Invalid report target.")
     if action == "report":
         reason = data.get("reason")
@@ -139,6 +139,8 @@ def safety_action(store, uid, data):
     if target_type == "user":
         target_uid = identifier(data.get("targetUid"))
         target_ref = store.collection("communityUsers").document(target_uid)
+    elif target_type == "list":
+        target_ref = store.collection("communityFanLists").document(identifier(data.get("listId")))
     else:
         race_id, review_id = identifier(data.get("raceId")), identifier(data.get("reviewId"))
         race_ref = store.collection("communityRaces").document(race_id)
@@ -168,7 +170,11 @@ def safety_action(store, uid, data):
         target_account = account_ref(store, resolved_uid).get(transaction=tx).to_dict() or {}
         if target_account.get("deleting"):
             fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This account or content is unavailable.")
-        if target_type != "user":
+        if target_type == "list":
+            if not target.get("published") or target.get("hidden") or target_account.get("suspended"):
+                fail(https_fn.FunctionsErrorCode.NOT_FOUND, "This race list is unavailable.")
+            require_interaction(store, tx, uid, resolved_uid)
+        if target_type in ("review", "comment"):
             race = race_ref.get(transaction=tx).to_dict() or {}
             if race.get("completed") is not True:
                 fail(https_fn.FunctionsErrorCode.NOT_FOUND, "This content is unavailable.")
@@ -332,6 +338,89 @@ def change_content(store, ref, action, *, reason="", operator="", deleting_uid=N
     change(store.transaction())
 
 
+def list_tombstone(content):
+    return {"authorUid": content["authorUid"], "deleted": True, "pendingPurge": True,
+            "published": False, "updatedAt": firestore.SERVER_TIMESTAMP}
+
+
+def change_list(store, ref, action, *, reason, operator):
+    saved_ref = archive_ref(store, ref)
+    event_ref = store.collection("communityModerationEvents").document()
+
+    @firestore.transactional
+    def change(tx):
+        content = ref.get(transaction=tx).to_dict()
+        saved = saved_ref.get(transaction=tx).to_dict()
+        if not content or content.get("deleted"):
+            return
+        uid = content["authorUid"]
+        owner = account_ref(store, uid).get(transaction=tx).to_dict() or {}
+        if owner.get("deleting"):
+            fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This account is being deleted.")
+        stamp = firestore.SERVER_TIMESTAMP
+        if action == "hide":
+            if not content.get("published") or content.get("hidden"):
+                return
+            tx.set(saved_ref, {"authorUid": uid, "contentPath": ref.path, "reason": reason, "hiddenAt": stamp,
+                               "fields": {k: content[k] for k in ("title", "description", "raceIds", "publishedAt")}})
+            tx.update(ref, {"hidden": True, "published": False, "updatedAt": stamp,
+                            "description": "", "title": "List hidden by moderation", "raceIds": [],
+                            "revision": firestore.Increment(1)})
+        elif action == "restore":
+            if not saved or not content.get("hidden"):
+                fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "No restorable list exists.")
+            if not owner:
+                fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "This account is unavailable.")
+            live_auth(uid)
+            # Restoration returns a private draft. Its owner must choose to publish again.
+            tx.update(ref, {**saved["fields"], "hidden": False, "published": False, "updatedAt": stamp,
+                            "revision": firestore.Increment(1)})
+            tx.delete(saved_ref)
+        elif action == "remove":
+            tx.set(ref, list_tombstone(content))
+            tx.delete(saved_ref)
+        else:
+            invalid("Unknown moderation action.")
+        tx.create(event_ref, {"targetUid": uid, "contentPath": ref.path, "action": action,
+                              "reason": reason, "operator": operator, "createdAt": stamp})
+
+    commit_mutation(store, change)
+
+
+def purge_list(store, ref, *, erase=False):
+    # The list is locked by its own tombstone or by its owner's deletion job.
+    likes = list(ref.collection("fanListLikes").limit(PAGE_SIZE).stream())
+    if likes:
+        batch = store.batch()
+        for like in likes:
+            batch.delete(like.reference)
+        batch.commit()
+    elif erase:
+        ref.delete()
+    else:
+        # Keep a minimal tombstone until account deletion so stale requests cannot resurrect it.
+        try:
+            ref.update({"pendingPurge": firestore.DELETE_FIELD})
+        except NotFound:
+            pass
+
+
+def remove_list_like(store, uid, ref):
+    list_ref = ref.parent.parent
+
+    @firestore.transactional
+    def remove(tx):
+        current = list_ref.get(transaction=tx).to_dict()
+        like = ref.get(transaction=tx).to_dict()
+        if not like or like.get("likerUid") != uid:
+            return
+        if current and not current.get("deleted"):
+            tx.update(list_ref, {"likeCount": max(0, current["likeCount"] - 1)})
+        tx.delete(ref)
+
+    commit_mutation(store, remove)
+
+
 def suspend_account(store, uid, suspended, reason, operator):
     @firestore.transactional
     def change(tx):
@@ -344,8 +433,10 @@ def suspend_account(store, uid, suspended, reason, operator):
     change(store.transaction())
 
 
+SOCIAL_DELETION_PHASES = ("fanLists", "fanListLikes", "incomingFollows", "fanFollowing")
 DELETION_PHASES = ("reviews", "comments", "reportsBy", "reportsAbout", "archives", "moderation",
-                   "incomingBlocks", "blocks", "ratings", "commentVotes", "viewings", "watchLater", "profile", "auth")
+                   "incomingBlocks", "blocks", "ratings", "commentVotes", "viewings", "watchLater",
+                   *SOCIAL_DELETION_PHASES, "profile", "auth")
 
 
 def request_deletion(store, uid, *, channel="app", verification=""):
@@ -387,6 +478,9 @@ def deletion_query(store, uid, phase):
         "archives": (store.collection("communityModerationArchive"), "authorUid"),
         "moderation": (store.collection("communityModerationEvents"), "targetUid"),
         "incomingBlocks": (store.collection_group("blocks"), "targetUid"),
+        "fanLists": (store.collection("communityFanLists"), "authorUid"),
+        "fanListLikes": (store.collection_group("fanListLikes"), "likerUid"),
+        "incomingFollows": (store.collection_group("fanFollowing"), "targetUid"),
     }
     if phase in filters:
         collection, field = filters[phase]
@@ -444,7 +538,7 @@ def continue_deletion(store, uid):
     try:
         # Resume jobs created before a private subcollection was added.
         if phase in ("profile", "auth"):
-            for private_phase in ("commentVotes", "viewings", "watchLater"):
+            for private_phase in ("commentVotes", "viewings", "watchLater", *SOCIAL_DELETION_PHASES):
                 if next(deletion_query(store, uid, private_phase).stream(), None):
                     phase = private_phase
                     break
@@ -471,12 +565,25 @@ def continue_deletion(store, uid):
             finish_page(store.transaction(), phase, completed=True)
         else:
             docs = list(deletion_query(store, uid, phase).stream())
+            # Older jobs and quiet accounts should cross empty social collections in one visit.
+            while not docs and phase in SOCIAL_DELETION_PHASES:
+                phase = DELETION_PHASES[DELETION_PHASES.index(phase) + 1]
+                if phase == "profile":
+                    finish_page(store.transaction(), phase)
+                    return
+                docs = list(deletion_query(store, uid, phase).stream())
             if phase in ("reviews", "comments"):
                 for doc in docs:
                     change_content(store, doc.reference, "erase", deleting_uid=uid)
             elif phase == "commentVotes":
                 for doc in docs:
                     remove_comment_vote(store, uid, doc.reference)
+            elif phase == "fanLists":
+                for doc in docs[:1]:
+                    purge_list(store, doc.reference, erase=True)
+            elif phase == "fanListLikes":
+                for doc in docs:
+                    remove_list_like(store, uid, doc.reference)
             elif docs:
                 batch = store.batch()
                 for doc in docs:

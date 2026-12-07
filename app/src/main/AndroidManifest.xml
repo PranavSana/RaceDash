@@ -62,6 +62,7 @@
                 <data android:host="team" />
                 <data android:host="season" />
                 <data android:host="community" />
+                <data android:host="list" />
             </intent-filter>
 
             <!-- HTTPS App Links: https://racedash99.web.app/<kind>/<canonicalId>. Exact host, https only, no wildcards.
@@ -77,6 +78,7 @@
                 <data android:pathPrefix="/team/" />
                 <data android:pathPrefix="/season/" />
                 <data android:pathPrefix="/community/" />
+                <data android:pathPrefix="/list/" />
             </intent-filter>
 
             <meta-data

@@ -18,3 +18,18 @@ fun SeasonRecapShareCard(recap: SeasonRecapData) {
         ShareStat("Biggest mover", if (recap.biggestMoverPositionsGained > 0) "${recap.biggestMoverDriverName} +${recap.biggestMoverPositionsGained}" else "No standout mover yet")
     }
 }
+
+/** Personal retrospect uses the season share frame and only aggregate viewing information. */
+@Composable
+internal fun SeasonRecapShareCard(season: Int, watched: Int, completed: Int, viewings: Int, modes: List<Pair<String, Int>>) {
+    ShareFrame(
+        accent = com.sana.racedash.ui.theme.AccentRed,
+        kicker = "$season · Season in review",
+        hero = "$watched / $completed",
+        title = "Grands Prix watched",
+        subtitle = if (viewings == 1) "1 viewing logged" else "$viewings viewings logged",
+        showAppLabel = false
+    ) {
+        modes.forEach { (mode, count) -> ShareStat(mode, count.toString()) }
+    }
+}

@@ -187,18 +187,22 @@ def test_cloud_app_check_rejects_missing_and_malformed_tokens_even_with_auth(use
     script = """
 import sys
 from flask import Flask, request
-from main import saveFanProfile
+from main import saveFanProfile, writeFanSocial
 app = Flask(__name__)
-app.add_url_rule("/", view_func=lambda: saveFanProfile(request), methods=["POST"])
+app.add_url_rule("/profile", endpoint="profile", view_func=lambda: saveFanProfile(request), methods=["POST"])
+app.add_url_rule("/social", endpoint="social", view_func=lambda: writeFanSocial(request), methods=["POST"])
 client = app.test_client()
 headers = {"Authorization": "Bearer " + sys.stdin.read().strip()}
 for token in (None, "malformed"):
     request_headers = {**headers, **({"X-Firebase-AppCheck": token} if token else {})}
-    response = client.post("/", headers=request_headers, json={"data": {
-        "driver1": "HAM", "driver2": None, "team": None, "raceIds": [], "showStats": False, "revision": 0
-    }})
-    assert response.status_code == 401, response.get_data(as_text=True)
-    assert response.json["error"]["status"] == "UNAUTHENTICATED"
+    for path, data in (
+        ("/profile", {"driver1": "HAM", "driver2": None, "team": None, "raceIds": [], "showStats": False, "revision": 0}),
+        ("/social", {"action": "saveList", "listId": "d" * 32, "title": "Race notebook",
+                     "description": "", "raceIds": [], "published": False, "revision": 0}),
+    ):
+        response = client.post(path, headers=request_headers, json={"data": data})
+        assert response.status_code == 401, response.get_data(as_text=True)
+        assert response.json["error"]["status"] == "UNAUTHENTICATED"
 """
     env = {key: value for key, value in os.environ.items()
            if key not in {"FUNCTIONS_EMULATOR", "FIREBASE_DEBUG_MODE", "FIREBASE_DEBUG_FEATURES"}}
