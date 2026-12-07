@@ -89,6 +89,7 @@ service cloud.firestore {
     match /communityRaces/{raceId} {
       allow read: if resource.data.completed == true;
       allow write: if false;
+      // Cross-race feeds use a trusted projection. There is deliberately no recursive reviews match.
       match /reviews/{reviewId} {
         allow read: if get(/databases/$(database)/documents/communityRaces/$(raceId)).data.completed == true;
         allow write: if false;

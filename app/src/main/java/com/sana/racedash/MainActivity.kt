@@ -39,6 +39,9 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.sana.racedash.community.*
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.sana.racedash.legal.*
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.data.RaceIdentity
@@ -60,6 +63,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (FirebaseApp.getInstance().options.projectId != "demo-racedash-community") {
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
+        }
         // Recreation (rotation/process death) must not replay the launch intent's deep link.
         if (savedInstanceState == null) pendingWidgetIntent = intent
         setContent {
@@ -368,7 +374,12 @@ fun App(
                                 onArchiveRace = navController::openCommunityArchiveRace,
                                 onRaceCommunity = { navController.navigate("community_race/$it") { launchSingleTop = true } },
                                 onCollection = { navController.navigate("community_list/$it") { launchSingleTop = true } },
-                                onSeason = { navController.navigate("community_season/$it") { launchSingleTop = true } }
+                                onSeason = { navController.navigate("community_season/$it") { launchSingleTop = true } },
+                                accountModel = accountViewModel, dashboard = dashboardViewModel,
+                                onProfile = navController::openFanProfile,
+                                onEditProfile = { navController.navigate("community_profile_edit") { launchSingleTop = true } },
+                                onPrivateStats = { navController.navigate("community_private_stats") { launchSingleTop = true } },
+                                onDiscussion = navController::openFanDiscussion
                             )
                         }
                     }
@@ -383,7 +394,8 @@ fun App(
             LegalDocumentScreen(back.arguments?.getString("document").orEmpty(), accountViewModel) { navController.popBackStack() }
         }
         communityDestinations(navController, accountViewModel, discoverViewModel, discoveryViewModel::load, ::openCatalogRace,
-            dashboardViewModel.raceCatalog.activeSeason) { identity ->
+            dashboardViewModel.raceCatalog.activeSeason, dashboardViewModel,
+            onDiary = { communityTab = CommunityTab.DIARY }) { identity ->
             races.firstOrNull { identity.season == dashboardViewModel.raceCatalog.activeSeason && it.round == identity.round }?.name.orEmpty()
         }
 

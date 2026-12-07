@@ -27,7 +27,8 @@ fun RaceCommunityScreen(
     onRaceDetails: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     onArchivedResultsFallback: (() -> Unit)? = null,
-    initialRate: Boolean = false
+    initialRate: Boolean = false,
+    onAuthor: ((String) -> Unit)? = null
 ) {
     val observedState by viewModel.state.collectAsStateWithLifecycle()
     val observedAccount by accountViewModel.state.collectAsStateWithLifecycle()
@@ -141,7 +142,7 @@ fun RaceCommunityScreen(
                                         CommunityReviewThreadRoot(viewModel.raceId, review, accountViewModel, account,
                                             initial.id in collapsed, state.busy, { collapsed = collapsed - initial.id; thread.reply("") }, ::edit,
                                             { viewModel.clearError(); delete = true },
-                                            { collapsed = (collapsed + initial.id).distinct() }, { collapsed = collapsed - initial.id })
+                                            { collapsed = (collapsed + initial.id).distinct() }, { collapsed = collapsed - initial.id }, onAuthor)
                                     }
                                     if (initial.id !in collapsed) discussionThreadItems(thread, accountViewModel, depthOffset = 1)
                                 }
@@ -233,12 +234,17 @@ internal fun CompactOwnRating(own: CommunityReview, busy: Boolean, onEdit: () ->
 }
 
 @Composable
-internal fun CommunityReviewCard(review: CommunityReview, blocked: Boolean = false, actions: @Composable () -> Unit = {}, onDiscussion: (() -> Unit)? = null) {
+internal fun CommunityReviewCard(review: CommunityReview, blocked: Boolean = false, actions: @Composable () -> Unit = {}, onDiscussion: (() -> Unit)? = null,
+    onAuthor: ((String) -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(color = RD.hair)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (blocked) "Blocked user" else if (review.deleted || review.hidden) "Community contribution" else "@${review.username}",
-                Modifier.weight(1f), color = RD.ink, style = MaterialTheme.typography.titleMedium)
+            Box(Modifier.weight(1f)) {
+                if (!blocked && !review.deleted && !review.hidden && onAuthor != null && review.authorUid.isNotBlank())
+                    FanAuthorLink(review.username) { onAuthor(review.authorUid) }
+                else Text(if (blocked) "Blocked user" else if (review.deleted || review.hidden) "Community contribution" else "@${review.username}",
+                    color = RD.ink, style = MaterialTheme.typography.titleMedium)
+            }
             if (!review.deleted && !review.hidden) actions()
         }
         if (!blocked && !review.hidden && !review.deleted) {

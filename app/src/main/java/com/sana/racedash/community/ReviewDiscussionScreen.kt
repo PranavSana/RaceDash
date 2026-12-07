@@ -52,7 +52,12 @@ internal fun discussionRows(state: DiscussionState): List<DiscussionRow> {
 }
 
 @Composable
-fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: AccountViewModel, onBack: () -> Unit) {
+fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: AccountViewModel, onBack: () -> Unit) =
+    ReviewDiscussionScreen(viewModel, accountViewModel, null, onBack)
+
+@Composable
+internal fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: AccountViewModel,
+    onAuthor: ((String) -> Unit)?, onBack: () -> Unit) {
     val listState = rememberLazyListState()
     val visibleKeys by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }.toSet() } }
     val thread = rememberDiscussionThread(viewModel, accountViewModel, visibleKeys)
@@ -84,7 +89,7 @@ fun ReviewDiscussionScreen(viewModel: DiscussionViewModel, accountViewModel: Acc
                             if (review == null) item { RDState("Review unavailable", "This discussion could not be found.") }
                             else {
                                 item {
-                                    CommunityReviewCard(review, blocked = review.authorUid in account.blocked,
+                                    CommunityReviewCard(review, blocked = review.authorUid in account.blocked, onAuthor = onAuthor,
                                         actions = { CommunitySafetyMenu(accountViewModel, CommunityTarget(viewModel.raceId, review.id, review.authorUid)) })
                                     CacheNotice(result.fromCache)
                                     if (review.authorUid !in account.blocked && !review.hidden)

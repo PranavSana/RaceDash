@@ -139,7 +139,7 @@ internal fun LazyListScope.discussionThreadItems(ui: DiscussionThreadUi, account
 internal fun CommunityReviewThreadRoot(
     raceId: String, review: CommunityReview, accountViewModel: AccountViewModel, account: AccountState,
     collapsed: Boolean, busy: Boolean, onReply: () -> Unit, onEdit: () -> Unit,
-    onDelete: () -> Unit, onCollapse: () -> Unit, onExpand: () -> Unit,
+    onDelete: () -> Unit, onCollapse: () -> Unit, onExpand: () -> Unit, onAuthor: ((String) -> Unit)? = null,
 ) {
     val comment = CommunityComment(review.id, review.authorUid, review.username, "", review.text,
         review.createdMillis, review.updatedMillis, review.deleted, review.commentCount, review.hidden)
@@ -147,7 +147,7 @@ internal fun CommunityReviewThreadRoot(
     val own = account.uid == review.authorUid
     val readable = !blocked && !review.hidden && !review.deleted
     val collapse = onCollapse.takeIf { review.commentCount > 0 && !collapsed }
-    CommunityReviewRoot(review, blocked, collapsed, authorTags(review.authorUid, account.uid, null), onReply, onCollapse, onExpand) {
+    CommunityReviewRoot(review, blocked, collapsed, authorTags(review.authorUid, account.uid, null), onReply, onCollapse, onExpand, onAuthor) {
         if (own || review.authorUid.isBlank()) CommentOptionsMenu(comment, readable, own, busy, onEdit, onDelete, collapse, "Review options")
         else CommunitySafetyMenu(accountViewModel, CommunityTarget(raceId, review.id, review.authorUid),
             extraItems = { close -> CommentMenuItems(comment, readable, false, busy, onEdit, onDelete, collapse, close) },
@@ -160,7 +160,8 @@ internal fun CommunityReviewThreadRoot(
 @Composable
 internal fun CommunityReviewRoot(
     review: CommunityReview, blocked: Boolean, collapsed: Boolean, tags: List<String>,
-    onReply: () -> Unit, onCollapse: () -> Unit, onExpand: () -> Unit, options: @Composable () -> Unit,
+    onReply: () -> Unit, onCollapse: () -> Unit, onExpand: () -> Unit,
+    onAuthor: ((String) -> Unit)? = null, options: @Composable () -> Unit,
 ) {
     val hidden = blocked || review.deleted || review.hidden
     val name = when { blocked -> "Blocked user"; hidden -> "Community review"; else -> "@${review.username}" }
@@ -169,7 +170,9 @@ internal fun CommunityReviewRoot(
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.Center) {
-                    Text(authorLine(name, if (hidden) emptyList() else tags), color = if (hidden) RD.secondary else RD.ink,
+                    if (!hidden && onAuthor != null && review.authorUid.isNotBlank()) {
+                        FanAuthorLink(review.username, authorLine(name, tags)) { onAuthor(review.authorUid) }
+                    } else Text(authorLine(name, if (hidden) emptyList() else tags), color = if (hidden) RD.secondary else RD.ink,
                         style = MaterialTheme.typography.titleMedium)
                     if (!hidden && review.halfSteps > 0) CommunityScore(review.halfSteps / 2.0)
                 }

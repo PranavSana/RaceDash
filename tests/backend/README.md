@@ -76,3 +76,9 @@ adb -s <api35-serial> shell am instrument -w -r \
 ```
 
 The opt-in manifest permits cleartext for the emulator host at `10.0.2.2` for this debug build. The runner directs Auth, Functions, Firestore and RTDB to the demo project. The journey verifies real local-first Firestore writes, reconnects, waits for pending writes and reads the acknowledged record from the server. Use the ordinary `assembleDebug` task without the property for the exportable APK.
+
+## Phase 3 fan profiles
+
+The Python fan suite uses real demo Auth and callable requests. It verifies profile replacement, concurrent privacy edits, revocation, blocking, review moderation, pagination and account deletion. The rules suite verifies that direct client collection-group reads and profile writes are denied. The cloud-mode App Check test supplies emulated Auth and expects rejection when the attestation token is missing or malformed.
+
+After the destructive rules and callable tests, run the existing `seed_android.py` and build with `-PcommunityEmulatorAuth=true`. Run `com.sana.racedash.community.FanProfileJourneyTest` on the API 35 AVD. The journey uses the seeded demo accounts and verifies editing and revocation against the callable, Discover spoiler shielding, visitor navigation, and blocking. Set `-e visual true -e theme GREY -e config phase3` to save representative captures.

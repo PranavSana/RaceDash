@@ -10,6 +10,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,13 +31,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sana.racedash.DashboardViewModel
+import com.sana.racedash.data.FanCommunityRepository
+import com.sana.racedash.data.FanReview
+import com.sana.racedash.data.communityResult
 import com.sana.racedash.data.RaceCatalogRepository
 import com.sana.racedash.data.Result
 import com.sana.racedash.ui.components.*
@@ -54,7 +62,13 @@ internal fun CommunityHome(
     onArchiveRace: (String) -> Unit,
     onRaceCommunity: (String) -> Unit,
     onCollection: (String) -> Unit,
-    onSeason: (Int) -> Unit
+    onSeason: (Int) -> Unit,
+    accountModel: AccountViewModel,
+    dashboard: DashboardViewModel,
+    onProfile: (String) -> Unit,
+    onEditProfile: () -> Unit,
+    onPrivateStats: () -> Unit,
+    onDiscussion: (String, String) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Community")
@@ -77,6 +91,8 @@ internal fun CommunityHome(
                         lifecycle.addObserver(observer)
                         onDispose { lifecycle.removeObserver(observer) }
                     }
+                    val account by accountModel.state.collectAsStateWithLifecycle()
+                    val recent = key(account.uid) { rememberRecentFanReviews(account) }
                     CommunityDiscover(
                         archive, rankings.races, discover.season, onRetryArchive,
                         onArchiveRace, onRaceCommunity, onCollection,
@@ -92,7 +108,8 @@ internal fun CommunityHome(
                         rankingsStale = rankings.stale,
                         onSeason = onSeason,
                         onSignIn = LocalTracking.current?.signIn,
-                        onQueueRace = onRaceCommunity
+                        onQueueRace = onRaceCommunity,
+                        recentReviews = recent, onAuthor = onProfile, onDiscussion = onDiscussion
                     )
                 }
                 CommunityTab.RATINGS -> {
@@ -100,7 +117,7 @@ internal fun CommunityHome(
                     RaceRatingsScreen(ratings, onRaceCommunity)
                 }
                 CommunityTab.DIARY -> CommunityDiary(onRaceCommunity, onSeason) { onTab(CommunityTab.DISCOVER) }
-                CommunityTab.YOU -> CommunityYou { onTab(CommunityTab.DIARY) }
+                CommunityTab.YOU -> YouFanProfile(accountModel, dashboard, onEditProfile, onPrivateStats, onArchiveRace, onDiscussion)
             }
         }
     }
@@ -120,7 +137,10 @@ internal fun CommunityDiscover(
     rankingsStale: Boolean = false,
     onSeason: ((Int) -> Unit)? = null,
     onSignIn: (() -> Unit)? = null,
-    onQueueRace: (String) -> Unit = onRaceCommunity
+    onQueueRace: (String) -> Unit = onRaceCommunity,
+    recentReviews: List<FanReview> = emptyList(),
+    onAuthor: (String) -> Unit = {},
+    onDiscussion: (String, String) -> Unit = { _, _ -> }
 ) {
     val tracking = LocalTracking.current
     val snapshot = tracking?.snapshot
@@ -130,6 +150,7 @@ internal fun CommunityDiscover(
         ?.let { loaded -> snapshot?.progress(loaded.value.map { it.id }) }
     val queueRace = tracking?.model?.let { trackingMetadata(it, listOfNotNull(queued?.raceId)) }?.get(queued?.raceId)
     if (snapshot != null) LaunchedEffect(season, tracking.model) { tracking.model.loadSeason(season) }
+    var reviewsExpanded by rememberSaveable { mutableStateOf(false) }
     val visibleRankings = rankings.filterNot { tracking?.obscured(it.id) == true }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyColumn(
@@ -225,8 +246,47 @@ internal fun CommunityDiscover(
                         contentPadding = PaddingValues(horizontal = 0.dp)) { Text("Browse ratings") }
                 }
             }
+            if (recentReviews.isNotEmpty()) {
+                item("recent-reviews-heading") {
+                    Spacer(Modifier.height(18.dp))
+                    val status = if (reviewsExpanded) "Expanded" else "Collapsed"
+                    RDCard(Modifier.fillMaxWidth()
+                        .clickable(role = Role.Button, onClickLabel = if (reviewsExpanded) "Hide reviews" else "Show reviews",
+                            onClick = rememberHapticClick { reviewsExpanded = !reviewsExpanded })
+                        .semantics { stateDescription = status }) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            CommunityHeading("Recent reviews", Modifier.weight(1f), MaterialTheme.typography.titleLarge)
+                            Icon(if (reviewsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                null, tint = RD.secondary)
+                        }
+                    }
+                }
+                if (reviewsExpanded) items(recentReviews, key = { "recent-${it.key}" }, contentType = { "fan-review" }) { review ->
+                    Box(Modifier.padding(top = 10.dp)) {
+                        FanReviewCard(review, tracking?.obscured(review.race.id) == true, compact = true,
+                            onRace = { onRaceCommunity(review.race.id) },
+                            onDiscussion = { onDiscussion(review.race.id, review.id) }, onAuthor = { onAuthor(review.authorUid) })
+                    }
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun rememberRecentFanReviews(account: AccountState): List<FanReview> {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var reviews by remember { mutableStateOf(emptyList<FanReview>()) }
+    val ready = !account.loading && (account.uid == null || !account.safetyLoading && account.safetyError == null)
+    LaunchedEffect(lifecycle, ready, account.blocked) {
+        reviews = emptyList()
+        if (ready) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            reviews = emptyList()
+            communityResult { FanCommunityRepository().recent() }.onSuccess { reviews = it.reviews }
+        }
+    }
+    return if (ready) reviews.filterNot { it.authorUid in account.blocked }.take(5) else emptyList()
 }
 
 @Composable

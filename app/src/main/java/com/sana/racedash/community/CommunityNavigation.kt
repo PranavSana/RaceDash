@@ -14,6 +14,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.sana.racedash.DeepLink
+import com.sana.racedash.DashboardViewModel
+import android.net.Uri
 import com.sana.racedash.DeepLinkTarget
 import com.sana.racedash.data.RaceIdentity
 import com.sana.racedash.ui.share.shareText
@@ -29,6 +31,14 @@ internal fun NavController.openCommunityRating(id: String) {
     navigate("community_race/$id?rate=true") { launchSingleTop = true }
 }
 
+internal fun NavController.openFanProfile(uid: String) {
+    if (uid.isNotBlank()) navigate("community_profile/${Uri.encode(uid)}") { launchSingleTop = true }
+}
+
+internal fun NavController.openFanDiscussion(raceId: String, reviewId: String) {
+    navigate("community_discussion/${Uri.encode(raceId)}/${Uri.encode(reviewId)}") { launchSingleTop = true }
+}
+
 internal fun NavGraphBuilder.communityDestinations(
     navController: NavController,
     accountViewModel: AccountViewModel,
@@ -36,6 +46,8 @@ internal fun NavGraphBuilder.communityDestinations(
     retryArchive: () -> Unit,
     openRaceResults: (String) -> Unit,
     activeSeason: Int,
+    dashboard: DashboardViewModel,
+    onDiary: () -> Unit,
     raceName: (RaceIdentity) -> String
 ) {
     composable("community_race/{communityId}?$ARCHIVE_TICKET_ORIGIN={$ARCHIVE_TICKET_ORIGIN}&rate={rate}", arguments = listOf(
@@ -57,6 +69,7 @@ internal fun NavGraphBuilder.communityDestinations(
             onShare = RaceIdentity.parse(raceId)?.let { identity ->
                 { shareText(context, DeepLink.shareText(DeepLinkTarget.Community(identity), raceName(identity))) }
             },
+            onAuthor = navController::openFanProfile,
             initialRate = back.arguments?.getBoolean("rate") == true,
             onBack = { navController.popBackStack() })
     }
@@ -76,7 +89,22 @@ internal fun NavGraphBuilder.communityDestinations(
                         waiting = !known, onRetry = tracking.account.uid?.let { uid -> { tracking.model.retry(uid) } })
                 }
             }
-        } else ReviewDiscussionScreen(discussionViewModel, accountViewModel) { navController.popBackStack() }
+        } else ReviewDiscussionScreen(discussionViewModel, accountViewModel, navController::openFanProfile) { navController.popBackStack() }
+    }
+    composable("community_profile/{uid}", arguments = listOf(navArgument("uid") { type = NavType.StringType })) { back ->
+        val uid = back.arguments?.getString("uid") ?: return@composable
+        VisitorFanProfile(uid, accountViewModel, { navController.popBackStack() },
+            navController::openCommunityArchiveRace, navController::openFanDiscussion,
+            onEditOwnProfile = { navController.navigate("community_profile_edit") { launchSingleTop = true } })
+    }
+    composable("community_profile_edit") {
+        FanProfileEditor(accountViewModel, dashboard) { navController.popBackStack() }
+    }
+    composable("community_private_stats") {
+        Column(Modifier.fillMaxSize()) {
+            RDTopBar("Viewing statistics", onBack = { navController.popBackStack() })
+            CommunityYou { onDiary(); navController.popBackStack() }
+        }
     }
     composable("community_season/{year}", arguments = listOf(navArgument("year") { type = NavType.IntType })) { back ->
         val year = back.arguments?.getInt("year") ?: return@composable

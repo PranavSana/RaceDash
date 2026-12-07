@@ -16,15 +16,19 @@ When you report a user or post, we store the reason, any details you add, releva
 
 ### Private race tracking
 
-If you sign in and use race tracking, RaceDash stores your saved Grands Prix and viewing history with your account. Viewing records include the race, the date you watched it, an optional viewing mode and private note, and creation and update times. Watch later stores the race and when you saved it. RaceDash uses this data to sync your history across devices, show progress and personal statistics, and protect queued races from spoilers. Other users cannot see your Diary, notes, Watch later list or personal statistics. A rating you choose to publish separately is public.
+If you sign in and use race tracking, RaceDash stores your saved Grands Prix and viewing history with your account. Viewing records include the race, the date you watched it, an optional viewing mode and private note, and creation and update times. Watch later stores the race and when you saved it. RaceDash uses this data to sync your history across devices, show progress and personal statistics, and protect queued races from spoilers. Your Diary, viewing dates, viewing modes, private notes and Watch later list are private. A rating you choose to publish separately is public.
 
 You can edit or delete a viewing in Diary and remove a race from Watch later. Firestore also caches tracking data on your device so changes can sync when your connection returns.
+
+### Fan profiles and optional sharing
+
+Your public fan profile is linked to your Community username and visible written reviews. You can separately choose to publish favourite drivers, a team and up to three Grands Prix. Sharing viewing statistics is off by default. If you turn it on, anyone who can view your fan profile can see your total viewings and number of distinct Grands Prix watched. You can remove favourites or turn sharing off in **Community → You → Edit profile**. Other people may keep copies of information they saw while it was public.
 
 ## 2. App settings, reminders and widgets
 
 RaceDash stores settings such as theme, time display, haptics and reminder choices on your device. The app can ask Android for notification permission and schedules race reminders on your device. It does not need contacts, precise location, camera, microphone, SMS or call history for ordinary use.
 
-Widget settings, including selected races and favorite drivers or teams, are stored locally. Widgets can use cached public race information, results and standings. Anyone who can see your unlocked home screen can see your selected widgets and the information they show. Widgets do not display private Community account information.
+Widget settings and device favourites are stored locally. Choosing device favourites does not publish them. Widgets can use cached public race information, results and standings. Anyone who can see your unlocked home screen can see your selected widgets and the information they show. Widgets do not display private Community account information.
 
 ## 3. Crash diagnostics and network information
 
@@ -43,6 +47,8 @@ Where applicable law requires a legal basis, the basis depends on the activity. 
 ### Sign-in, storage and Community operations
 
 Google processes Google Sign-In under its applicable terms and privacy practices. Firebase Authentication manages your sign-in session. Depending on the sign-in method and configuration, Google protections such as reCAPTCHA or Play Integrity may receive information about the app, device and interaction to help prevent abuse.
+
+Firebase App Check uses Google Play Integrity to verify profile changes and help prevent abuse. Google may process app and device integrity information for this purpose.
 
 Cloud Firestore stores Community records, including public contributions and private safety, race tracking and account data. Firebase Realtime Database supplies race-related data. Cloud Functions receive Community requests and carry out operations including username claims, acceptance of the Terms and Guidelines, moderation and account deletion. Crashlytics and supporting Firebase installation and session services process the diagnostics described above.
 
@@ -74,7 +80,7 @@ Firebase may retain crash reports, infrastructure logs and backups under its ser
 
 In RaceDash, open **Settings → Account → Delete account**. Deletion requires a recent sign-in and confirmation. To request deletion without the app, use **[PUBLIC ACCOUNT-DELETION URL]** or contact **[PRIVACY/SUPPORT EMAIL]**. We verify external requests before processing them.
 
-After the request is accepted, background processing removes the Firebase account, public profile and username reservation, active ratings, comment votes, review and comment text, private blocking records, and associated report, moderation and consent records that are no longer required. It also removes your viewing dates, viewing modes, private notes and Watch later entries. Removed ratings are also taken out of Community aggregates. Where other users have replied, an anonymous thread marker may remain as described above. Acceptance starts processing, which can take an hour or longer. Provider-side backup erasure follows its own timeline. Limited records may be kept only as reasonably necessary for security, fraud prevention, disputes or legal obligations.
+After the request is accepted, background processing removes the Firebase account, public profile and username reservation, active ratings, comment votes, review and comment text, private blocking records, and associated report, moderation and consent records that are no longer required. It also removes your profile favourites and statistics-sharing preference, along with viewing dates, viewing modes, private notes and Watch later entries. Removed ratings are also taken out of Community aggregates. Where other users have replied, an anonymous thread marker may remain as described above. Acceptance starts processing, which can take an hour or longer. Provider-side backup erasure follows its own timeline. Limited records may be kept only as reasonably necessary for security, fraud prevention, disputes or legal obligations.
 
 ## 9. Security and international processing
 

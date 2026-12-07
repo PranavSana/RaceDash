@@ -5,11 +5,13 @@ No authentication email/name/photo is copied into public community documents.
 """
 import re
 import logging
+import os
 from datetime import datetime, timezone
 
 from firebase_admin import initialize_app, db, firestore
 from firebase_functions import https_fn, scheduler_fn, options
 from google.cloud.firestore_v1.base_query import FieldFilter
+from fan_community import read_community, save_profile
 from catalog import CURRENT_SEASON, approved_catalog_race, canonical_id, upsert_catalog
 from community_safety import (
     fail, invalid, identifier, text_value, authenticated, require_account,
@@ -122,6 +124,26 @@ def prepareRaceTracking(req: https_fn.CallableRequest):
         return {"ready": True}
 
     return prepare(STORE.transaction())
+
+
+# The local demo runner has no Play Integrity provider. Cloud deployments enforce App Check.
+DEMO_EMULATOR = (
+    os.environ.get("FUNCTIONS_EMULATOR") == "true"
+    and os.environ.get("GCLOUD_PROJECT") == "demo-racedash-community"
+    and os.environ.get("FIRESTORE_EMULATOR_HOST") == "127.0.0.1:8080"
+)
+
+
+@https_fn.on_call(enforce_app_check=not DEMO_EMULATOR)
+def saveFanProfile(req: https_fn.CallableRequest):
+    return save_profile(STORE, authenticated(req), req.data)
+
+
+@https_fn.on_call()
+def readFanCommunity(req: https_fn.CallableRequest):
+    if not isinstance(req.data, dict):
+        invalid("Invalid request.")
+    return read_community(STORE, req.auth.uid if req.auth else None, req.data)
 
 
 @https_fn.on_call()
