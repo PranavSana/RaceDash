@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -100,7 +101,7 @@ class CommunityTrackingJourneyTest {
         // Results have their own explicit reveal even after revealing the discussion.
         open("race", raceId)
         waitFor("Reveal race results")
-        text("Podium").assertDoesNotExist()
+        ui.onNodeWithTag("archive-results-list").assertDoesNotExist()
         capture("shielded-results")
         back()
 
@@ -254,9 +255,12 @@ class CommunityTrackingJourneyTest {
         }
         ui.waitForIdle()
         open("race", raceId)
-        waitFor("Podium")
+        ui.waitUntil(20_000) {
+            ui.onAllNodesWithTag("archive-results-list").fetchSemanticsNodes(false).isNotEmpty()
+        }
         ui.onNodeWithTag("archive-results-list").performScrollToNode(hasText("Mika Häkkinen"))
-        text("Mika Häkkinen").assertExists()
+        val winnerRows = ui.onAllNodesWithText("Mika Häkkinen")
+        assertTrue(winnerRows.fetchSemanticsNodes().indices.any { winnerRows[it].isDisplayed() })
         capture("offline-archive-results")
         assertEquals(uid, auth.currentUser?.uid)
         text("Reveal race results").assertDoesNotExist()
