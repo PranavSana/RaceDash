@@ -39,9 +39,6 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.sana.racedash.community.*
-import com.google.firebase.FirebaseApp
-import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.sana.racedash.legal.*
 import com.sana.racedash.data.FirebaseRepository
 import com.sana.racedash.data.RaceIdentity
@@ -63,9 +60,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (FirebaseApp.getInstance().options.projectId != "demo-racedash-community") {
-            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
-        }
         // Recreation (rotation/process death) must not replay the launch intent's deep link.
         if (savedInstanceState == null) pendingWidgetIntent = intent
         setContent {
