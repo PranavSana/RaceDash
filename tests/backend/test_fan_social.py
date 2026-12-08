@@ -1,5 +1,6 @@
 """Race list and following contracts against real local callable endpoints."""
 import concurrent.futures
+from datetime import datetime, timedelta, timezone
 import json
 
 import pytest
@@ -7,7 +8,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 
 from conftest import ROOT, call, rating
 from test_community_emulator import rejected
-from community_safety import archive_ref, change_list, continue_deletion, purge_list, remove_list_like
+from community_safety import archive_ref, change_list, continue_deletion, purge_list, remove_list_like, suspend_account
 
 
 LIST_ID = "a" * 32
@@ -88,7 +89,8 @@ def test_follow_mute_blocks_and_visible_activity(store, race, user):
     value = read(reader, action="activity")
     assert [x["id"] for x in value["lists"]] == [LIST_ID]
     assert [x["reviewId"] for x in value["reviews"]] == [review_id]
-    assert "following" not in read(action="activity") or read(action="activity")["following"] == []
+    with rejected("UNAUTHENTICATED"):
+        read(action="activity")
     connect(reader, owner, "mute")
     assert read(reader, action="activity") == {
         "lists": [], "reviews": [], "following": [{"uid": owner["uid"], "username": "Curator", "muted": True}],
@@ -98,9 +100,38 @@ def test_follow_mute_blocks_and_visible_activity(store, race, user):
     assert detail(reader) is None and read(reader, action="activity")["lists"] == []
     with rejected("PERMISSION_DENIED"):
         connect(reader, owner)
+    assert connect(reader, owner, "mute") == {"following": True, "muted": True}
+    with rejected("PERMISSION_DENIED"):
+        connect(reader, owner, "mute", False)
     assert connect(reader, owner, enabled=False) == {"following": False, "muted": False}
     with rejected("INVALID_ARGUMENT"):
         connect(owner, owner)
+
+
+def test_shelf_budget_continues_past_suspended_publishers(store, race, user):
+    from fan_social import PUBLIC_SCAN_LIMIT
+
+    hidden, visible, reader = user("Suspended"), user("Curator"), user("ShelfReader")
+    event = race()
+    save(visible, raceIds=[event.id], published=True)
+    connect(reader, hidden)
+    connect(reader, visible)
+    rating(hidden, event.id, text="Hide from Following")
+    suspend_account(store, hidden["uid"], True, "test suspension", "test")
+    collection = store.collection("communityFanLists")
+    now = datetime.now(timezone.utc) + timedelta(seconds=5)
+    batch = store.batch()
+    for index in range(PUBLIC_SCAN_LIMIT + 1):
+        batch.set(collection.document(f"{index:032x}"),
+                  {"published": True, "authorUid": hidden["uid"], "publishedAt": now})
+    batch.commit()
+    shelf = read(reader, action="shelf")
+    assert shelf["lists"] == [] and shelf["listCursor"]
+    next_page = read(reader, action="shelf", listCursor=shelf["listCursor"])
+    assert [row["id"] for row in next_page["lists"]] == [LIST_ID]
+    assert "listCursor" not in next_page
+    assert [row["id"] for row in read(reader, action="activity")["lists"]] == [LIST_ID]
+    assert read(reader, action="activity")["reviews"] == []
 
 
 def test_reactions_are_idempotent_and_erasure_updates_counts(store, race, user):

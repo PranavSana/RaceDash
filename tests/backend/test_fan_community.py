@@ -1,12 +1,13 @@
 """Fan profile and cross-race feeds against the real local callables."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import subprocess
 import sys
 
 import pytest
+import requests
 
 from conftest import ROOT, call, comment, rating
 from test_community_emulator import rejected
@@ -57,9 +58,12 @@ def test_profile_is_opt_in_and_projects_only_safe_fields(store, race, user):
     assert profile(owner, owner)["profile"]["showStats"] is True
 
     account(store, owner).collection("viewings").document("c").set({**entry, "raceId": race(round=2).id})
+    assert profile(owner)["profile"]["stats"] == {"viewings": 2, "races": 1}
+    account(store, owner).update({"fanViewingStats.computedAt": datetime.now(timezone.utc) - timedelta(days=2)})
     assert profile(owner)["profile"]["stats"] == {"viewings": 3, "races": 2}
     save(owner)
     assert profile(owner)["profile"] == initial
+    assert "fanViewingStats" not in account(store, owner).get().to_dict()
 
 
 @pytest.mark.parametrize("bad", [
@@ -181,21 +185,26 @@ def test_collection_group_indexes_cover_both_server_query_shapes():
     assert (("authorUid", "ASCENDING"), *base) in group
 
 
-def test_cloud_app_check_rejects_missing_and_malformed_tokens_even_with_auth(user):
+def test_cloud_app_check_rejects_missing_and_malformed_tokens_with_or_without_auth(user):
     owner = user("Attested")
     # Load the cloud-mode decorator in a fresh process. All SDK hosts still point to the demo emulators.
     script = """
 import sys
 from flask import Flask, request
-from main import saveFanProfile, writeFanSocial
+from main import readFanCommunity, readFanSocial, saveFanProfile, writeFanSocial
 app = Flask(__name__)
 app.add_url_rule("/profile", endpoint="profile", view_func=lambda: saveFanProfile(request), methods=["POST"])
 app.add_url_rule("/social", endpoint="social", view_func=lambda: writeFanSocial(request), methods=["POST"])
+app.add_url_rule("/read-community", endpoint="read-community", view_func=lambda: readFanCommunity(request), methods=["POST"])
+app.add_url_rule("/read-social", endpoint="read-social", view_func=lambda: readFanSocial(request), methods=["POST"])
 client = app.test_client()
 headers = {"Authorization": "Bearer " + sys.stdin.read().strip()}
-for token in (None, "malformed"):
-    request_headers = {**headers, **({"X-Firebase-AppCheck": token} if token else {})}
+for supplied_headers in ({}, headers):
+  for token in (None, "malformed"):
+    request_headers = {**supplied_headers, **({"X-Firebase-AppCheck": token} if token else {})}
     for path, data in (
+        ("/read-community", {"action": "recent"}),
+        ("/read-social", {"action": "shelf"}),
         ("/profile", {"driver1": "HAM", "driver2": None, "team": None, "raceIds": [], "showStats": False, "revision": 0}),
         ("/social", {"action": "saveList", "listId": "d" * 32, "title": "Race notebook",
                      "description": "", "raceIds": [], "published": False, "revision": 0}),
@@ -209,6 +218,135 @@ for token in (None, "malformed"):
     result = subprocess.run([sys.executable, "-c", script], input=owner["token"],
                             cwd=ROOT / "functions", env=env, text=True, capture_output=True, timeout=40)
     assert result.returncode == 0, result.stderr
+
+
+def test_staging_runtime_uses_its_project_and_database(store):
+    script = """
+from main import PROJECT, DATABASE_URL, readFanCommunity, readFanSocial, writeRaceCommunity, processCommunityDeletions
+assert PROJECT == "staging-racedash"
+assert DATABASE_URL == "https://staging-racedash-data.asia-southeast1.firebasedatabase.app"
+for function in (readFanCommunity, readFanSocial):
+    manifest = function.__firebase_endpoint__
+    assert manifest.maxInstances == 4
+    assert manifest.concurrency == 8
+for function in (writeRaceCommunity, processCommunityDeletions):
+    assert function.__firebase_endpoint__.maxInstances == 1
+assert writeRaceCommunity.__firebase_endpoint__.serviceAccountEmail == "community-runtime@staging-racedash.iam.gserviceaccount.com"
+"""
+    config = {"projectId": "staging-racedash", "databaseURL": "https://staging-racedash-data.asia-southeast1.firebasedatabase.app"}
+    result = subprocess.run([sys.executable, "-c", script], cwd=ROOT / "functions",
+                            env={**os.environ, "FIREBASE_CONFIG": json.dumps(config)},
+                            text=True, capture_output=True, timeout=40)
+    assert result.returncode == 0, result.stderr
+
+
+def test_grid_picker_codes_and_substitutes_can_be_saved_without_loosening_validation(store, user):
+    import re
+
+    owners = user("GridPicker")
+    sample_codes = {"NEW", "MID"}
+    reference = "http://127.0.0.1:9000/season_2026/live_data/driverStandings.json?ns=racedash99-default-rtdb"
+    headers = {"Authorization": "Bearer owner"}
+    rows = {str(index): {"code": code, "firstName": "Fixture"} for index, code in enumerate(sorted(sample_codes))}
+    response = requests.put(reference, json=rows, headers=headers, timeout=10)
+    response.raise_for_status()
+    try:
+        kotlin = (ROOT / "app/src/main/java/com/sana/racedash/DriversScreen.kt").read_text()
+        fallback = set(re.findall(r'Driver\("([A-Z]{3})",', kotlin.split("fun get2026Drivers()", 1)[1].split("\n)", 1)[0]))
+        from fan_community import DRIVERS
+        assert fallback and fallback <= DRIVERS
+        for code in sample_codes:
+            assert save(owners, driver1=code) == {"ok": True}
+        last = profile(owners)["profile"]["driver1"]
+        with rejected("INVALID_ARGUMENT"):
+            save(owners, driver1="ZZZ")
+        requests.delete(reference, headers=headers, timeout=10).raise_for_status()
+        assert save(owners, driver1=last, showStats=True) == {"ok": True}
+    finally:
+        requests.delete(reference, headers=headers, timeout=10).raise_for_status()
+
+
+def test_stats_resume_past_many_repeat_entries_and_cache_exact_counts(store, race, user):
+    owner = user("RepeatViewer")
+    first, second = race(round=1), race(round=2)
+    entries = account(store, owner).collection("viewings")
+    batch = store.batch()
+    for index in range(105):
+        entry_id = f"logged{index:014d}"  # Log entries need no deterministic Watched row.
+        batch.set(entries.document(entry_id), {"raceId": first.id if index < 104 else second.id,
+                                               "note": "Never projected"})
+    batch.commit()
+    save(owner, showStats=True)
+    assert "stats" not in profile(owner)["profile"]
+    assert profile(owner)["profile"]["stats"] == {"viewings": 105, "races": 2}
+    assert account(store, owner).get().get("fanViewingStats.counts") == {"viewings": 105, "races": 2}
+
+
+def test_recent_budget_preserves_cursor_and_discards_suspended_authors(store, race, user):
+    from fan_community import REVIEW_SCAN_LIMIT
+
+    reader, writer = user("Reader"), user("Writer")
+    first = race(round=1)
+    review_id = rating(writer, first.id, text="Visible until suspension")["reviewId"]
+    assert read(reader, action="recent")["reviews"][0]["reviewId"] == review_id
+    suspend_account(store, writer["uid"], True, "test suspension", "test")
+    assert not profile(writer, reader)["reviews"]
+    assert not read(reader, action="recent")["reviews"]
+    older = user("Older")
+    second = race(round=2)
+    old_id = rating(older, second.id, text="Available on the next page")["reviewId"]
+    batch = store.batch()
+    stamp = datetime.now(timezone.utc) + timedelta(seconds=10)
+    for index in range(REVIEW_SCAN_LIMIT + 2):
+        ref = first.collection("reviews").document(f"budget-{index}")
+        batch.set(ref, {"hasReview": True, "createdAt": stamp, "authorUid": writer["uid"],
+                        "hidden": True, "reviewText": "Hidden text"})
+    batch.commit()
+    page = read(reader, action="recent")
+    assert page["reviews"] == [] and page["cursor"]
+    following = read(reader, action="recent", cursor=page["cursor"])
+    assert [row["reviewId"] for row in following["reviews"]] == [old_id]
+    assert "cursor" not in following
+
+
+def test_review_enrichment_budget_leaves_unread_candidates_for_next_page(store, race, user, monkeypatch):
+    from google.cloud.firestore_v1.document import DocumentReference
+    from fan_community import REVIEW_READ_LIMIT, REVIEW_SCAN_LIMIT, review_page
+
+    reader, writer = user("BudgetReader"), user("OlderWriter")
+    real_race = race(round=30)
+    valid = rating(writer, real_race.id, text="Found after unapproved races")["reviewId"]
+    stamp = datetime.now(timezone.utc) + timedelta(seconds=10)
+    batch = store.batch()
+    # Each author requires both block checks and an identity read. These other races are absent.
+    for index in range(REVIEW_SCAN_LIMIT - 1):
+        uid = f"fan-{index}"
+        batch.set(store.collection("communityAccounts").document(uid), {"deleting": False})
+        batch.set(store.collection("communityUsers").document(uid), {"username": uid})
+        ref = store.collection("communityRaces").document(f"1998-{index + 1:02d}-gp")
+        batch.set(ref.collection("reviews").document(uid), {
+            "hasReview": True, "createdAt": stamp, "authorUid": uid, "ratingHalfSteps": 8,
+            "reviewText": "No approved race",
+        })
+    batch.commit()
+
+    actual_gets = []
+    original_get = DocumentReference.get
+    def counted_get(ref, *args, **kwargs):
+        actual_gets.append(ref.path)
+        return original_get(ref, *args, **kwargs)
+
+    monkeypatch.setattr(DocumentReference, "get", counted_get)
+    first = review_page(store, reader["uid"], None, None)
+    assert first["reviews"] == [] and first["cursor"]
+    initial_query_rows = REVIEW_SCAN_LIMIT
+    assert REVIEW_READ_LIMIT - 5 < len(actual_gets) + initial_query_rows <= REVIEW_READ_LIMIT
+    current = first
+    for _ in range(3):
+        current = review_page(store, reader["uid"], None, current.get("cursor"))
+        if not current.get("cursor"):
+            break
+    assert [row["reviewId"] for row in current["reviews"]] == [valid]
 
 
 def test_stale_edit_cannot_reverse_a_newer_revocation(user):

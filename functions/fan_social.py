@@ -10,7 +10,7 @@ from catalog import approved_catalog_race
 from community_safety import (
     account_ref, commit_mutation, fail, identifier, invalid, require_account, require_interaction, safety_action, text_value,
 )
-from fan_community import RACE_ID, data_at, race_metadata, review_page, visible_author
+from fan_community import ProjectionReads, RACE_ID, active_author, data_at, followed_authors, race_metadata, review_page, visible_author
 
 LISTS = "communityFanLists"
 LIKES = "fanListLikes"
@@ -19,6 +19,9 @@ LIST_LIMIT = 20
 RACE_LIMIT = 50
 FOLLOW_LIMIT = 25
 PUBLIC_LIMIT = 12
+PUBLIC_SCAN_LIMIT = 48
+SHELF_READ_LIMIT = 84
+LIST_ID = re.compile(r"[a-f0-9]{32}")
 
 
 def where(query, field, value, op="=="):
@@ -26,7 +29,7 @@ def where(query, field, value, op="=="):
 
 
 def list_ref(store, value):
-    if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{32}", value):
+    if not isinstance(value, str) or not LIST_ID.fullmatch(value):
         invalid("Invalid race list.")
     return store.collection(LISTS).document(value)
 
@@ -132,7 +135,7 @@ def become_follower(store, uid, data):
             return {"following": False, "muted": False}
         if action == "mute" and not previous:
             unavailable()
-        if enabled:
+        if (action == "follow" and enabled) or (action == "mute" and not enabled):
             require_interaction(store, tx, uid, target)
             if not data_at(store.collection("communityUsers").document(target), tx).get("username"):
                 unavailable()
@@ -165,8 +168,7 @@ def like_list(store, uid, data):
             unavailable()
         if liked:
             require_interaction(store, tx, uid, current["authorUid"])
-            if not visible_author(store, current["authorUid"], uid, tx) or data_at(
-                    account_ref(store, current["authorUid"]), tx).get("suspended"):
+            if not active_author(visible_author(store, current["authorUid"], uid, tx)):
                 unavailable()
             if not data_at(store.collection("communityUsers").document(uid), tx).get("username"):
                 fail(https_fn.FunctionsErrorCode.FAILED_PRECONDITION, "Choose a RaceDash username first.", "username-required")
@@ -206,90 +208,134 @@ def summary(snapshot, author="", owner=False):
             **({"revision": data["revision"]} if owner else {})}
 
 
-def visible_list_author(store, data, viewer, tx=None):
-    if not public_list(data):
-        return None
-    author = visible_author(store, data["authorUid"], viewer, tx)
-    return author[0] if author and not author[1].get("suspended") else None
-
-
 def list_detail(store, viewer, ref):
     @firestore.transactional
     def read(tx):
-        snapshot = ref.get(transaction=tx)
+        # One list, at most four author/visibility reads, 50 races and one like edge.
+        reads = ProjectionReads(56)
+        snapshot = reads.get(ref, tx)
         data = snapshot.to_dict() or {}
         uid = data.get("authorUid")
         if not uid or data.get("deleted"):
             return None
-        account = data_at(account_ref(store, uid), tx) if viewer == uid else {}
+        account = reads.get(account_ref(store, uid), tx).to_dict() if viewer == uid else None
         owner = bool(account and not account.get("deleting"))
         if owner:
-            name = data_at(store.collection("communityUsers").document(uid), tx).get("username", "")
+            user = reads.get(store.collection("communityUsers").document(uid), tx).to_dict() or {}
+            name = user.get("username", "")
         else:
-            name = visible_list_author(store, data, viewer, tx)
-            if name is None:
+            if not public_list(data):
                 return None
+            author = visible_author(store, uid, viewer, tx, reads=reads)
+            if not active_author(author):
+                return None
+            name = author[0]
+        race_refs = [store.collection("communityRaces").document(race_id) for race_id in data["raceIds"][:RACE_LIMIT]]
+        race_docs = reads.get_many(store, race_refs, tx)
         races = []
-        for race_id in data["raceIds"]:
-            race = data_at(store.collection("communityRaces").document(race_id), tx)
-            if approved_catalog_race(race) and race["raceId"] == race_id:
+        for race_ref in race_refs:
+            race = race_docs[race_ref.path].to_dict()
+            if approved_catalog_race(race) and race["raceId"] == race_ref.id:
                 races.append(race_metadata(race))
-        liked = viewer and not owner and ref.collection(LIKES).document(viewer).get(transaction=tx).exists
+        liked = viewer and not owner and reads.get(ref.collection(LIKES).document(viewer), tx).exists
         return {**summary(snapshot, name, owner), "description": data["description"], "races": races, "liked": bool(liked)}
+
     return read(store.transaction(read_only=True))
 
 
-def list_shelf(store, viewer, author=None, audience=None):
+def list_shelf(store, viewer, author=None, audience=None, cursor=None, authors=None):
+    reads = ProjectionReads(SHELF_READ_LIMIT)
     query = store.collection(LISTS)
     owner = author is not None and author == viewer
     if owner:
-        account = data_at(account_ref(store, viewer))
+        account = reads.get(account_ref(store, viewer)).to_dict()
         if not account or account.get("deleting"):
-            return []
+            return {"lists": []}
         query = where(where(query, "authorUid", author), "deleted", False)
-        return [summary(doc, owner=True) for doc in query.order_by("updatedAt", direction="DESCENDING").limit(LIST_LIMIT).stream()]
+        return {"lists": [summary(doc, owner=True) for doc in reads.scan(
+            query.order_by("updatedAt", direction="DESCENDING"), LIST_LIMIT)]}
     query = where(query, "published", True)
     if author:
         query = where(query, "authorUid", author)
     if audience is not None:
         query = where(query, "authorUid", audience, "in")
-    rows, names = [], {}
-    for doc in query.order_by("publishedAt", direction="DESCENDING").limit(PUBLIC_LIMIT * 3).stream():
+    query = query.order_by("publishedAt", direction="DESCENDING").order_by("__name__", direction="DESCENDING")
+    if cursor is not None:
+        if (not isinstance(cursor, list) or len(cursor) != 2 or not isinstance(cursor[0], str)
+                or len(cursor[0]) > 40 or not isinstance(cursor[1], str) or not LIST_ID.fullmatch(cursor[1])):
+            invalid("Invalid list cursor.")
+        try:
+            stamp = datetime.fromisoformat(cursor[0])
+            if stamp.tzinfo is None:
+                raise ValueError
+        except ValueError:
+            invalid("Invalid list cursor.")
+        query = query.start_after({"publishedAt": stamp, "__name__": store.collection(LISTS).document(cursor[1])})
+    rows = []
+    authors = {} if authors is None else authors
+    documents = reads.scan(query, PUBLIC_SCAN_LIMIT + 1)
+    last = next_cursor = None
+    for index, doc in enumerate(documents[:PUBLIC_SCAN_LIMIT]):
         data = doc.to_dict()
         uid = data["authorUid"]
-        if uid not in names and public_list(data):
-            names[uid] = visible_list_author(store, data, viewer)
-        if public_list(data) and names.get(uid):
-            rows.append(summary(doc, names[uid]))
-            if len(rows) == PUBLIC_LIMIT:
+        if public_list(data) and uid not in authors:
+            if reads.remaining < 4:
+                next_cursor = last
                 break
-    return rows
+            authors[uid] = visible_author(store, uid, viewer, reads=reads)
+        last = [data["publishedAt"].isoformat(), doc.id]
+        if public_list(data) and active_author(authors.get(uid)):
+            rows.append(summary(doc, authors[uid][0]))
+            if len(rows) == PUBLIC_LIMIT:
+                next_cursor = last if index + 1 < len(documents) else None
+                break
+    else:
+        if len(documents) > PUBLIC_SCAN_LIMIT:
+            next_cursor = last
+    return {"lists": rows, **({"listCursor": next_cursor} if next_cursor else {})}
 
 
-def activity(store, viewer):
-    if not viewer or data_at(account_ref(store, viewer)).get("deleting"):
+def activity(store, viewer, data):
+    reads = ProjectionReads(1 + FOLLOW_LIMIT * 5)
+    if not viewer:
+        fail(https_fn.FunctionsErrorCode.UNAUTHENTICATED, "Sign in to see Following.")
+    if (reads.get(account_ref(store, viewer)).to_dict() or {}).get("deleting"):
         return {"following": [], "lists": [], "reviews": []}
-    edges = account_ref(store, viewer).collection(FOLLOWING).limit(FOLLOW_LIMIT).stream()
-    following = []
+    edges = reads.scan(account_ref(store, viewer).collection(FOLLOWING), FOLLOW_LIMIT)
+    following, audience, authors = [], [], {}
+    followed = followed_authors(store, viewer, [edge.id for edge in edges], reads)
     for edge in edges:
-        author = visible_author(store, edge.id, viewer)
+        author = followed.get(edge.id)
         if author:
             following.append({"uid": edge.id, "username": author[0], "muted": bool(edge.get("muted"))})
-    audience = [row["uid"] for row in following if not row["muted"]]
-    return {"following": following, "lists": list_shelf(store, viewer, audience=audience) if audience else [],
-            "reviews": review_page(store, viewer, None, None, audience=audience)["reviews"] if audience else []}
+            if active_author(author) and not edge.get("muted"):
+                audience.append(edge.id)
+                authors[edge.id] = author
+    initial = set(data) == {"action"}
+    value = {"following": following} if initial else {}
+    if initial or "listCursor" in data:
+        value.update(list_shelf(store, viewer, audience=audience, cursor=data.get("listCursor"), authors=authors)
+                     if audience else {"lists": []})
+    if initial or "reviewCursor" in data:
+        page = (review_page(store, viewer, None, data.get("reviewCursor"), audience=audience, authors=authors)
+                if audience else {"reviews": []})
+        value["reviews"] = page["reviews"]
+        if page.get("cursor"):
+            value["reviewCursor"] = page["cursor"]
+    return value
 
 
 def read_social(store, viewer, data):
     action = data.get("action")
     if action == "list" and set(data) == {"action", "listId"}:
         return {"list": list_detail(store, viewer, list_ref(store, data["listId"]))}
-    if action == "shelf" and set(data) == {"action"}:
-        return {"lists": list_shelf(store, viewer)}
-    if action == "lists" and set(data) == {"action", "uid"}:
-        uid = identifier(data["uid"])
+    if action == "shelf" and set(data) <= {"action", "listCursor"}:
+        return list_shelf(store, viewer, cursor=data.get("listCursor"))
+    if action == "lists" and set(data) <= {"action", "uid", "listCursor"}:
+        uid = identifier(data.get("uid"))
         edge = data_at(account_ref(store, viewer).collection(FOLLOWING).document(uid)) if viewer and viewer != uid else {}
-        return {"lists": list_shelf(store, viewer, author=uid), "following": bool(edge), "muted": edge.get("muted", False)}
-    if action == "activity" and set(data) == {"action"}:
-        return activity(store, viewer)
+        page = list_shelf(store, viewer, author=uid, cursor=data.get("listCursor"))
+        return {**page, "following": bool(edge), "muted": edge.get("muted", False)}
+    if action == "activity" and set(data) <= {"action", "listCursor", "reviewCursor"}:
+        return activity(store, viewer, data)
     invalid("Invalid Community request.")

@@ -4,9 +4,11 @@ The existing BFF remains the canonical current-season calendar/results source.
 No authentication email/name/photo is copied into public community documents.
 """
 import re
+import json
 import logging
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 from firebase_admin import initialize_app, db, firestore
 from firebase_functions import https_fn, scheduler_fn, options
@@ -21,12 +23,29 @@ from community_safety import (
     comment_vote_ref, comment_vote_totals, purge_list,
 )
 
-initialize_app(options={
-    "databaseURL": "https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app"
-})
+def runtime_config():
+    raw_config = os.environ.get("FIREBASE_CONFIG", "").strip()
+    if raw_config and not raw_config.startswith("{"):
+        raw_config = Path(raw_config).read_text()
+    config = json.loads(raw_config) if raw_config else {}
+    project = config.get("projectId") or os.environ.get("GCLOUD_PROJECT") or os.environ.get("GOOGLE_CLOUD_PROJECT")
+    if not isinstance(project, str) or not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project):
+        raise RuntimeError("Firebase must supply the deployed project ID.")
+
+    # Older local fixtures use this namespace on loopback. Deployed staging uses its own database.
+    if (project == "demo-racedash-community"
+            and os.environ.get("FIREBASE_DATABASE_EMULATOR_HOST") == "127.0.0.1:9000"):
+        database_url = "https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app"
+    else:
+        database_url = config.get("databaseURL") or f"https://{project}-default-rtdb.asia-southeast1.firebasedatabase.app"
+    return project, database_url
+
+
+PROJECT, DATABASE_URL = runtime_config()
+initialize_app(options={"projectId": PROJECT, "databaseURL": DATABASE_URL})
 options.set_global_options(
     region="asia-southeast1", min_instances=0, max_instances=1,
-    service_account="community-runtime@racedash99.iam.gserviceaccount.com",
+    service_account=f"community-runtime@{PROJECT}.iam.gserviceaccount.com",
 )
 STORE = firestore.client()
 RACES = STORE.collection("communityRaces")
@@ -133,7 +152,7 @@ def prepareRaceTracking(req: https_fn.CallableRequest):
 # The local demo runner has no Play Integrity provider. Cloud deployments enforce App Check.
 DEMO_EMULATOR = (
     os.environ.get("FUNCTIONS_EMULATOR") == "true"
-    and os.environ.get("GCLOUD_PROJECT") == "demo-racedash-community"
+    and PROJECT == "demo-racedash-community"
     and os.environ.get("FIRESTORE_EMULATOR_HOST") == "127.0.0.1:8080"
 )
 
@@ -143,7 +162,12 @@ def saveFanProfile(req: https_fn.CallableRequest):
     return save_profile(STORE, authenticated(req), req.data)
 
 
-@https_fn.on_call()
+# Each Gen 2 read service has its own capacity, independent from writes and deletion.
+FAN_READ_OPTIONS = {"max_instances": 4, "concurrency": 8, "cpu": 1, "timeout_sec": 25,
+                    "enforce_app_check": not DEMO_EMULATOR}
+
+
+@https_fn.on_call(**FAN_READ_OPTIONS)
 def readFanCommunity(req: https_fn.CallableRequest):
     if not isinstance(req.data, dict):
         invalid("Invalid request.")
@@ -155,11 +179,13 @@ def writeFanSocial(req: https_fn.CallableRequest):
     return write_social(STORE, authenticated(req), req.data)
 
 
-@https_fn.on_call()
+@https_fn.on_call(**FAN_READ_OPTIONS)
 def readFanSocial(req: https_fn.CallableRequest):
     if not isinstance(req.data, dict):
         invalid("Invalid request.")
-    return read_social(STORE, req.auth.uid if req.auth else None, req.data)
+    viewer = (authenticated(req) if req.data.get("action") == "activity"
+              else req.auth.uid if req.auth else None)
+    return read_social(STORE, viewer, req.data)
 
 
 @https_fn.on_call()
@@ -357,6 +383,7 @@ def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
             race_date = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
             if race_date.tzinfo is None:
                 race_date = race_date.replace(tzinfo=timezone.utc)
+            race_date = race_date.astimezone(timezone.utc)
         except (ValueError, TypeError, AttributeError):
             if ref.get().exists:
                 ref.update({"completed": False})
