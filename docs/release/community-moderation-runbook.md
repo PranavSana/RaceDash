@@ -78,3 +78,7 @@ The list detail menu exposes **Report list** and **Report user**. List reports u
 Suspension withdraws an author’s lists from visitor reads and prevents publication. The owner can withdraw or delete previously published lists. Signed-in blocks suppress profile and feed content in both directions. Muting affects the follower’s feed only. The feed queries current public sources, so it has no replicated content to purge. List likes and following identities stay private. Account deletion purges inbound/outbound follow edges, the author’s lists and their likes, the user’s likes on other lists and list moderation records.
 
 Before release, build the list shelf and collection-group indexes, register the distribution signing and install channel for App Check, and verify moderation actions and the scheduled cleanup job in staging. Live Play Integrity and IAM should be verified in the approved target environment. [App Check callable enforcement](https://firebase.google.com/docs/app-check/cloud-functions)
+
+### Consolidated rollout
+
+Follow the [Community expansion rollout](community-expansion-rollout.md) for staging gates, App Check verification and the one-week observation period before enforcing the remaining write callables.

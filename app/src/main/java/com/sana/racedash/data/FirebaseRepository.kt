@@ -191,7 +191,7 @@ data class DriverProfile(
 }
 
 class FirebaseRepository(
-    private val database: DatabaseReference = FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app")
+    private val database: DatabaseReference = FirebaseDatabase.getInstance()
         // Disk cache so the last known data still shows offline. Throws if the DB was already used; the first call wins.
         .also { runCatching { it.setPersistenceEnabled(true) } }
         .getReference("season_${ACTIVE_SEASON}/live_data")
