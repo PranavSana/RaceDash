@@ -72,7 +72,7 @@ test('wrong UID and anonymous clients cannot get, list, edit or delete either tr
 
 test('tracking rejects malformed calendar days, invalid notes and public or extra fields', async () => {
   for (const bad of [
-    { watchedOn: '2024-02-27' }, { watchedOn: '2025-02-29' }, { watchedOn: '2024-04-31' },
+    { watchedOn: '2024-02-26' }, { watchedOn: '2025-02-29' }, { watchedOn: '2024-04-31' },
     { watchedOn: '2024-2-29' }, { watchedOn: '9999-12-31' }, { watchedOn: 20240229 },
     { mode: 'drive' }, { mode: [] }, { note: {} }, { note: 'a'.repeat(1001) },
     { private: false }, { rating: 5 }, { createdAt: Timestamp.fromMillis(0) }, { updatedAt: Timestamp.fromMillis(0) },
@@ -83,6 +83,33 @@ test('tracking rejects malformed calendar days, invalid notes and public or extr
   const missing = viewing();
   delete missing.note;
   await assertFails(setDoc(doc(alice, 'communityAccounts/tracker/viewings/c1234567890123456789'), missing));
+});
+
+test('viewings accept the day before the canonical date and bound live and attended modes', async () => {
+  const ref = doc(alice, 'communityAccounts/tracker/viewings/d1234567890123456789');
+  for (const watchedOn of ['2024-02-27', '2024-02-28', '2024-02-29']) {
+    for (const mode of [null, 'live', 'attended', 'replay', 'highlights']) {
+      await assertSucceeds(setDoc(ref, viewing({ watchedOn, mode })));
+      await assertSucceeds(deleteDoc(ref));
+    }
+  }
+  for (const mode of ['live', 'attended']) {
+    await assertFails(setDoc(ref, viewing({ watchedOn: '2024-02-26', mode })));
+    await assertFails(setDoc(ref, viewing({ watchedOn: '2024-03-01', mode })));
+    await assertSucceeds(setDoc(ref, viewing({ watchedOn: '2024-03-01', mode: 'replay' })));
+    await assertFails(updateDoc(ref, { mode, updatedAt: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(ref));
+  }
+});
+
+test('legacy out-of-window modes allow note edits but cannot be assigned to another date', async () => {
+  const path = 'communityAccounts/tracker/viewings/e1234567890123456789';
+  await seed(path, { ...viewing({ watchedOn: '2025-02-28', mode: 'live' }), createdAt: Timestamp.now(), updatedAt: Timestamp.now() });
+  const ref = doc(alice, path);
+  await assertSucceeds(updateDoc(ref, { note: 'A private correction', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { watchedOn: '2025-03-01', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { mode: 'attended', updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref, { mode: 'replay', updatedAt: serverTimestamp() }));
 });
 
 test('only canonical completed Grands Prix are eligible for either collection', async () => {

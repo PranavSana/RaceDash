@@ -31,15 +31,18 @@ service cloud.firestore {
       let parts = value.split('-');
       return timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
     }
-    function validViewingDate(value, race) {
+    function validViewingDate(value, race, restrictMode) {
+      let raceDay = isoDate(race.raceDateOnly);
       return value is string
         && value.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
         && isoDate(value).day() == int(value.split('-')[2])
-        && isoDate(value) >= isoDate(race.raceDateOnly)
+        // The catalog day is UTC for recent races and the published calendar day for the archive.
+        && isoDate(value) >= raceDay - duration.value(1, 'd')
+        && (!restrictMode || isoDate(value) <= raceDay + duration.value(1, 'd'))
         // Dates are local to the viewer. UTC+14 is the furthest timezone ahead.
         && isoDate(value) <= request.time + duration.value(14, 'h');
     }
-    function validViewing(entryId, data) {
+    function validViewing(entryId, data, dateOrModeChanged) {
       let fields = ['raceId', 'watchedOn', 'mode', 'note', 'createdAt', 'updatedAt'];
       return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
         && validRaceId(data.raceId)
@@ -48,7 +51,8 @@ service cloud.firestore {
         && data.note is string && data.note.size() <= 1000
         && data.createdAt is timestamp && data.updatedAt == request.time
         && completedGp(raceData(data.raceId), data.raceId)
-        && validViewingDate(data.watchedOn, raceData(data.raceId));
+        && validViewingDate(data.watchedOn, raceData(data.raceId),
+          dateOrModeChanged && data.mode in ['live', 'attended']);
     }
     // Consent, moderation state, uniqueness and block relationships are owner-private.
     match /communityAccounts/{uid} {
@@ -65,9 +69,12 @@ service cloud.firestore {
       match /viewings/{entryId} {
         allow read: if trackingOwner(uid);
         allow delete: if trackingWriter(uid);
-        allow create: if trackingWriter(uid) && validViewing(entryId, request.resource.data)
+        allow create: if trackingWriter(uid) && validViewing(entryId, request.resource.data, true)
           && request.resource.data.createdAt == request.time;
-        allow update: if trackingWriter(uid) && validViewing(entryId, request.resource.data)
+        allow update: if trackingWriter(uid) && validViewing(entryId, request.resource.data,
+          // Preserve note edits on legacy entries that predate the bounded modes.
+          request.resource.data.watchedOn != resource.data.watchedOn
+            || request.resource.data.mode != resource.data.mode)
           && request.resource.data.raceId == resource.data.raceId
           && request.resource.data.createdAt == resource.data.createdAt;
       }
