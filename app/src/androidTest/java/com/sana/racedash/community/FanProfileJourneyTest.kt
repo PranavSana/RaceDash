@@ -34,8 +34,8 @@ class FanProfileJourneyTest {
     private val auth = FirebaseAuth.getInstance()
     private val db = FirebaseFirestore.getInstance()
     private val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-    private val round = "2022-02-gp"
-    private val excerpt = "The late restart made this Saudi Arabian Grand Prix worth a second viewing."
+    private val round = "2022-08-gp"
+    private val excerpt = "I came back for a second look at the ebb and flow of the 2022 Azerbaijan Grand Prix."
     private val privacy = "Share viewing statistics"
     private val owner = "TracksideFan"
     private val viewer = "ApexReader"
@@ -67,7 +67,7 @@ class FanProfileJourneyTest {
             )).await()
             for (id in testViewingIds) {
                 val ref = db.document("communityAccounts/$uid/viewings/$id")
-                if (!ref.get().await().exists()) ref.set(mapOf("raceId" to round, "watchedOn" to "2022-03-28",
+                if (!ref.get().await().exists()) ref.set(mapOf("raceId" to round, "watchedOn" to "2022-06-13",
                     "mode" to "replay", "note" to "Private profile fixture",
                     "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp())).await()
             }
@@ -96,8 +96,8 @@ class FanProfileJourneyTest {
         ui.onNodeWithText("Add a Grand Prix").performClick()
         waitText("Season")
         ui.onNodeWithText("Season").performTextReplacement("2022")
-        ui.waitUntil(20_000) { ui.onAllNodesWithText("Bahrain Grand Prix").fetchSemanticsNodes(false).isNotEmpty() }
-        ui.onAllNodesWithText("Bahrain Grand Prix").onLast().performClick()
+        scroll("fan-race-picker", "Azerbaijan Grand Prix")
+        ui.onAllNodesWithText("Azerbaijan Grand Prix").onLast().performClick()
         scroll(list, privacy)
         ui.onNodeWithText(privacy).assertIsOff()
         ui.onNodeWithText(privacy).assertHeightIsAtLeast(48.dp).performClick()
@@ -105,11 +105,11 @@ class FanProfileJourneyTest {
         scroll(list, "Save profile")
         capture("privacy-editor")
         ui.onNodeWithText("Save profile").performClick()
-        waitText("@$owner")
+        waitText("Lewis Hamilton")
         capture("owner-profile")
         val saved = request { repo.profile(uid).profile!! }
         assertEquals(Favorites("HAM", "LEC", "ferrari"), saved.favorites)
-        assertEquals(listOf("2022-01-gp"), saved.races.map { it.id })
+        assertEquals(listOf(round), saved.races.map { it.id })
         assertEquals(2, saved.stats?.viewings)
         assertEquals(1, saved.stats?.races)
 
@@ -130,7 +130,11 @@ class FanProfileJourneyTest {
         capture("recent-reviews")
         ui.onAllNodesWithText("@$owner").onFirst().performClick()
         waitText("Fan profile")
-        waitText("@$owner")
+        waitText("Lewis Hamilton")
+        ui.waitUntil(20_000) {
+            ui.onAllNodesWithText("Follow").fetchSemanticsNodes(false).isNotEmpty() ||
+                ui.onAllNodesWithText("Unfollow").fetchSemanticsNodes(false).isNotEmpty()
+        }
         capture("visitor-profile")
         scroll(list, "Viewing statistics")
         ui.onNodeWithText("Grand Prix watched").assertExists()

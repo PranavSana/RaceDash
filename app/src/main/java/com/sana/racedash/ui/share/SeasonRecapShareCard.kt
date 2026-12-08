@@ -1,7 +1,18 @@
 package com.sana.racedash.ui.share
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import com.sana.racedash.data.SeasonRecapData
+import com.sana.racedash.ui.components.RDCircuit
 import com.sana.racedash.ui.theme.getTeamColorById
 import java.time.LocalDate
 
@@ -21,7 +32,9 @@ fun SeasonRecapShareCard(recap: SeasonRecapData) {
 
 /** Personal retrospect uses the season share frame and only aggregate viewing information. */
 @Composable
-internal fun SeasonRecapShareCard(season: Int, watched: Int, completed: Int, viewings: Int, modes: List<Pair<String, Int>>) {
+internal fun SeasonRecapShareCard(
+    season: Int, watched: Int, completed: Int, viewings: Int, modes: List<Pair<String, Int>>, outline: String?
+) {
     ShareFrame(
         accent = com.sana.racedash.ui.theme.AccentRed,
         kicker = "$season · Season in review",
@@ -30,6 +43,19 @@ internal fun SeasonRecapShareCard(season: Int, watched: Int, completed: Int, vie
         subtitle = if (viewings == 1) "1 viewing logged" else "$viewings viewings logged",
         showAppLabel = false
     ) {
-        modes.forEach { (mode, count) -> ShareStat(mode, count.toString()) }
+        if (outline != null) {
+            Row(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    modes.forEach { (mode, count) -> ShareStat(mode, count.toString()) }
+                }
+                RDCircuit(outline, Modifier.size(100.dp, 62.dp).clearAndSetSemantics {},
+                    outlineTint = Color.White, placeholder = {})
+            }
+        } else {
+            modes.forEach { (mode, count) -> ShareStat(mode, count.toString()) }
+        }
     }
 }

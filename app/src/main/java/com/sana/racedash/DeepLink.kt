@@ -1,6 +1,7 @@
 package com.sana.racedash
 
 import android.content.Intent
+import com.sana.racedash.community.FAN_LIST_DETAIL_ROUTE
 import com.sana.racedash.data.RaceIdentity
 
 /** Everything an external link can point at. IDs are always the app's stable canonical identities. */
@@ -80,7 +81,7 @@ object DeepLink {
         is DeepLinkTarget.Team -> ProfileRoutes.CONSTRUCTOR.replace("{id}", target.id)
         is DeepLinkTarget.Season -> null
         is DeepLinkTarget.Community -> "community_race/${target.identity.id}"
-        is DeepLinkTarget.FanList -> "community_fan_list/${target.id}"
+        is DeepLinkTarget.FanList -> "$FAN_LIST_DETAIL_ROUTE/${target.id}"
     }
 
     /** [name] is the visible race/profile name; blank falls back to a generic label, never "null". */

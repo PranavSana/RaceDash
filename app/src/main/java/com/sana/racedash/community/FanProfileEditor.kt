@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +78,7 @@ private fun FanProfileForm(
     val device by dashboard.favorites.collectAsStateWithLifecycle()
     val drivers by dashboard.driverStandings.collectAsStateWithLifecycle()
     val teams by dashboard.constructorStandings.collectAsStateWithLifecycle()
+    val profiles by dashboard.driverProfiles.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val legal = remember(context) { LegalDocuments.config(context) }
     var favorites by rememberSaveable(stateSaver = FavoritesSaver) { mutableStateOf(profile.favorites) }
@@ -111,7 +113,7 @@ private fun FanProfileForm(
                 FanSection("Drivers and team")
                 if (!favorites.isEmpty) {
                     Spacer(Modifier.height(8.dp))
-                    FavoriteGrid(favorites)
+                    FavoriteGrid(favorites, dashboard)
                 }
                 TextButton(onClick = { gridPicker = true }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(0.dp)) { Text(if (favorites.isEmpty) "Choose drivers and team" else "Edit drivers and team") }
@@ -191,7 +193,7 @@ private fun FanProfileForm(
             }
         }
     }
-    if (gridPicker) FavoritesPickerSheet(drivers, teams, favorites, sharing = true,
+    if (gridPicker) FavoritesPickerSheet(drivers, teams, favorites, sharing = true, profiles = profiles,
         onFinish = { favorites = it; gridPicker = false }, onSkip = { gridPicker = false })
     if (racePicker) FanRacePicker(dashboard.raceCatalog.activeSeason, raceIds, { racePicker = false }) {
         raceIds = ArrayList(raceIds + it)
@@ -241,9 +243,9 @@ internal fun FanRacePicker(activeSeason: Int, selected: List<String>, onClose: (
                     if (available.isEmpty()) Caption(
                         if (season == null) "Enter a season from 1950 to $activeSeason." else "No more choices for this season.",
                         maxLines = Int.MAX_VALUE)
-                    else LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 440.dp)) {
+                    else LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 440.dp).testTag("fan-race-picker")) {
                         items(available, key = { it.id }, contentType = { "favourite-race" }) { race ->
-                            TrackingRaceRow(race.id, race, null) { onRace(race.id) }
+                            TrackingRaceRow(race.id, race, illustrated = true) { onRace(race.id) }
                         }
                     }
                 }

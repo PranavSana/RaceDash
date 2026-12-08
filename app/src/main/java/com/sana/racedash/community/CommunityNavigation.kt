@@ -23,6 +23,11 @@ import com.sana.racedash.ui.share.shareText
 private const val ARCHIVE_TICKET_ORIGIN = "archiveTicket"
 private const val OPEN_RATING_REQUEST = "openRatingRequest"
 internal const val ARCHIVE_RESULTS_ORIGIN = "fromCommunity"
+internal const val FAN_LIST_DETAIL_ROUTE = "community_fan_list_detail"
+private const val FAN_LIST_EDITOR_ROUTE = "community_fan_list_editor"
+private const val FAN_LISTS_BY_AUTHOR_ROUTE = "community_fan_lists_by_author"
+private const val PUBLIC_FAN_LISTS_ROUTE = "community_public_fan_lists"
+private const val EDITORIAL_COLLECTION_ROUTE = "community_editorial_collection"
 
 internal fun NavController.openCommunityArchiveRace(id: String) {
     navigate("community_race/$id?$ARCHIVE_TICKET_ORIGIN=true") { launchSingleTop = true }
@@ -46,12 +51,20 @@ internal fun NavController.openFanDiscussion(raceId: String, reviewId: String) {
     navigate("community_discussion/${Uri.encode(raceId)}/${Uri.encode(reviewId)}") { launchSingleTop = true }
 }
 
+internal fun NavController.openPublicFanLists() {
+    navigate(PUBLIC_FAN_LISTS_ROUTE) { launchSingleTop = true }
+}
+
+internal fun NavController.openEditorialCollection(id: String) {
+    navigate("$EDITORIAL_COLLECTION_ROUTE/${Uri.encode(id)}") { launchSingleTop = true }
+}
+
 internal fun NavController.openFanLists(uid: String) {
-    navigate("community_fan_lists/${Uri.encode(uid)}") { launchSingleTop = true }
+    navigate("$FAN_LISTS_BY_AUTHOR_ROUTE/${Uri.encode(uid)}") { launchSingleTop = true }
 }
 
 internal fun NavController.openFanList(id: String) {
-    navigate("community_fan_list/${Uri.encode(id)}") { launchSingleTop = true }
+    navigate("$FAN_LIST_DETAIL_ROUTE/${Uri.encode(id)}") { launchSingleTop = true }
 }
 
 internal fun NavGraphBuilder.communityDestinations(
@@ -113,7 +126,7 @@ internal fun NavGraphBuilder.communityDestinations(
     }
     composable("community_profile/{uid}", arguments = listOf(navArgument("uid") { type = NavType.StringType })) { back ->
         val uid = back.arguments?.getString("uid") ?: return@composable
-        VisitorFanProfile(uid, accountViewModel, { navController.popBackStack() },
+        VisitorFanProfile(uid, accountViewModel, dashboard, { navController.popBackStack() },
             navController::openCommunityArchiveRace, navController::openFanDiscussion,
             onEditOwnProfile = { navController.navigate("community_profile_edit") { launchSingleTop = true } },
             onLists = { navController.openFanLists(uid) })
@@ -121,22 +134,22 @@ internal fun NavGraphBuilder.communityDestinations(
     composable("community_profile_edit") {
         FanProfileEditor(accountViewModel, dashboard) { navController.popBackStack() }
     }
-    composable("community_fan_lists/{author}", arguments = listOf(navArgument("author") { type = NavType.StringType })) { back ->
+    composable("$FAN_LISTS_BY_AUTHOR_ROUTE/{author}", arguments = listOf(navArgument("author") { type = NavType.StringType })) { back ->
         val author = back.arguments?.getString("author") ?: return@composable
         FanListsScreen(author, accountViewModel, { navController.popBackStack() }, navController::openFanList) {
-            navController.navigate("community_list_editor/new")
+            navController.navigate("$FAN_LIST_EDITOR_ROUTE/new")
         }
     }
-    composable("community_fan_lists") {
+    composable(PUBLIC_FAN_LISTS_ROUTE) {
         FanListsScreen(null, accountViewModel, { navController.popBackStack() }, navController::openFanList, {})
     }
-    composable("community_fan_list/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { back ->
+    composable("$FAN_LIST_DETAIL_ROUTE/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { back ->
         val id = back.arguments?.getString("id") ?: return@composable
         FanListScreen(id, accountViewModel, { navController.popBackStack() },
-            { navController.navigate("community_list_editor/${Uri.encode(id)}") },
+            { navController.navigate("$FAN_LIST_EDITOR_ROUTE/${Uri.encode(id)}") },
             navController::openCommunityArchiveRace, navController::openFanProfile)
     }
-    composable("community_list_editor/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { back ->
+    composable("$FAN_LIST_EDITOR_ROUTE/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { back ->
         FanListEditor(back.arguments?.getString("id")?.takeUnless { it == "new" }, activeSeason, accountViewModel) {
             navController.popBackStack()
         }
@@ -161,7 +174,7 @@ internal fun NavGraphBuilder.communityDestinations(
             navController.navigate("community_race/$id") { launchSingleTop = true }
         }
     }
-    composable("community_list/{listId}", arguments = listOf(navArgument("listId") { type = NavType.StringType })) { back ->
+    composable("$EDITORIAL_COLLECTION_ROUTE/{listId}", arguments = listOf(navArgument("listId") { type = NavType.StringType })) { back ->
         val id = back.arguments?.getString("listId")
         val archive by discover.archive.collectAsStateWithLifecycle()
         CommunityCollectionScreen(

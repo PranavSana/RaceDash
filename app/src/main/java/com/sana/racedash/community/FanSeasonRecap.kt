@@ -2,18 +2,23 @@ package com.sana.racedash.community
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sana.racedash.data.CircuitPaths
 import com.sana.racedash.data.RaceIdentity
 import com.sana.racedash.ui.components.*
 import com.sana.racedash.ui.share.SeasonRecapShareCard
 import com.sana.racedash.ui.share.SharePreviewDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal data class FanSeasonSummary(val season: Int, val progress: TrackingProgress, val viewings: Int, val modes: Map<ViewingMode, Int>)
 
@@ -38,14 +43,20 @@ internal fun FanSeasonRecapScreen(onBack: () -> Unit, onDiary: () -> Unit) {
     val summary = if (data != null && year != null && season is CommunityLoad.Ready && !season.fromCache) {
         fanSeasonSummary(data, year, season.value.map(TrackingRace::id))
     } else null
+    val context = LocalContext.current.applicationContext
+    // Choose from the completed season, independently of the viewer’s viewing history.
+    val outline by key(year) {
+        produceState<String?>(null, season) {
+            val races = (season as? CommunityLoad.Ready)?.value ?: return@produceState
+            value = withContext(Dispatchers.IO) {
+                val layouts = runCatching { CircuitPaths.load(context) }.getOrDefault(emptyMap())
+                races.firstNotNullOfOrNull { it.artworkKey?.takeIf { artwork -> artwork in layouts } }
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Season in review", onBack)
         TrackingList {
-            item {
-                CommunityHeading("Your season in review", style = MaterialTheme.typography.displaySmall)
-                Spacer(Modifier.height(5.dp))
-                Caption("A card about the Grands Prix you watched. Preview it before sharing.", maxLines = Int.MAX_VALUE)
-            }
             if (tracking?.account?.uid == null && tracking?.account?.loading == false) item {
                 TextButton(onClick = tracking.signIn, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign in") }
             } else if (data == null) item {
@@ -54,15 +65,24 @@ internal fun FanSeasonRecapScreen(onBack: () -> Unit, onDiary: () -> Unit) {
                 RDState("No season to share yet", "Log a Grand Prix to start your retrospective.")
                 TextButton(onClick = onDiary, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Diary") }
             } else {
-                item("season-selection") {
+                if (years.size > 1) item("season-selection") {
                     ScrollablePills(years.map(Int::toString), years.indexOf(year), { selected = years[it]; preview = false })
                 }
                 if (summary != null && summary.progress.completed > 0) {
                     item("recap-preview") {
                         RDCard(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        RDDisplay(summary.season.toString(), size = 44)
+                                        Caption(communityCount(summary.viewings.toLong(), "viewing"), maxLines = Int.MAX_VALUE)
+                                    }
+                                    if (LocalDensity.current.fontScale <= 1.4f) {
+                                        CommunityCircuitPanel(outline, Modifier.size(120.dp, 72.dp))
+                                    }
+                                }
                                 ProgressMeter(summary.progress)
-                                Text(communityCount(summary.viewings.toLong(), "viewing"), color = RD.ink, style = MaterialTheme.typography.titleLarge)
                             }
                         }
                     }
@@ -83,7 +103,7 @@ internal fun FanSeasonRecapScreen(onBack: () -> Unit, onDiary: () -> Unit) {
     if (preview && summary != null) {
         SharePreviewDialog(fileLabel = "racedash_fan_season_${summary.season}", onDismiss = { preview = false }) {
             SeasonRecapShareCard(summary.season, summary.progress.watched, summary.progress.completed, summary.viewings,
-                summary.modes.entries.sortedBy { it.key.ordinal }.map { it.key.label to it.value })
+                summary.modes.entries.sortedBy { it.key.ordinal }.map { it.key.label to it.value }, outline)
         }
     }
 }

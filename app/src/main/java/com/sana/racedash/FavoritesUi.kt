@@ -1,6 +1,5 @@
 package com.sana.racedash
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sana.racedash.data.ConstructorStanding
+import com.sana.racedash.data.DriverProfile
 import com.sana.racedash.ui.components.*
 import com.sana.racedash.ui.theme.getTeamColorById
 
@@ -41,10 +42,15 @@ internal val FavoritesSaver = androidx.compose.runtime.saveable.listSaver<Favori
 
 internal data class PickOption(val key: String, val title: String, val detail: String, val color: Color)
 
-/** Live standings when published, otherwise the bundled current grid, so the picker is never empty offline on first launch. */
+private val driverCodePattern = Regex("[A-Z]{3}")
+
+/** Use published codes that the profile callable can validate, with the bundled grid for offline use. */
 internal fun driverOptions(drivers: List<DashboardStanding>): List<PickOption> =
-    if (drivers.isNotEmpty()) drivers.sortedBy { it.position }.map { PickOption(it.driverCode, "${it.firstName} ${it.lastName}".trim(), it.constructorName, getTeamColorById(it.constructorId)) }
-    else get2026Drivers().map { PickOption(it.code, "${it.firstName} ${it.lastName}", it.team, it.teamColor) }
+    drivers.sortedBy { it.position }
+        .filter { driverCodePattern.matches(it.driverCode) }
+        .distinctBy { it.driverCode }
+        .map { PickOption(it.driverCode, "${it.firstName} ${it.lastName}".trim(), it.constructorName, getTeamColorById(it.constructorId)) }
+        .ifEmpty { get2026Drivers().map { PickOption(it.code, "${it.firstName} ${it.lastName}", it.team, it.teamColor) } }
 
 internal fun teamOptions(teams: List<ConstructorStanding>): List<PickOption> =
     if (teams.isNotEmpty()) teams.sortedBy { it.position }.map { PickOption(mapConstructorId(it.teamName), ConstructorBrand.resolve(it.teamName).displayName, "Constructor", getTeamColorById(mapConstructorId(it.teamName))) }
@@ -57,7 +63,7 @@ internal fun teamOptions(teams: List<ConstructorStanding>): List<PickOption> =
 @Composable
 internal fun FavoritesPickerSheet(
     drivers: List<DashboardStanding>, teams: List<ConstructorStanding>, initial: Favorites, sharing: Boolean,
-    onFinish: (Favorites) -> Unit, onSkip: () -> Unit
+    profiles: Map<String, DriverProfile>, onFinish: (Favorites) -> Unit, onSkip: () -> Unit
 ) {
     var stage by rememberSaveable { mutableIntStateOf(0) }
     var draft by rememberSaveable(stateSaver = FavoritesSaver) { mutableStateOf(initial) }
@@ -96,7 +102,13 @@ internal fun FavoritesPickerSheet(
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.width(4.dp).height(32.dp).background(option.color))
+                        if (slot == FavoriteSlot.TEAM) {
+                            TeamLogo(ConstructorBrand.resolve(option.key), Modifier.size(40.dp).padding(4.dp))
+                        } else {
+                            val profile = profiles[option.key]
+                            val headshots = remember(profile) { profile?.headshots.orEmpty() }
+                            DriverAvatar(headshots, option.key, option.color, 40.dp, Modifier.clearAndSetSemantics {})
+                        }
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(option.title, color = RD.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Caption(option.detail)

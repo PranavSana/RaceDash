@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import com.sana.racedash.DeepLink
 import com.sana.racedash.DeepLinkTarget
 import com.sana.racedash.ui.share.shareText
@@ -74,6 +75,7 @@ internal fun FanListsScreen(
                 Spacer(Modifier.height(8.dp))
                 ProfileLink("Create a list", "Start with a private draft", onCreate)
             }
+            if (tracking?.unknownShield == true) item("fan-lists-spoilers") { CommunityUnknownSpoilers() }
             when (loaded) {
                 CommunityLoad.Loading -> item { SocialLoading(account) }
                 is CommunityLoad.Failed -> item { CommunityError(loaded.message) { version++ } }
@@ -105,25 +107,40 @@ internal fun FanListsScreen(
 @Composable
 internal fun FanListTile(list: FanList, tracking: TrackingUi?, owner: Boolean = false, onClick: () -> Unit) {
     val shielded = list.raceIds.any { tracking?.obscured(it) == true }
+    val coverId = list.raceIds.firstOrNull()
+    val cachedSeasons = tracking?.model?.seasons?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val coverSeason = coverId?.let(RaceIdentity::parse)?.season
+    if (tracking != null && coverSeason != null && coverSeason < OPENF1_FIRST_SEASON) {
+        // Legacy seasons are bundled. Cover previews never trigger extra Firestore reads.
+        LaunchedEffect(coverSeason, tracking.model) { tracking.model.loadSeason(coverSeason) }
+    }
+    val cachedRaces = coverSeason?.let { (cachedSeasons[it] as? CommunityLoad.Ready)?.value }
+    val outline = cachedRaces?.firstOrNull { it.id == coverId }?.artworkKey
     RDCard(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open race list",
         onClick = rememberHapticClick(onClick = onClick))) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val title = if (shielded) "Race list" else list.title
-            CommunityHeading(title, style = MaterialTheme.typography.titleMedium)
-            if (shielded) Caption("Spoiler shield on", maxLines = Int.MAX_VALUE)
-            else {
-                val amount = if (list.raceIds.size == 1) "1 Grand Prix" else "${list.raceIds.size} Grands Prix"
-                val identity = when {
-                    list.hidden -> "Hidden by moderation"
-                    owner -> if (list.published) "Public" else "Private"
-                    list.username.isNotBlank() -> "@${list.username}"
-                    else -> null
+        Column(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (LocalDensity.current.fontScale <= 1.4f) {
+                    CommunityCircuitPanel(outline, Modifier.size(76.dp, 56.dp))
                 }
-                Caption(listOfNotNull(identity, amount).joinToString(" · "), maxLines = Int.MAX_VALUE)
-                tracking?.snapshot?.progress(list.raceIds)?.takeIf { it.completed > 0 }?.let {
-                    Spacer(Modifier.height(3.dp))
-                    ProgressMeter(it)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CommunityHeading(if (shielded) "Race list" else list.title, style = MaterialTheme.typography.titleMedium)
+                    if (shielded) Caption("Spoiler shield on", maxLines = Int.MAX_VALUE)
+                    else {
+                        val amount = if (list.raceIds.size == 1) "1 Grand Prix" else "${list.raceIds.size} Grands Prix"
+                        val identity = when {
+                            list.hidden -> "Hidden by moderation"
+                            owner -> if (list.published) "Public" else "Private"
+                            list.username.isNotBlank() -> "@${list.username}"
+                            else -> null
+                        }
+                        Caption(listOfNotNull(identity, amount).joinToString(" · "), maxLines = Int.MAX_VALUE)
+                    }
                 }
+                CommunityArrow()
+            }
+            if (!shielded) tracking?.snapshot?.progress(list.raceIds)?.takeIf { it.completed > 0 }?.let {
+                ProgressMeter(it)
             }
         }
     }
@@ -177,6 +194,7 @@ internal fun FanListScreen(
                 { shareText(context, DeepLink.shareText(DeepLinkTarget.FanList(list.id), "")) }
             }, shareLabel = "Share race list")
             TrackingList {
+                if (tracking?.unknownShield == true) item("fan-list-spoilers") { CommunityUnknownSpoilers() }
                 when (loaded) {
                     CommunityLoad.Loading -> item { SocialLoading(account) }
                     is CommunityLoad.Failed -> item { CommunityError(loaded.message) { version++ } }
@@ -226,10 +244,15 @@ internal fun FanListScreen(
                     if (detail.races.isEmpty() && !list.hidden) item {
                         Caption("No Grands Prix in this list yet.", maxLines = Int.MAX_VALUE)
                     }
+                    if (detail.races.isNotEmpty()) item("fan-list-races") { FanSection("Grands Prix") }
                     items(detail.races, key = FanRace::id, contentType = { "race-ticket" }) { race ->
                         val watched = tracking?.snapshot?.byRace?.containsKey(race.id) == true
-                        val metadata = fanRaceMetadata(race)
-                        TrackingRaceRow(race.id, metadata, if (watched) "Watched" else null) { onRace(race.id) }
+                        RDCard(Modifier.fillMaxWidth()) {
+                            Box(Modifier.padding(horizontal = 12.dp)) {
+                                TrackingRaceRow(race.id, race.trackingRace(), if (watched) "Watched" else null,
+                                    illustrated = true) { onRace(race.id) }
+                            }
+                        }
                     }
                 }
             }
@@ -244,13 +267,8 @@ internal fun FanListScreen(
     }
 }
 
-private fun fanRaceMetadata(race: FanRace): TrackingRace? {
-    val date = runCatching { java.time.LocalDate.parse(race.date) }.getOrNull() ?: return null
-    return TrackingRace(RaceIdentity(race.season, race.round), race.name, date, race.circuit, "", null)
-}
-
 @Composable
-internal fun FanConnectionActions(target: String, account: AccountState, model: AccountViewModel, onLists: () -> Unit) {
+internal fun FanConnectionActions(target: String, account: AccountState, model: AccountViewModel) {
     val repo = remember { FanSocialRepository() }
     key(account.uid, target) {
         var update by remember { mutableIntStateOf(0) }
@@ -288,7 +306,6 @@ internal fun FanConnectionActions(target: String, account: AccountState, model: 
             }
             if (state is CommunityLoad.Failed) CommunityError(state.message) { update++ }
             CommunityError(error)
-            ProfileLink("Race lists", "Browse this fan’s collections", onLists)
         }
         if (signIn) AccountSheet(model, signInOnly = true) { signIn = false }
     }
@@ -314,6 +331,7 @@ internal fun FollowingScreen(
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Following", onBack)
         TrackingList {
+            if (tracking?.unknownShield == true) item("following-spoilers") { CommunityUnknownSpoilers() }
             if (account.uid == null && !account.loading) item {
                 RDState("Your following feed", "Follow fans from their profiles to see new public reviews and race lists.")
                 TextButton(onClick = { signIn = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign in") }

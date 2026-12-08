@@ -62,7 +62,7 @@ class DeepLinkTest {
         val id = "a".repeat(32)
         val target = DeepLinkTarget.FanList(id)
         assertEquals(target, DeepLink.parse("racedash://list/$id"))
-        assertEquals("community_fan_list/$id", DeepLink.route(target, 2026))
+        assertEquals("community_fan_list_detail/$id", DeepLink.route(target, 2026))
         assertEquals("RaceDash Community race list\nracedash://list/$id", DeepLink.shareText(target, "Private title"))
         assertNull(DeepLink.parse("racedash://list/${id.dropLast(1)}"))
         assertNull(DeepLink.parse("racedash://list/$id?preview=true"))

@@ -28,4 +28,13 @@ class FavoritesTest {
         assertEquals(Favorites("B", null, "t"), Favorites("A", "B", "t").with(FavoriteSlot.DRIVER_1, null))
     }
 
+    @Test fun livePickerOffersUniqueTrustedCodeShapesAndUsesBundledGridWhenEmpty() {
+        val valid = DashboardStanding(2, 0f, "New", "Reserve", "ferrari", "Ferrari", "NEW")
+        val invalid = listOf("", "New", "AB", "LONG").map { valid.copy(driverCode = it) }
+
+        val choices = driverOptions(invalid + listOf(valid, valid.copy(position = 3, firstName = "Duplicate")))
+        assertEquals(listOf("NEW"), choices.map { it.key })
+        assertEquals("New Reserve", choices.single().title)
+        assertEquals(driverOptions(emptyList()), driverOptions(invalid))
+    }
 }

@@ -38,8 +38,8 @@ class FanSocialJourneyTest {
     private val owner = "TracksideFan"
     private val visitor = "ApexReader"
     private val listTitle = "Grands Prix worth revisiting"
-    private val description = "A short route through the 2022 opening rounds."
-    private val seasons = listOf("2022-01-gp", "2022-02-gp")
+    private val description = "Two street and road circuits from the 2022 season."
+    private val seasons = listOf("2022-08-gp", "2022-19-gp")
 
     @Before fun requireDemo() {
         assumeTrue(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("10.0.2.2"))
@@ -65,11 +65,11 @@ class FanSocialJourneyTest {
         waitText("List title")
         ui.onNodeWithText("List title").performTextInput(listTitle)
         ui.onNodeWithText("Description (optional)").performTextInput(description)
-        addRace("Bahrain Grand Prix")
-        addRace("Saudi Arabian Grand Prix")
+        addRace("Azerbaijan Grand Prix")
+        addRace("United States Grand Prix")
         scroll(trackingList, "2 of 50 selected")
-        val reorder = ui.onNodeWithContentDescription("Move Saudi Arabian Grand Prix up")
-        ui.onNodeWithTag(trackingList).performScrollToNode(hasContentDescription("Move Saudi Arabian Grand Prix up"))
+        val reorder = ui.onNodeWithContentDescription("Move United States Grand Prix up")
+        ui.onNodeWithTag(trackingList).performScrollToNode(hasContentDescription("Move United States Grand Prix up"))
         reorder.assertHeightIsAtLeast(48.dp).performClick()
         scroll(trackingList, "Publish this list")
         ui.onNodeWithText("Publish this list").assertIsOff()
@@ -170,7 +170,7 @@ class FanSocialJourneyTest {
         val ref = store.document("communityAccounts/$uid/viewings/Phase4RecapFixture01")
         request {
             if (ref.get().await().exists()) ref.delete().await()
-            ref.set(mapOf("raceId" to seasons.first(), "watchedOn" to "2022-03-25", "mode" to "replay", "note" to "Private fixture note",
+            ref.set(mapOf("raceId" to seasons.first(), "watchedOn" to "2022-06-13", "mode" to "replay", "note" to "Private fixture note",
                 "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp())).await()
         }
         select("Community")
@@ -179,10 +179,11 @@ class FanSocialJourneyTest {
         click("Season in review")
         waitText("1 of 22 Grands Prix watched")
         scroll(trackingList, "Preview share card")
+        capture("season-recap")
         click("Preview share card")
         waitText("1 / 22")
         ui.onNodeWithText("Private fixture note").assertDoesNotExist()
-        ui.onNodeWithText("2022-03-25").assertDoesNotExist()
+        ui.onNodeWithText("2022-06-13").assertDoesNotExist()
         ui.onNodeWithText("Grands Prix watched").assertExists()
         capture("season-share-preview")
         ui.onNodeWithContentDescription("Close").performClick()
@@ -194,7 +195,7 @@ class FanSocialJourneyTest {
         click("Add a Grand Prix")
         waitText("Season")
         ui.onNodeWithText("Season").performTextReplacement("2022")
-        waitText(name)
+        scroll("fan-race-picker", name)
         ui.onAllNodesWithText(name).onLast().performClick()
     }
 
