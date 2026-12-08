@@ -35,7 +35,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -44,11 +43,11 @@ import com.sana.racedash.data.FanCommunityRepository
 import com.sana.racedash.data.FanReview
 import com.sana.racedash.data.FanList
 import com.sana.racedash.data.FanSocialRepository
-import com.sana.racedash.data.communityResult
 import com.sana.racedash.data.RaceCatalogRepository
 import com.sana.racedash.data.Result
 import com.sana.racedash.ui.components.*
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 internal enum class CommunityTab(val label: String) { DISCOVER("Discover"), RATINGS("Ratings"), DIARY("Diary"), YOU("You") }
 
@@ -98,7 +97,20 @@ internal fun CommunityHome(
                         onDispose { lifecycle.removeObserver(observer) }
                     }
                     val account by accountModel.state.collectAsStateWithLifecycle()
-                    val recent = key(account.uid) { rememberRecentFanReviews(account) }
+                    val reviewRepo = remember { FanCommunityRepository() }
+                    val reviewPaging = rememberFanPagination(account, socialLoad(account) { reviewRepo.recent() })
+                    val reviewScope = rememberCoroutineScope()
+                    val moreReviews: (@Composable () -> Unit)? = if (reviewPaging != null && reviewPaging.page.cursor != null) {
+                        {
+                            FanLoadMore("Load more reviews", reviewPaging) {
+                                reviewScope.launch {
+                                    reviewPaging.loadMore { page ->
+                                        page.cursor?.let { page.append(reviewRepo.recent(it)) } ?: page
+                                    }
+                                }
+                            }
+                        }
+                    } else null
                     val social = remember { FanSocialRepository() }
                     val shelf = (socialLoad(account) { social.lists() } as? CommunityLoad.Ready)?.value
                     CommunityDiscover(
@@ -117,8 +129,10 @@ internal fun CommunityHome(
                         onSeason = onSeason,
                         onSignIn = LocalTracking.current?.signIn,
                         onQueueRace = onRaceCommunity,
-                        recentReviews = recent, onAuthor = onProfile, onDiscussion = onDiscussion,
+                        recentReviews = reviewPaging?.page?.reviews.orEmpty().filterNot { it.authorUid in account.blocked },
+                        moreReviews = moreReviews, onAuthor = onProfile, onDiscussion = onDiscussion,
                         fanLists = shelf?.lists.orEmpty().filterNot { it.authorUid in account.blocked }.take(3),
+                        moreFanLists = shelf?.cursor != null,
                         onFanList = onList, onBrowseFanLists = onBrowseLists, onFollowing = onFollowing
                     )
                 }
@@ -149,9 +163,11 @@ internal fun CommunityDiscover(
     onSignIn: (() -> Unit)? = null,
     onQueueRace: (String) -> Unit = onRaceCommunity,
     recentReviews: List<FanReview> = emptyList(),
+    moreReviews: (@Composable () -> Unit)? = null,
     onAuthor: (String) -> Unit = {},
     onDiscussion: (String, String) -> Unit = { _, _ -> },
     fanLists: List<FanList> = emptyList(),
+    moreFanLists: Boolean = false,
     onFanList: (String) -> Unit = {},
     onBrowseFanLists: (() -> Unit)? = null,
     onFollowing: (() -> Unit)? = null
@@ -263,7 +279,7 @@ internal fun CommunityDiscover(
                         contentPadding = PaddingValues(horizontal = 0.dp)) { Text("Browse ratings") }
                 }
             }
-            if (fanLists.isNotEmpty()) {
+            if (fanLists.isNotEmpty() || moreFanLists) {
                 item("fan-lists-heading") { DiscoverHeading("Fan lists") }
                 items(fanLists, key = { "fan-list-${it.id}" }, contentType = { "fan-list" }) { list ->
                     Box(Modifier.padding(bottom = 8.dp)) { FanListTile(list, tracking) { onFanList(list.id) } }
@@ -276,7 +292,7 @@ internal fun CommunityDiscover(
                 Spacer(Modifier.height(18.dp))
                 ProfileLink("Following", "Reviews and lists from fans you follow", onFollowing)
             }
-            if (recentReviews.isNotEmpty()) {
+            if (recentReviews.isNotEmpty() || moreReviews != null) {
                 item("recent-reviews-heading") {
                     Spacer(Modifier.height(18.dp))
                     val status = if (reviewsExpanded) "Expanded" else "Collapsed"
@@ -299,24 +315,10 @@ internal fun CommunityDiscover(
                             onDiscussion = { onDiscussion(review.race.id, review.id) }, onAuthor = { onAuthor(review.authorUid) })
                     }
                 }
+                if (reviewsExpanded && moreReviews != null) item("recent-reviews-more") { moreReviews() }
             }
         }
     }
-}
-
-@Composable
-private fun rememberRecentFanReviews(account: AccountState): List<FanReview> {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var reviews by remember { mutableStateOf(emptyList<FanReview>()) }
-    val ready = !account.loading && (account.uid == null || !account.safetyLoading && account.safetyError == null)
-    LaunchedEffect(lifecycle, ready, account.blocked) {
-        reviews = emptyList()
-        if (ready) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            reviews = emptyList()
-            communityResult { FanCommunityRepository().recent() }.onSuccess { reviews = it.reviews }
-        }
-    }
-    return if (ready) reviews.filterNot { it.authorUid in account.blocked }.take(5) else emptyList()
 }
 
 @Composable

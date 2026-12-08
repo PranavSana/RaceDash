@@ -11,27 +11,49 @@ internal data class FanList(
 )
 internal data class FanListDetail(val list: FanList, val description: String, val races: List<FanRace>, val liked: Boolean)
 internal data class FanConnection(val following: Boolean, val muted: Boolean)
-internal data class FanListShelf(val lists: List<FanList>, val connection: FanConnection)
+internal data class FanListShelf(val lists: List<FanList>, val connection: FanConnection, val cursor: List<String>?) {
+    fun append(page: FanListShelf) = copy(lists = (lists + page.lists).distinctBy(FanList::id), cursor = page.cursor)
+}
 internal data class FollowedFan(val uid: String, val username: String, val muted: Boolean)
-internal data class FanActivity(val lists: List<FanList>, val reviews: List<FanReview>, val following: List<FollowedFan>)
+internal data class FanActivity(
+    val lists: List<FanList>, val reviews: List<FanReview>, val following: List<FollowedFan>,
+    val listCursor: List<String>?, val reviewCursor: List<String>?
+) {
+    fun append(page: FanActivity, requestedLists: Boolean, requestedReviews: Boolean) = copy(
+        lists = (lists + page.lists).distinctBy(FanList::id),
+        reviews = (reviews + page.reviews).distinctBy(FanReview::key),
+        listCursor = if (requestedLists) page.listCursor else listCursor,
+        reviewCursor = if (requestedReviews) page.reviewCursor else reviewCursor
+    )
+}
 
 internal class FanSocialRepository {
     private val functions = FirebaseFunctions.getInstance(COMMUNITY_REGION)
 
-    suspend fun lists(uid: String? = null): FanListShelf {
-        val result = if (uid == null) read("shelf") else read("lists", "uid" to uid)
-        return FanListShelf(result.objects("lists").map(::fanList), FanConnection(result["following"] == true, result["muted"] == true))
+    suspend fun lists(uid: String? = null, cursor: List<String>? = null): FanListShelf {
+        val fields = buildList {
+            uid?.let { add("uid" to it) }
+            cursor?.let { add("listCursor" to it) }
+        }
+        val result = read(if (uid == null) "shelf" else "lists", *fields.toTypedArray())
+        return FanListShelf(
+            result.objects("lists").map(::parseFanList),
+            FanConnection(result["following"] == true, result["muted"] == true),
+            result.fanCursor("listCursor", size = 2)
+        )
     }
 
     suspend fun detail(id: String): FanListDetail? =
         (read("list", "listId" to id)["list"] as? Map<*, *>)?.let {
-            FanListDetail(fanList(it), it.text("description"), it.objects("races").map(::parseFanRace), it["liked"] == true)
+            FanListDetail(parseFanList(it), it.text("description"), it.objects("races").map(::parseFanRace), it["liked"] == true)
         }
 
-    suspend fun activity(): FanActivity {
-        val data = read("activity")
-        return FanActivity(data.objects("lists").map(::fanList), parseFanReviews(data),
-            data.objects("following").map { FollowedFan(it.text("uid"), it.text("username"), it["muted"] == true) })
+    suspend fun activity(listCursor: List<String>? = null, reviewCursor: List<String>? = null): FanActivity {
+        val fields = buildList {
+            listCursor?.let { add("listCursor" to it) }
+            reviewCursor?.let { add("reviewCursor" to it) }
+        }
+        return parseFanActivity(read("activity", *fields.toTypedArray()))
     }
 
     suspend fun save(id: String, title: String, description: String, raceIds: List<String>, published: Boolean, revision: Int) {
@@ -50,10 +72,16 @@ internal class FanSocialRepository {
     private suspend fun write(vararg fields: Pair<String, Any>) {
         functions.getHttpsCallable("writeFanSocial").call(mapOf(*fields)).await()
     }
-
-    private fun fanList(data: Map<*, *>) = FanList(
-        data.text("id"), data.text("title"), (data["raceIds"] as? List<*>).orEmpty().filterIsInstance<String>(),
-        data.text("authorUid"), data.text("username"), data["published"] == true,
-        data["hidden"] == true, data.number("likeCount").toInt(), data.number("createdAt").toLong(), (data["revision"] as? Number)?.toInt()
-    )
 }
+
+internal fun parseFanActivity(data: Map<*, *>) = FanActivity(
+    data.objects("lists").map(::parseFanList), parseFanReviews(data),
+    data.objects("following").map { FollowedFan(it.text("uid"), it.text("username"), it["muted"] == true) },
+    data.fanCursor("listCursor", size = 2), data.fanCursor("reviewCursor", size = 3)
+)
+
+private fun parseFanList(data: Map<*, *>) = FanList(
+    data.text("id"), data.text("title"), (data["raceIds"] as? List<*>).orEmpty().filterIsInstance<String>(),
+    data.text("authorUid"), data.text("username"), data["published"] == true,
+    data["hidden"] == true, data.number("likeCount").toInt(), data.number("createdAt").toLong(), (data["revision"] as? Number)?.toInt()
+)

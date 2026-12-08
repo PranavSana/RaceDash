@@ -14,12 +14,14 @@ internal data class FanReview(
     val key get() = "${race.id}/$id"
 }
 
-internal data class PublicFanStats(val viewings: Int, val races: Int)
+internal data class PublicFanStats(val viewings: Int, val races: Int, val viewingsCapped: Boolean = false)
 internal data class FanProfile(
     val uid: String, val username: String, val favorites: Favorites, val races: List<FanRace>,
     val stats: PublicFanStats?, val showStats: Boolean, val revision: Int
 )
-internal data class FanReviewPage(val reviews: List<FanReview>, val cursor: List<String>?)
+internal data class FanReviewPage(val reviews: List<FanReview>, val cursor: List<String>?) {
+    fun append(page: FanReviewPage) = FanReviewPage((reviews + page.reviews).distinctBy(FanReview::key), page.cursor)
+}
 internal data class FanProfileResult(val profile: FanProfile?, val page: FanReviewPage)
 
 internal class FanCommunityRepository {
@@ -31,13 +33,14 @@ internal class FanCommunityRepository {
             FanProfile(uid, data.text("username"),
                 Favorites(data["driver1"] as? String, data["driver2"] as? String, data["team"] as? String).normalized(),
                 data.objects("races").map(::parseFanRace), (data["stats"] as? Map<*, *>)?.let {
-                    PublicFanStats(it.number("viewings").toInt(), it.number("races").toInt())
+                    PublicFanStats(it.number("viewings").toInt(), it.number("races").toInt(), it["viewingsCapped"] == true)
                 }, data["showStats"] == true, (data["revision"] as? Number)?.toInt() ?: 0)
         }
         return FanProfileResult(profile, page(response))
     }
 
-    suspend fun recent(): FanReviewPage = page(read(mapOf("action" to "recent")))
+    suspend fun recent(cursor: List<String>? = null): FanReviewPage =
+        page(read(if (cursor == null) mapOf("action" to "recent") else mapOf("action" to "recent", "cursor" to cursor)))
 
     suspend fun reviews(uid: String, cursor: List<String>): FanReviewPage =
         page(read(mapOf("action" to "reviews", "uid" to uid, "cursor" to cursor)))
@@ -53,7 +56,7 @@ internal class FanCommunityRepository {
         functions.getHttpsCallable("readFanCommunity").call(fields).await().getData() as Map<*, *>
 
     private fun page(data: Map<*, *>) = FanReviewPage(
-        parseFanReviews(data), (data["cursor"] as? List<*>)?.filterIsInstance<String>()?.takeIf { it.size == 3 }
+        parseFanReviews(data), data.fanCursor("cursor", size = 3)
     )
 }
 
@@ -70,3 +73,8 @@ internal fun parseFanRace(data: Map<*, *>) = FanRace(
 internal fun Map<*, *>.text(key: String) = this[key] as String
 internal fun Map<*, *>.number(key: String) = this[key] as Number
 internal fun Map<*, *>.objects(key: String) = (this[key] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
+
+internal fun Map<*, *>.fanCursor(key: String, size: Int): List<String>? {
+    val cursor = this[key] as? List<*> ?: return null
+    return cursor.filterIsInstance<String>().takeIf { cursor.size == size && it.size == size }
+}

@@ -48,7 +48,7 @@ internal fun socialError(error: Throwable): String = (error as? FirebaseFunction
         FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED,
         FirebaseFunctionsException.Code.ABORTED,
         FirebaseFunctionsException.Code.NOT_FOUND -> it.message
-        FirebaseFunctionsException.Code.UNAUTHENTICATED -> "Sign in and use a verified RaceDash installation to save."
+        FirebaseFunctionsException.Code.UNAUTHENTICATED -> "RaceDash couldn’t verify this request. Use a verified installation and sign in again if needed."
         else -> communityError(it)
     }
 } ?: communityError(error)
@@ -63,6 +63,8 @@ internal fun FanListsScreen(
     val repo = remember { FanSocialRepository() }
     var version by remember { mutableIntStateOf(0) }
     val loaded = socialLoad(account, author, version) { repo.lists(author) }
+    val paging = rememberFanPagination(account, loaded)
+    val scope = rememberCoroutineScope()
     val tracking = LocalTracking.current
     Column(Modifier.fillMaxSize()) {
         RDTopBar(if (owner) "Your lists" else "Race lists", onBack)
@@ -76,13 +78,23 @@ internal fun FanListsScreen(
                 CommunityLoad.Loading -> item { SocialLoading(account) }
                 is CommunityLoad.Failed -> item { CommunityError(loaded.message) { version++ } }
                 is CommunityLoad.Ready -> {
-                    val rows = loaded.value.lists.filterNot { it.authorUid in account.blocked }
-                    if (rows.isEmpty()) item {
+                    val page = paging?.page ?: loaded.value
+                    val rows = page.lists.filterNot { it.authorUid in account.blocked }
+                    if (rows.isEmpty() && page.cursor == null) item {
                         RDState(if (owner) "No lists yet" else "No public lists yet",
                             if (owner) "Collect Grands Prix you want to revisit or organise a season project." else "Check Discover for editorial collections.")
                     }
                     items(rows, key = FanList::id, contentType = { "fan-list" }) { row ->
                         FanListTile(row, tracking, owner) { onList(row.id) }
+                    }
+                    if (paging != null && page.cursor != null) item("fan-lists-more") {
+                        FanLoadMore("Load more lists", paging) {
+                            scope.launch {
+                                paging.loadMore { current ->
+                                    current.cursor?.let { current.append(repo.lists(cursor = it)) } ?: current
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -296,7 +308,9 @@ internal fun FollowingScreen(
     var retry by remember { mutableIntStateOf(0) }
     var signIn by rememberSaveable { mutableStateOf(false) }
     var showFans by rememberSaveable { mutableStateOf(false) }
-    val loaded = socialLoad(account, retry) { repo.activity() }
+    val loaded = if (account.uid == null) CommunityLoad.Loading else socialLoad(account, retry) { repo.activity() }
+    val paging = rememberFanPagination(account, loaded)
+    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Following", onBack)
         TrackingList {
@@ -307,10 +321,12 @@ internal fun FollowingScreen(
                 CommunityLoad.Loading -> item { SocialLoading(account) }
                 is CommunityLoad.Failed -> item { CommunityError(loaded.message) { retry++ } }
                 is CommunityLoad.Ready -> {
-                    val fans = loaded.value.following.filterNot { it.uid in account.blocked }
+                    val page = paging?.page ?: loaded.value
+                    val hasMore = page.listCursor != null || page.reviewCursor != null
+                    val fans = page.following.filterNot { it.uid in account.blocked }
                     val entries = (
-                        loaded.value.lists.filterNot { it.authorUid in account.blocked }.map { ActivityEntry("list-${it.id}", it.createdAt, list = it) } +
-                        loaded.value.reviews.filterNot { it.authorUid in account.blocked }.map { ActivityEntry("review-${it.key}", it.createdAt, review = it) }
+                        page.lists.filterNot { it.authorUid in account.blocked }.map { ActivityEntry("list-${it.id}", it.createdAt, list = it) } +
+                        page.reviews.filterNot { it.authorUid in account.blocked }.map { ActivityEntry("review-${it.key}", it.createdAt, review = it) }
                     ).sortedWith(compareByDescending<ActivityEntry> { it.millis }.thenBy { it.key })
                     if (fans.isNotEmpty()) item("fans") {
                         ProfileLink("Fans you follow", if (showFans) "Hide fans" else "Manage follows and mutes") { showFans = !showFans }
@@ -318,7 +334,7 @@ internal fun FollowingScreen(
                     if (showFans) items(fans, key = { "fan-${it.uid}" }) { fan ->
                         ProfileLink("@${fan.username}", if (fan.muted) "Activity muted" else "Following") { onProfile(fan.uid) }
                     }
-                    if (entries.isEmpty()) item("empty-activity") {
+                    if (entries.isEmpty() && !hasMore) item("empty-activity") {
                         RDState(if (fans.isEmpty()) "Find fans to follow" else "No recent activity",
                             if (fans.isEmpty()) "Start with the race reviews and lists on Discover." else "New public reviews and lists from unmuted fans appear here.")
                         TextButton(onClick = onDiscover, modifier = Modifier.heightIn(min = 48.dp)) { Text("Explore Discover") }
@@ -331,6 +347,18 @@ internal fun FollowingScreen(
                             FanReviewCard(review, tracking?.obscured(review.race.id) == true, compact = true,
                                 onRace = { onRace(review.race.id) }, onDiscussion = { onDiscussion(review.race.id, review.id) },
                                 onAuthor = { onProfile(review.authorUid) })
+                        }
+                    }
+                    if (paging != null && hasMore) item("activity-more") {
+                        FanLoadMore("Load more activity", paging) {
+                            scope.launch {
+                                paging.loadMore { current ->
+                                    val lists = current.listCursor
+                                    val reviews = current.reviewCursor
+                                    if (lists == null && reviews == null) current
+                                    else current.append(repo.activity(lists, reviews), lists != null, reviews != null)
+                                }
+                            }
                         }
                     }
                 }
