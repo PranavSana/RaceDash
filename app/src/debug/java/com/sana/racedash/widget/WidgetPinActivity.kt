@@ -2,6 +2,7 @@ package com.sana.racedash.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,7 +28,13 @@ class WidgetPinActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp)) {
                         Text(selected.title, style = MaterialTheme.typography.headlineMedium)
                         Text("Launcher verification · " + selected.spanX + " × " + selected.spanY, Modifier.padding(top = 12.dp))
-                        Button(onClick = { pin(selected) }, modifier = Modifier.padding(top = 24.dp)) { Text("Add to home screen") }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            Button(onClick = { pin(selected) }, modifier = Modifier.padding(top = 24.dp)) {
+                                Text("Add to home screen")
+                            }
+                        } else {
+                            Text("Add this widget from your launcher.", Modifier.padding(top = 24.dp))
+                        }
                         TextButton(onClick = { finish() }) { Text("Close") }
                     }
                 }
@@ -47,6 +54,7 @@ class WidgetPinActivity : ComponentActivity() {
 
     private fun pin(selected: WidgetKind) {
         requested = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = AppWidgetManager.getInstance(this)
         if (manager.isRequestPinAppWidgetSupported) {
             manager.requestPinAppWidget(ComponentName(this, packageName + ".widget." + selected.providerName), null, null)
