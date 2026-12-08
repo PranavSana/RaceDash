@@ -40,9 +40,14 @@ internal class TrackingUi(
 ) {
     // Ignore the previous user's snapshot immediately after the auth listener emits.
     val snapshot get() = state.snapshot.takeIf { account.uid != null && account.uid == state.uid }
-    fun obscured(id: String, allowReveal: Boolean = false): Boolean =
-        if (account.uid == null) account.loading
-        else account.uid != state.uid || state.obscured(id, allowReveal)
+    val unknownShield get() = account.uid != null &&
+        (account.uid != state.uid || (state.snapshot == null && !state.showUnconfirmed))
+    fun obscured(id: String, allowReveal: Boolean = false, protectUnknown: Boolean = true): Boolean =
+        when {
+            account.uid == null -> protectUnknown && account.loading
+            account.uid != state.uid -> protectUnknown
+            else -> state.obscured(id, allowReveal, protectUnknown)
+        }
 }
 
 internal val LocalTracking = compositionLocalOf<TrackingUi?> { null }
@@ -56,24 +61,27 @@ internal fun RaceTrackingActions(race: TrackingRace, onRate: () -> Unit, modifie
     key(uid, race.id) {
         val logs = data?.byRace?.get(race.id).orEmpty()
         val queued = data?.queued?.contains(race.id) == true
-        val enabled = if (uid == null) !ui.account.loading else data != null && ui.account.trackingReady && !ui.account.deleting
-        var showLog by rememberSaveable { mutableStateOf(false) }
+        val enabled = if (uid == null) !ui.account.loading else data != null && !ui.account.deleting && !ui.state.preparing
         var clearLogs by rememberSaveable { mutableStateOf(false) }
         fun requireSignIn(action: (String) -> Unit) { if (uid == null) ui.signIn() else action(uid) }
         val actions = listOf(
             TrackingAction("Watched", Icons.Outlined.CheckCircle, logs.isNotEmpty(), enabled) {
                 requireSignIn { owner ->
-                    if (logs.isEmpty()) ui.model.save(owner, race, LocalDate.now(), null, "", quick = true)
+                    if (logs.isEmpty()) ui.model.quickWatch(owner, race, ui.account.trackingReady)
                     else if (logs.size == 1 && logs.single().id == "watched-${race.id}" &&
-                        logs.single().note.isBlank() && logs.single().mode == null) ui.model.remove(owner, logs)
+                        logs.single().note.isBlank() && logs.single().mode == null)
+                        ui.model.remove(owner, logs, ui.account.trackingReady)
                     else clearLogs = true
                 }
             },
-            TrackingAction("Log", Icons.Outlined.EditCalendar, enabled = enabled) { requireSignIn { showLog = true } },
-            TrackingAction("Watch later", Icons.Outlined.Bookmark, queued, enabled) {
-                requireSignIn { ui.model.setQueued(it, race.id, !queued) }
+            TrackingAction("Log", Icons.Outlined.EditCalendar, enabled = enabled) {
+                requireSignIn { ui.model.openEditor(it, race, canRate = true) }
             },
-            TrackingAction("Rate", Icons.Outlined.StarOutline, enabled = !ui.obscured(race.id, allowReveal = true), click = onRate)
+            TrackingAction("Watch later", Icons.Outlined.Bookmark, queued, enabled) {
+                requireSignIn { ui.model.setQueued(it, race.id, !queued, ui.account.trackingReady) }
+            },
+            TrackingAction("Rate", Icons.Outlined.StarOutline,
+                enabled = !ui.obscured(race.id, allowReveal = true, protectUnknown = false), click = onRate)
         )
         BoxWithConstraints(modifier.fillMaxWidth().testTag("race-tracking-actions")) {
             val columns = if (maxWidth >= 328.dp && LocalDensity.current.fontScale <= 1.3f) 4 else 2
@@ -103,23 +111,17 @@ internal fun RaceTrackingActions(race: TrackingRace, onRate: () -> Unit, modifie
                 }
             }
         }
-        if (uid != null && ui.state.setupFailed && !ui.account.trackingReady) {
-            CommunityError("Connect to set up private tracking.") { ui.model.prepare(uid) }
-        } else if (uid != null && ui.state.records is CommunityLoad.Failed) {
-            CommunityError(ui.state.records.message) { ui.model.retry(uid) }
-        }
-        if (uid != null && showLog && data != null) {
-            LogViewingSheet(race, onDismiss = { showLog = false }, onSave = { date, mode, note, alsoRate ->
-                ui.model.save(uid, race, date, mode, note)
-                showLog = false
-                if (alsoRate) onRate()
-            }, canRate = true)
+        if (uid != null && uid == ui.state.uid && ui.state.readError != null) {
+            CommunityError(ui.state.readError) { ui.model.retry(uid) }
         }
         if (uid != null && clearLogs) {
             AlertDialog(onDismissRequest = { clearLogs = false },
                 title = { Text("Clear watched status?") },
                 text = { Text("This deletes ${logs.size} ${if (logs.size == 1) "viewing" else "viewings"} and any private notes for this race.") },
-                confirmButton = { TextButton(onClick = { ui.model.remove(uid, logs); clearLogs = false }) { Text("Delete viewings") } },
+                confirmButton = { TextButton(onClick = {
+                    ui.model.remove(uid, logs, ui.account.trackingReady)
+                    clearLogs = false
+                }) { Text("Delete viewings") } },
                 dismissButton = { TextButton(onClick = { clearLogs = false }) { Text("Cancel") } })
         }
     }
@@ -130,22 +132,40 @@ private data class TrackingAction(
     val enabled: Boolean = true, val click: () -> Unit
 )
 
+@Composable
+internal fun TrackingEditorHost(onRate: (String) -> Unit) {
+    val ui = LocalTracking.current ?: return
+    val uid = ui.account.uid?.takeIf { it == ui.state.uid } ?: return
+    val editor = ui.state.editor ?: return
+    key(uid, editor.id) {
+        LogViewingSheet(editor, canSave = !ui.account.deleting,
+            onDismiss = { ui.model.closeEditor(uid, editor.id) },
+            onSave = { date, mode, note, alsoRate ->
+                val accepted = ui.model.saveEditor(uid, editor, date, mode, note, alsoRate, ui.account.trackingReady)
+                if (accepted && alsoRate) onRate(editor.draft.race.id)
+            })
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun LogViewingSheet(
-    race: TrackingRace, onDismiss: () -> Unit,
-    onSave: (LocalDate, ViewingMode?, String, Boolean) -> Unit,
-    existing: Viewing? = null, canRate: Boolean = false
+private fun LogViewingSheet(
+    editor: ViewingEditor, canSave: Boolean, onDismiss: () -> Unit,
+    onSave: (LocalDate, ViewingMode?, String, Boolean) -> Unit
 ) {
+    val draft = editor.draft
+    val race = draft.race
+    val existing = draft.existing
     val today = LocalDate.now()
-    var dateText by rememberSaveable { mutableStateOf((existing?.watchedOn ?: today).toString()) }
-    var mode by rememberSaveable { mutableStateOf(existing?.mode) }
-    var note by rememberSaveable { mutableStateOf(existing?.note.orEmpty()) }
-    var alsoRate by rememberSaveable { mutableStateOf(false) }
+    val earliest = race.date.minusDays(1)
+    var dateText by rememberSaveable { mutableStateOf(draft.watchedOn.toString()) }
+    var mode by rememberSaveable { mutableStateOf(draft.mode) }
+    var note by rememberSaveable { mutableStateOf(draft.note) }
+    var alsoRate by rememberSaveable { mutableStateOf(draft.alsoRate) }
     var editedDate by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val date = remember(dateText) { runCatching { LocalDate.parse(dateText) }.getOrNull() }
-    val valid = date != null && !date.isBefore(race.date) && !date.isAfter(today)
+    val dateError = viewingDateError(race.date, date, mode, today, existing)
     ModalBottomSheet(onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
@@ -160,15 +180,16 @@ internal fun LogViewingSheet(
                     Icon(Icons.Outlined.Close, "Close viewing editor")
                 }
             }
+            CommunityError(editor.error)
             OutlinedTextField(value = dateText, onValueChange = { dateText = it; editedDate = true },
-                label = { Text("Date watched") }, singleLine = true, isError = editedDate && !valid,
+                label = { Text("Date watched") }, singleLine = true, isError = editedDate && dateError == ViewingDateError.DATE,
                 trailingIcon = {
                     IconButton(onClick = { showDatePicker = true }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Outlined.CalendarMonth, "Choose date watched")
                     }
                 },
                 supportingText = {
-                    Text(if (editedDate && !valid) "Enter a date from ${race.date.format(shortDate)} to today."
+                    Text(if (editedDate && dateError == ViewingDateError.DATE) "Enter a date from ${earliest.format(shortDate)} to today."
                         else "YYYY-MM-DD · local date", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }, modifier = Modifier.fillMaxWidth().testTag("viewing-date"),
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
@@ -184,12 +205,17 @@ internal fun LogViewingSheet(
                             ))
                     }
                 }
+                if (dateError == ViewingDateError.MODE) {
+                    Text("Live and Attended are available from ${earliest.format(shortDate)} to ${race.date.plusDays(1).format(shortDate)}.",
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                }
             }
             OutlinedTextField(note, { if (it.length <= VIEWING_NOTE_LIMIT) note = it },
                 label = { Text("Private note") }, supportingText = { Text("${note.length} / $VIEWING_NOTE_LIMIT") },
                 minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth().testTag("viewing-note"),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-            if (canRate) {
+            if (editor.canRate) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(alsoRate, role = Role.Checkbox) { alsoRate = it },
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(alsoRate, onCheckedChange = null)
@@ -199,24 +225,25 @@ internal fun LogViewingSheet(
                     }
                 }
             }
-            Button(onClick = { date?.let { onSave(it, mode, note.trim(), alsoRate) } }, enabled = valid,
+            Button(onClick = { date?.let { onSave(it, mode, note.trim(), alsoRate) } }, enabled = canSave && dateError == null,
                 shape = RD.Shape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(if (existing == null) "Save viewing" else "Save changes")
             }
         }
     }
-    if (showDatePicker && !today.isBefore(race.date)) {
-        val minimum = race.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    if (showDatePicker && !today.isBefore(earliest)) {
+        val minimum = earliest.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val maximum = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val selectable = remember(minimum, maximum) {
             object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in minimum..maximum
-                override fun isSelectableYear(year: Int) = year in race.date.year..today.year
+                override fun isSelectableYear(year: Int) = year in earliest.year..today.year
             }
         }
         val picker = rememberDatePickerState(
-            initialSelectedDateMillis = (date?.takeIf { valid } ?: today).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-            yearRange = race.date.year..today.year,
+            initialSelectedDateMillis = (date?.takeIf { dateError != ViewingDateError.DATE } ?: today)
+                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            yearRange = earliest.year..today.year,
             initialDisplayMode = if (LocalDensity.current.fontScale > 1.4f) DisplayMode.Input else DisplayMode.Picker,
             selectableDates = selectable
         )
@@ -233,18 +260,24 @@ internal fun LogViewingSheet(
 }
 
 @Composable
-internal fun SpoilerNotice(action: String, onReveal: (() -> Unit)?, waiting: Boolean = false, onRetry: (() -> Unit)? = null) {
+internal fun CommunityUnknownSpoilers() {
+    val ui = LocalTracking.current ?: return
+    if (ui.unknownShield) SpoilerNotice("Show anyway", ui.model::showUnconfirmed, waiting = true)
+}
+
+@Composable
+internal fun SpoilerNotice(action: String, onReveal: () -> Unit, waiting: Boolean = false) {
     RDCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Outlined.Shield, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
             CommunityHeading(if (waiting) "Checking spoiler protection" else "Spoiler shield",
                 style = MaterialTheme.typography.titleLarge)
-            Caption(if (waiting) "Connect to check your Watch later list."
+            Caption(if (waiting) "RaceDash can’t check your Watch later list yet."
                 else "Saved to Watch later. Log a viewing or reveal this race when you’re ready.", maxLines = Int.MAX_VALUE)
-            if (onReveal != null) TextButton(onClick = rememberHapticClick(onClick = onReveal), modifier = Modifier.heightIn(min = 48.dp),
+            TextButton(onClick = rememberHapticClick(onClick = onReveal), modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 0.dp)) {
                 Text(action)
-            } else if (onRetry != null) TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+            }
         }
     }
 }
@@ -255,19 +288,17 @@ internal fun TrackingRacePageGate(
 ) {
     val ui = LocalTracking.current
     var revealed by remember(raceId, ui?.account?.uid) { mutableStateOf(false) }
-    if (raceId == null || ui?.obscured(raceId) != true || revealed) {
+    if (raceId == null || ui?.obscured(raceId, protectUnknown = false) != true || revealed) {
         content()
         return
     }
-    val known = ui.snapshot?.shielded(raceId) == true
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Race results", onBack)
         Box(Modifier.fillMaxWidth().weight(1f), Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 race?.let { FeaturedRaceTicket(it.ticket(), onClick = null); RaceTrackingActions(it, onRate) }
-                SpoilerNotice("Reveal race results", if (known) ({ revealed = true }) else null, waiting = !known,
-                    onRetry = ui.account.uid?.let { uid -> { ui.model.retry(uid) } })
+                SpoilerNotice("Reveal race results", { revealed = true })
             }
         }
     }

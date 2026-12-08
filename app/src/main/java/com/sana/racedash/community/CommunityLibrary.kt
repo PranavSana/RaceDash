@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -61,14 +62,14 @@ internal fun CommunityDiary(onRace: (String) -> Unit, onSeason: (Int) -> Unit, o
                 }
             }
         }
-        if (uid == null || snapshot == null || !ui.account.trackingReady) {
+        if (uid == null || snapshot == null) {
             TrackingList {
                 item {
-                    TrackingIntro(segment.label, when (segment) {
+                    Caption(when (segment) {
                         DiarySegment.DIARY -> "A private record of every Grand Prix you watch."
                         DiarySegment.QUEUE -> "Keep races to watch without revealing their results."
                         DiarySegment.SEASONS -> "See how many completed Grands Prix you’ve watched."
-                    })
+                    }, maxLines = Int.MAX_VALUE)
                 }
                 item { TrackingAccess(ui) }
             }
@@ -86,12 +87,13 @@ internal fun CommunityDiary(onRace: (String) -> Unit, onSeason: (Int) -> Unit, o
 private fun DiaryEntries(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot, onRace: (String) -> Unit, onDiscover: () -> Unit) {
     val metadata = trackingMetadata(ui.model, snapshot.diary.map { it.raceId })
     val groups = remember(snapshot.diary) { snapshot.diary.groupBy { YearMonth.from(it.watchedOn) } }
-    var editId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
     TrackingList {
         item {
-            TrackingIntro("Viewing diary", if (snapshot.diary.isEmpty()) "Your private race history."
-                else "${communityCount(snapshot.diary.size.toLong(), "viewing")} · ${grandPrixCount(snapshot.byRace.size)}")
+            if (snapshot.diary.isNotEmpty()) {
+                Caption("${communityCount(snapshot.diary.size.toLong(), "viewing")} · ${grandPrixCount(snapshot.byRace.size)}",
+                    maxLines = Int.MAX_VALUE)
+            }
             SyncNotice(snapshot)
         }
         if (snapshot.diary.isEmpty()) item { TrackingEmpty("No viewings yet", "Open a Grand Prix and choose Log to save your first viewing.", onDiscover) }
@@ -103,14 +105,22 @@ private fun DiaryEntries(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot
                 val race = metadata[entry.raceId]
                 HorizontalDivider(color = RD.hair)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Button,
+                    Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Button,
                         onClickLabel = "Open Grand Prix", onClick = rememberHapticClick { onRace(entry.raceId) })
-                        .padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Caption(entry.watchedOn.format(watchDate), maxLines = Int.MAX_VALUE)
-                        Text(race?.name ?: raceFallback(entry.raceId), style = MaterialTheme.typography.titleMedium, color = RD.ink)
-                        Caption(listOfNotNull(RaceIdentity.parse(entry.raceId)?.season?.toString(), entry.mode?.label).joinToString(" · "),
-                            maxLines = Int.MAX_VALUE)
-                        if (entry.note.isNotEmpty()) Text(entry.note, color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
+                        .padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top) {
+                        race?.artworkKey?.let { artwork ->
+                            if (LocalDensity.current.fontScale <= 1.4f) {
+                                CommunityCircuitPanel(artwork, Modifier.size(54.dp, 44.dp))
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(race?.name ?: raceFallback(entry.raceId), style = MaterialTheme.typography.titleMedium, color = RD.ink)
+                            val season = (race?.identity ?: RaceIdentity.parse(entry.raceId))?.season
+                            Caption(listOfNotNull(season?.toString(), entry.watchedOn.format(watchDate), entry.mode?.label)
+                                .joinToString(" · "), maxLines = Int.MAX_VALUE)
+                            if (entry.note.isNotEmpty()) Text(entry.note, color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                     var menu by remember { mutableStateOf(false) }
                     Box {
@@ -118,8 +128,10 @@ private fun DiaryEntries(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot
                             Icon(Icons.Outlined.MoreVert, "Viewing options for ${race?.name ?: raceFallback(entry.raceId)}")
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Edit viewing") }, enabled = race != null, onClick = { menu = false; editId = entry.id },
-                                leadingIcon = { Icon(Icons.Outlined.Edit, null) })
+                            DropdownMenuItem(text = { Text("Edit viewing") }, enabled = race != null, onClick = {
+                                menu = false
+                                race?.let { ui.model.openEditor(uid, it, existing = entry) }
+                            }, leadingIcon = { Icon(Icons.Outlined.Edit, null) })
                             DropdownMenuItem(text = { Text("Delete viewing") }, onClick = { menu = false; deleteId = entry.id })
                         }
                     }
@@ -127,16 +139,10 @@ private fun DiaryEntries(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot
             }
         }
     }
-    snapshot.viewings.firstOrNull { it.id == editId }?.let { entry ->
-        metadata[entry.raceId]?.let { race ->
-            LogViewingSheet(race, onDismiss = { editId = null }, existing = entry,
-                onSave = { date, mode, note, _ -> ui.model.save(uid, race, date, mode, note, entry.id); editId = null })
-        }
-    }
     snapshot.viewings.firstOrNull { it.id == deleteId }?.let { entry ->
         AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Delete this viewing?") },
             text = { Text("The date, viewing mode and private note will be removed from your Diary.") },
-            confirmButton = { TextButton(onClick = { ui.model.remove(uid, listOf(entry)); deleteId = null }) { Text("Delete viewing") } },
+            confirmButton = { TextButton(onClick = { ui.model.remove(uid, listOf(entry), accountReady = ui.account.trackingReady); deleteId = null }) { Text("Delete viewing") } },
             dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Cancel") } })
     }
 }
@@ -146,7 +152,7 @@ private fun WatchLater(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot, 
     val metadata = trackingMetadata(ui.model, snapshot.queue.map { it.raceId })
     TrackingList {
         item {
-            TrackingIntro("Watch later", if (snapshot.queue.isEmpty()) "Save Grands Prix to come back to." else grandPrixCount(snapshot.queue.size))
+            if (snapshot.queue.isNotEmpty()) Caption(grandPrixCount(snapshot.queue.size), maxLines = Int.MAX_VALUE)
             SyncNotice(snapshot)
         }
         if (snapshot.queue.isEmpty()) item { TrackingEmpty("Your queue is empty", "Choose Watch later on a Grand Prix to save it here.", onDiscover) }
@@ -158,7 +164,7 @@ private fun WatchLater(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot, 
                     TrackingRaceRow(queued.raceId, race, if (snapshot.shielded(queued.raceId)) "Spoiler shield on" else "Watched",
                         onClick = { onRace(queued.raceId) })
                 }
-                IconButton(onClick = rememberHapticClick { ui.model.setQueued(uid, queued.raceId, false) }, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = rememberHapticClick { ui.model.setQueued(uid, queued.raceId, false, accountReady = ui.account.trackingReady) }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Outlined.BookmarkRemove, "Remove ${race?.name ?: raceFallback(queued.raceId)} from Watch later")
                 }
             }
@@ -175,7 +181,7 @@ private fun SeasonDirectory(ui: TrackingUi, snapshot: TrackingSnapshot, onSeason
     LaunchedEffect(tracked) { tracked.forEach { ui.model.loadSeason(it) } }
     TrackingList {
         item {
-            TrackingIntro("Season completion", "Progress is based on completed Grands Prix.")
+            Caption("Progress is based on completed Grands Prix.", maxLines = Int.MAX_VALUE)
             SyncNotice(snapshot)
         }
         items(years, key = { it }, contentType = { "season" }) { year ->
@@ -251,7 +257,7 @@ internal fun CommunitySeasonScreen(year: Int, onBack: () -> Unit, onRace: (Strin
 
 @Composable
 private fun SeasonChecklistRow(race: TrackingRace, snapshot: TrackingSnapshot?, onRace: () -> Unit) {
-    TrackingRaceRow(race.id, race, if (snapshot?.byRace?.containsKey(race.id) == true) "Watched" else null, onRace)
+    TrackingRaceRow(race.id, race, if (snapshot?.byRace?.containsKey(race.id) == true) "Watched" else null, onClick = onRace)
 }
 
 @Composable
@@ -324,7 +330,9 @@ internal fun ProgressMeter(progress: TrackingProgress) {
 }
 
 @Composable
-internal fun TrackingRaceRow(raceId: String, race: TrackingRace?, state: String? = null, onClick: () -> Unit) {
+internal fun TrackingRaceRow(
+    raceId: String, race: TrackingRace?, state: String? = null, illustrated: Boolean = false, onClick: () -> Unit
+) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button,
         onClickLabel = "Open Grand Prix", onClick = rememberHapticClick(onClick = onClick)).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -345,8 +353,10 @@ internal fun TrackingRaceRow(raceId: String, race: TrackingRace?, state: String?
                 }
             }
         }
-        if (race?.outlineKey != null && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f)
-            RDCircuit(race.outlineKey, Modifier.size(48.dp, 32.dp).clearAndSetSemantics {})
+        if (LocalDensity.current.fontScale <= 1.3f) {
+            if (illustrated) CommunityCircuitPanel(race?.artworkKey, Modifier.size(64.dp, 44.dp))
+            else if (race?.outlineKey != null) RDCircuit(race.outlineKey, Modifier.size(48.dp, 32.dp).clearAndSetSemantics {})
+        }
         CommunityArrow()
     }
 }
@@ -366,12 +376,10 @@ internal fun trackingMetadata(model: CommunityTrackingViewModel, ids: Iterable<S
 @Composable
 private fun TrackingAccess(ui: TrackingUi) {
     val uid = ui.account.uid
+    val readError = ui.state.readError
     when {
         uid == null && !ui.account.loading -> PillButton("Sign in", ui.signIn, Modifier.fillMaxWidth())
-        ui.state.setupFailed && uid != null && !ui.account.trackingReady ->
-            CommunityError("Connect to set up private tracking.") { ui.model.prepare(uid) }
-        ui.state.records is CommunityLoad.Failed && uid != null ->
-            CommunityError(ui.state.records.message) { ui.model.retry(uid) }
+        uid != null && readError != null -> CommunityError(readError) { ui.model.retry(uid) }
         else -> CommunityLoading()
     }
 }

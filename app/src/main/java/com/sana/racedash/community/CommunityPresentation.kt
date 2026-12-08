@@ -35,6 +35,11 @@ internal fun rankingDescription(rank: Int, race: CommunityRace) =
     "Rank $rank. ${race.name}, ${rankingMeta(race)}. " +
         (if (race.ratingCount > 0) "Average ${starsLabel(race.average)} out of 5. " else "Not rated yet. ") + rankingActivity(race)
 
+internal data class RankingSlot(val key: String, val rank: Int, val race: CommunityRace?)
+
+internal fun rankingSlots(races: List<CommunityRace>, obscured: (String) -> Boolean): List<RankingSlot> =
+    races.mapIndexed { index, race -> RankingSlot(race.id, index + 1, race.takeUnless { obscured(it.id) }) }
+
 internal fun threadIndentLevels(depth: Int) = depth.coerceIn(0, 3)
 
 internal fun branchLabel(count: Long, expanded: Boolean) =

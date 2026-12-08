@@ -7,6 +7,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
 import com.google.firebase.functions.FirebaseFunctions
 import com.sana.racedash.community.COMMUNITY_REGION
 import com.sana.racedash.community.CommunityLoad
@@ -27,15 +29,29 @@ internal class CommunityTrackingRepository(
 ) {
     private fun account(uid: String) = store.collection("communityAccounts").document(uid)
 
-    suspend fun prepare() {
+    suspend fun prepare(uid: String) {
+        check(signedInUid() == uid)
         FirebaseFunctions.getInstance(COMMUNITY_REGION).getHttpsCallable("prepareRaceTracking").call(emptyMap<String, String>()).await()
+    }
+
+    /** Recover shields at cold start without starting a billed listener on the core tabs. */
+    suspend fun cached(uid: String): TrackingSnapshot? {
+        check(signedInUid() == uid)
+        val account = account(uid)
+        val queue = account.collection("watchLater").get(Source.CACHE).await()
+        if (queue.isEmpty) return null
+        val viewings = account.collection("viewings").get(Source.CACHE).await()
+        return TrackingSnapshot(
+            viewings.documents.mapNotNull(::viewing),
+            queuedRows(queue),
+            viewings.metadata.hasPendingWrites() || queue.metadata.hasPendingWrites(),
+            fromCache = true
+        )
     }
 
     fun observe(uid: String) = combine(
         track(account(uid).collection("viewings"), ::viewing),
-        track(account(uid).collection("watchLater")) { doc ->
-            if (RaceIdentity.parse(doc.id) == null) null else QueuedRace(doc.id, doc.millis("addedAt"))
-        }
+        track(account(uid).collection("watchLater"), ::queued)
     ) { viewings, queue ->
         when {
             viewings is CommunityLoad.Failed -> viewings
@@ -52,8 +68,10 @@ internal class CommunityTrackingRepository(
         }
     }
 
+    data class ViewingWrite(val entryId: String, val task: Task<Void>)
+
     fun save(uid: String, raceId: String, date: LocalDate, mode: ViewingMode?, note: String,
-             entryId: String? = null, quick: Boolean = false): Task<Void> {
+             entryId: String? = null, quick: Boolean = false): ViewingWrite {
         check(signedInUid() == uid)
         val entries = account(uid).collection("viewings")
         val doc = when {
@@ -65,8 +83,16 @@ internal class CommunityTrackingRepository(
             "raceId" to raceId, "watchedOn" to date.toString(), "mode" to mode?.value,
             "note" to note, "updatedAt" to FieldValue.serverTimestamp()
         )
-        return if (entryId == null) doc.set(fields + ("createdAt" to FieldValue.serverTimestamp()))
+        val task = if (entryId == null) doc.set(fields + ("createdAt" to FieldValue.serverTimestamp()))
         else doc.update(fields)
+        return ViewingWrite(doc.id, task)
+    }
+
+    suspend fun viewingOnServer(uid: String, entryId: String): Viewing? {
+        check(signedInUid() == uid)
+        val snapshot = account(uid).collection("viewings").document(entryId).get(Source.SERVER).await()
+        check(!snapshot.metadata.hasPendingWrites())
+        return viewing(snapshot)
     }
 
     fun removeViewings(uid: String, ids: List<String>): Task<Void> {
@@ -84,6 +110,12 @@ internal class CommunityTrackingRepository(
     }
 
     private data class LocalRows<T>(val documents: List<T>, val pending: Boolean)
+
+    private fun queued(doc: DocumentSnapshot): QueuedRace? =
+        if (RaceIdentity.parse(doc.id) == null) null else QueuedRace(doc.id, doc.millis("addedAt"))
+
+    private fun queuedRows(snapshot: QuerySnapshot): List<QueuedRace> =
+        snapshot.documents.mapNotNull(::queued).sortedWith(compareBy<QueuedRace> { it.addedAt }.thenBy { it.raceId })
 
     private fun <T : Any> track(query: Query, parse: (DocumentSnapshot) -> T?) = callbackFlow<CommunityLoad<LocalRows<T>>> {
         trySend(CommunityLoad.Loading)

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
@@ -152,13 +153,26 @@ class CommunityTrackingJourneyTest {
         text("Saudi Arabian Grand Prix").performClick()
         clickWhenEnabled("Log")
         text("Live").performClick()
+        text("Save viewing").assertIsNotEnabled()
+        val liveDate = ui.onNodeWithTag("viewing-date")
+        liveDate.performClick().performTextClearance()
+        liveDate.performTextInput("2022-03-26")
+        text("Save viewing").assertIsEnabled()
         text("Save viewing").performScrollTo().performClick()
         select("Community")
         select("Diary")
         select("Diary")
         waitFor("2 viewings · 1 Grand Prix")
+        runBlocking {
+            withTimeout(15_000) {
+                store.waitForPendingWrites().await()
+                val records = store.collection("communityAccounts").document(uid).collection("viewings").get(Source.SERVER).await()
+                assertEquals("", records.documents.single { it.getString("mode") == "live" }.getString("note"))
+            }
+        }
         val snackbarDismiss = ui.onNodeWithContentDescription("Dismiss")
         if (runCatching { snackbarDismiss.assertExists() }.isSuccess) snackbarDismiss.performClick()
+        ui.waitForIdle()
         capture("viewing-diary")
         select("You")
         scrollTo("Private viewing statistics")
@@ -228,6 +242,90 @@ class CommunityTrackingJourneyTest {
         ui.onNodeWithTag("race-detail-content").assertDoesNotExist()
         text("Reveal race results").performClick()
         ui.onNodeWithTag("race-detail-content").assertExists()
+    }
+
+    @Test fun signedInWithoutTrackingCacheCanOpenOfflineArchiveResults() {
+        val uid = runBlocking {
+            withTimeout(15_000) {
+                store.disableNetwork().await()
+                auth.createUserWithEmailAndPassword("phase-final-offline-${System.nanoTime()}@example.test",
+                    "demo-test-password").await().user!!.uid
+            }
+        }
+        ui.waitForIdle()
+        open("race", raceId)
+        waitFor("Podium")
+        ui.onNodeWithTag("archive-results-list").performScrollToNode(hasText("Mika Häkkinen"))
+        text("Mika Häkkinen").assertExists()
+        capture("offline-archive-results")
+        assertEquals(uid, auth.currentUser?.uid)
+        text("Reveal race results").assertDoesNotExist()
+        text("Checking spoiler protection").assertDoesNotExist()
+    }
+
+    @Test fun rejectedOfflineEditReopensWithThePrivateDraftAndReason() {
+        val email = "phase-final-draft-${System.nanoTime()}@example.test"
+        val password = "demo-test-password"
+        val uid = runBlocking {
+            withTimeout(15_000) { auth.createUserWithEmailAndPassword(email, password).await().user!!.uid }
+        }
+        val account = store.collection("communityAccounts").document(uid)
+        open("community", raceId)
+        clickWhenEnabled("Log")
+        runBlocking { withTimeout(15_000) { assertFalse(account.get(Source.SERVER).await().exists()) } }
+        text("Save viewing").performScrollTo().performClick()
+        val entryId = runBlocking {
+            withTimeout(20_000) {
+                store.waitForPendingWrites().await()
+                var docs = account.collection("viewings").get(Source.SERVER).await()
+                while (docs.isEmpty) {
+                    kotlinx.coroutines.delay(200)
+                    docs = account.collection("viewings").get(Source.SERVER).await()
+                }
+                docs.documents.single().id
+            }
+        }
+        select("Community")
+        select("Diary")
+        ui.waitUntil(20_000) {
+            runCatching {
+                ui.onNodeWithContentDescription("Viewing options for Australian Grand Prix").assertExists()
+            }.isSuccess
+        }
+        ui.onNodeWithContentDescription("Viewing options for Australian Grand Prix").performClick()
+        clickWhenEnabled("Edit viewing")
+        val note = "Keep this private draft after the other device removes its viewing."
+        ui.onNodeWithTag("viewing-note").performScrollTo().performClick().performTextInput(note)
+        val otherClient = FirebaseApp.initializeApp(
+            InstrumentationRegistry.getInstrumentation().targetContext, FirebaseApp.getInstance().options, "tracking-draft-peer"
+        )
+        try {
+            runBlocking {
+                withTimeout(20_000) {
+                    store.disableNetwork().await()
+                    FirebaseAuth.getInstance(otherClient).apply { useEmulator("10.0.2.2", 9099) }
+                        .signInWithEmailAndPassword(email, password).await()
+                    FirebaseFirestore.getInstance(otherClient).apply { useEmulator("10.0.2.2", 8080) }
+                        .collection("communityAccounts").document(uid).collection("viewings").document(entryId).delete().await()
+                }
+            }
+            text("Save changes").performScrollTo().performClick()
+            waitFor("Changes waiting to sync")
+            runBlocking { withTimeout(15_000) { store.enableNetwork().await() } }
+            waitFor("This viewing was removed before your edit synced.")
+            ui.onNodeWithTag("viewing-note").assertTextContains(note)
+            text("Save viewing").performScrollTo().performClick()
+            runBlocking {
+                withTimeout(15_000) {
+                    store.waitForPendingWrites().await()
+                    val records = account.collection("viewings").get(Source.SERVER).await().documents
+                    assertEquals(note, records.single().getString("note"))
+                    assertFalse(records.single().id == entryId)
+                }
+            }
+        } finally {
+            otherClient.delete()
+        }
     }
 
     @Test fun compactSheetActionsAndDiarySegmentSurviveRotation() {

@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -166,12 +165,15 @@ internal fun CommunityDiscover(
     val queueRace = tracking?.model?.let { trackingMetadata(it, listOfNotNull(queued?.raceId)) }?.get(queued?.raceId)
     if (snapshot != null) LaunchedEffect(season, tracking.model) { tracking.model.loadSeason(season) }
     var reviewsExpanded by rememberSaveable { mutableStateOf(false) }
-    val visibleRankings = rankings.filterNot { tracking?.obscured(it.id) == true }
+    val ranks = rankingSlots(rankings) { tracking?.obscured(it) == true }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = 720.dp).fillMaxSize().testTag("community-discover-list"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 28.dp)
         ) {
+            if (tracking?.unknownShield == true) item("discover-shield-notice") {
+                CommunityUnknownSpoilers()
+            }
             if (queued != null) item("continue-watching") {
                 DiscoverHeading("Continue watching")
                 RDCard(Modifier.fillMaxWidth()) {
@@ -245,7 +247,7 @@ internal fun CommunityDiscover(
                 }
             }
 
-            if (visibleRankings.isNotEmpty()) {
+            if (ranks.isNotEmpty()) {
                 item("top-rated-heading") {
                     DiscoverHeading("Top rated in $season")
                     if (rankingsStale) {
@@ -253,8 +255,8 @@ internal fun CommunityDiscover(
                             style = MaterialTheme.typography.bodyMedium, color = RD.secondary)
                     }
                 }
-                itemsIndexed(visibleRankings, key = { _, race -> "rated-${race.id}" }, contentType = { _, _ -> "ranking" }) { index, race ->
-                    RankingRow(index + 1, race, compact = true) { onRaceCommunity(race.id) }
+                items(ranks, key = { "rated-${it.key}" }, contentType = { "ranking" }) { slot ->
+                    RankingSlotRow(slot, compact = true, onRace = onRaceCommunity)
                 }
                 item("more-ratings") {
                     TextButton(onClick = rememberHapticClick(onClick = onRatings), modifier = Modifier.heightIn(min = 48.dp),

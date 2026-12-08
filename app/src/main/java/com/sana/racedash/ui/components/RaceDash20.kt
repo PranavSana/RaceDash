@@ -127,13 +127,23 @@ fun rememberMotionEnabled(): Boolean {
 
 /** Real circuit centerline, cached once; all animated values are read during drawing, not composition. */
 @Composable
-fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = false, results: Boolean = false) {
+fun RDCircuit(
+    circuit: String,
+    modifier: Modifier = Modifier,
+    hero: Boolean = false,
+    results: Boolean = false,
+    outlineTint: Color? = null,
+    placeholder: (@Composable () -> Unit)? = null
+) {
     val context = LocalContext.current.applicationContext
     val points by produceState<List<Offset>?>(null, circuit) {
         value = withContext(Dispatchers.IO) { runCatching { CircuitPaths.load(context)[circuit].orEmpty() }.getOrDefault(emptyList()) }
     }
     if (points == null || points!!.isEmpty()) {
-        Box(modifier, Alignment.Center) { Text(if (points == null) "Loading layout…" else "Layout unavailable", color = RD.secondary, fontSize = 10.sp) }
+        Box(modifier, Alignment.Center) {
+            if (placeholder != null) placeholder()
+            else Text(if (points == null) "Loading layout…" else "Layout unavailable", color = RD.secondary, fontSize = 10.sp)
+        }
         return
     }
     val geometry = points.orEmpty()
@@ -141,7 +151,7 @@ fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = fa
     val glowStrength = if (results) .6f else 1f
     val animated = prominent && rememberMotionEnabled()
     val phase = if (animated) rememberInfiniteTransition(label = "track light").animateFloat(0f, 1f, infiniteRepeatable(tween(5500, easing = LinearEasing)), label = "highlight") else rememberUpdatedState(.35f)
-    val trackColor = if (results || RD.dark) Color(0xFFF5F5F6) else Color(0xFF1A1A1D)
+    val trackColor = outlineTint ?: if (results || RD.dark) Color(0xFFF5F5F6) else Color(0xFF1A1A1D)
     val trackBackground = if (RD.dark) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.inverseSurface
     Box(modifier.then(if (results) Modifier.background(trackBackground, RD.Shape) else Modifier).semantics { contentDescription = "$circuit circuit layout" }.drawWithCache {
         val maxX = geometry.maxOf { it.x }; val maxY = geometry.maxOf { it.y }

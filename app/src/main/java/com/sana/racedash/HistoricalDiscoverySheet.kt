@@ -149,7 +149,7 @@ fun DiscoverHistoryRow(archive: Result<List<ArchiveRace>>, onOpen: (DiscoveryShe
 fun HistoricalMomentSheet(day: DiscoveryDay, index: Int, onAnother: () -> Unit, onRace: (String) -> Unit, onDismiss: () -> Unit) {
     val item = day.items[index.coerceIn(day.items.indices)]
     val tracking = LocalTracking.current
-    val hidden = item.raceId?.let { tracking?.obscured(it) } == true
+    val hidden = item.raceId?.let { tracking?.obscured(it, protectUnknown = false) } == true
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 8.dp, bottom = 20.dp)
@@ -190,7 +190,7 @@ fun HistoricalCollectionSheet(category: DiscoveryCategory, items: List<Discovery
     }
     val tracking = LocalTracking.current
     val safe = if (category == DiscoveryCategory.CLASSIC) items else items.filterNot { item ->
-        item.raceId?.let { tracking?.obscured(it) } == true
+        item.raceId?.let { tracking?.obscured(it, protectUnknown = false) } == true
     }
     val shown = if (category == DiscoveryCategory.MAIDEN && !showAll) safe.take(MAIDEN_PREVIEW) else safe
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -207,7 +207,7 @@ fun HistoricalCollectionSheet(category: DiscoveryCategory, items: List<Discovery
                 Spacer(Modifier.height(8.dp))
             }
             items(shown, key = { it.id }) { item ->
-                val hidden = item.raceId?.let { tracking?.obscured(it) } == true
+                val hidden = item.raceId?.let { tracking?.obscured(it, protectUnknown = false) } == true
                 HorizontalDivider(color = RD.hair)
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics(mergeDescendants = true) {
                     contentDescription = if (hidden) "${item.year}, ${item.title}" else "${item.year}, ${item.title}. ${item.context}"

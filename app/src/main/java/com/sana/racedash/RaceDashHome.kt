@@ -98,7 +98,8 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             }
             val last = races.filter { results[it.round]?.raceResults?.isNotEmpty() == true }.maxByOrNull { it.round }
             if (last != null) item(key = "last") {
-                val hidden = tracking?.obscured(RaceIdentity(viewModel.raceCatalog.activeSeason, last.round).id) == true
+                val hidden = tracking?.obscured(RaceIdentity(viewModel.raceCatalog.activeSeason, last.round).id,
+                    protectUnknown = false) == true
                 SectionHeader("Last race", onClick = { onRace(last.id) })
                 RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open race results", onClick = rememberHapticClick { onRace(last.id) })) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

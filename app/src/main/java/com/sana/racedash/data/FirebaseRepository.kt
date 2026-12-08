@@ -738,13 +738,13 @@ class FirebaseRepository(
 
             // Find race session datetime - look for session named "Race"
             val raceSession = sessions.firstOrNull { it.name.equals("Race", ignoreCase = true) }
-            val raceDateTime = raceSession?.dateTime ?: run {
-                val rawDate = snapshot.child("date").getValue(String::class.java) ?: ""
-                if (rawDate.isNotEmpty()) {
-                    try { parseUtcToLocalDateTime(rawDate) }
-                    catch (e: Exception) { LocalDateTime.now() }
-                } else LocalDateTime.now()
-            }
+            val rawDate = snapshot.child("date").getValue(String::class.java).orEmpty()
+            val raceDateTime = raceSession?.dateTime
+                ?: runCatching { parseUtcToLocalDateTime(rawDate) }.getOrElse { LocalDateTime.now() }
+            val rawRaceStart = sessionsSnapshot.children.firstOrNull {
+                it.child("name").getValue(String::class.java).equals("Race", ignoreCase = true)
+            }?.child("dateTime")?.getValue(String::class.java)
+            val raceDateUtc = runCatching { utcRaceDate(rawRaceStart ?: rawDate) }.getOrNull()
 
             Race(
                 id = round,
@@ -759,6 +759,7 @@ class FirebaseRepository(
                 circuitLengthKm = 0.0,
                 firstRaceYear = 0,
                 raceDateTime = raceDateTime,
+                raceDateUtc = raceDateUtc,
                 imageRes = 0,
                 displayDate = snapshot.child("date").getValue(String::class.java)?.substringBefore("T") ?: "",
                 isSprintWeekend = isSprintWeekend,

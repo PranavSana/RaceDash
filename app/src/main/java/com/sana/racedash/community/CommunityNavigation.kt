@@ -21,6 +21,7 @@ import com.sana.racedash.data.RaceIdentity
 import com.sana.racedash.ui.share.shareText
 
 private const val ARCHIVE_TICKET_ORIGIN = "archiveTicket"
+private const val OPEN_RATING_REQUEST = "openRatingRequest"
 internal const val ARCHIVE_RESULTS_ORIGIN = "fromCommunity"
 
 internal fun NavController.openCommunityArchiveRace(id: String) {
@@ -28,6 +29,12 @@ internal fun NavController.openCommunityArchiveRace(id: String) {
 }
 
 internal fun NavController.openCommunityRating(id: String) {
+    val current = currentBackStackEntry
+    if (current?.destination?.route?.startsWith("community_race/") == true &&
+        current.arguments?.getString("communityId") == id) {
+        current.savedStateHandle[OPEN_RATING_REQUEST] = true
+        return
+    }
     navigate("community_race/$id?rate=true") { launchSingleTop = true }
 }
 
@@ -66,6 +73,7 @@ internal fun NavGraphBuilder.communityDestinations(
     )) { back ->
         val raceId = back.arguments?.getString("communityId") ?: return@composable
         val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
+        val ratingRequested by back.savedStateHandle.getStateFlow(OPEN_RATING_REQUEST, false).collectAsStateWithLifecycle()
         val context = LocalContext.current
         val fromArchive = back.arguments?.getBoolean(ARCHIVE_TICKET_ORIGIN) == true
         val isHistorical = RaceIdentity.parse(raceId)?.season?.let { it < activeSeason } == true
@@ -80,6 +88,8 @@ internal fun NavGraphBuilder.communityDestinations(
             },
             onAuthor = navController::openFanProfile,
             initialRate = back.arguments?.getBoolean("rate") == true,
+            ratingRequested = ratingRequested,
+            onRatingRequestHandled = { back.savedStateHandle[OPEN_RATING_REQUEST] = false },
             onBack = { navController.popBackStack() })
     }
     composable("community_discussion/{communityId}/{reviewId}", arguments = listOf(
@@ -94,8 +104,9 @@ internal fun NavGraphBuilder.communityDestinations(
             Column {
                 RDTopBar("Discussion", onBack = { navController.popBackStack() })
                 Box(Modifier.padding(16.dp)) {
-                    SpoilerNotice("Reveal ratings & discussion", if (known) ({ tracking.model.reveal(raceId) }) else null,
-                        waiting = !known, onRetry = tracking.account.uid?.let { uid -> { tracking.model.retry(uid) } })
+                    SpoilerNotice(if (known) "Reveal ratings & discussion" else "Show anyway",
+                        if (known) ({ tracking.model.reveal(raceId) }) else tracking.model::showUnconfirmed,
+                        waiting = !known)
                 }
             }
         } else ReviewDiscussionScreen(discussionViewModel, accountViewModel, navController::openFanProfile) { navController.popBackStack() }

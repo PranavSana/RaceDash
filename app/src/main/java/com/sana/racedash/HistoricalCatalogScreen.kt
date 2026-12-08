@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,7 +69,7 @@ fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () ->
             val actions: (@Composable () -> Unit)? = if (race.completed && communityAvailable && onRate != null) {
                 { RaceTrackingActions(metadata, rate) }
             } else null
-            TrackingRacePageGate(metadata.takeIf { actions != null }, race.id.takeIf { race.completed }, onBack, rate) {
+            TrackingRacePageGate(metadata.takeIf { actions != null }, race.id, onBack, rate) {
                 if (race.meetingKey != null) {
                     HistoricalRaceScreen(viewModel.historical, race.meetingKey, "${race.name} ${race.season}", onBack, community, race, actions)
                 } else LegacyRaceDetail(detail, onBack, community, actions)
@@ -84,7 +85,8 @@ private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCo
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Race results", onBack)
         Box(Modifier.fillMaxWidth().weight(1f), Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize().testTag("archive-results-list"),
+                contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     RDLabel("${race.season} · Round ${race.round}")
                     RDDisplay(race.name, Modifier.padding(vertical = 12.dp), size = 32)

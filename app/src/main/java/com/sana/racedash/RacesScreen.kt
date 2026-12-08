@@ -190,7 +190,7 @@ private fun ChampionshipStatus(title: String, detail: String, retry: (() -> Unit
 @Composable
 internal fun CatalogRaceCard(race: CatalogRace, next: Boolean, onClick: () -> Unit) {
     val date = race.date.format(DateTimeFormatter.ofPattern("d MMM"))
-    val winner = race.winnerCode.takeUnless { LocalTracking.current?.obscured(race.id) == true }
+    val winner = race.winnerCode.takeUnless { LocalTracking.current?.obscured(race.id, protectUnknown = false) == true }
     val status = when {
         race.currentRace?.status == SessionStatus.CANCELLED -> "Cancelled"
         race.completed -> winner ?: "Done"

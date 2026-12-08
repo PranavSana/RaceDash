@@ -28,6 +28,8 @@ fun RaceCommunityScreen(
     onShare: (() -> Unit)? = null,
     onArchivedResultsFallback: (() -> Unit)? = null,
     initialRate: Boolean = false,
+    ratingRequested: Boolean = false,
+    onRatingRequestHandled: () -> Unit = {},
     onAuthor: ((String) -> Unit)? = null
 ) {
     val observedState by viewModel.state.collectAsStateWithLifecycle()
@@ -66,6 +68,12 @@ fun RaceCommunityScreen(
         }
     }
     fun edit() { viewModel.clearError(); compose = true }
+    LaunchedEffect(ratingRequested) {
+        if (ratingRequested) {
+            edit()
+            onRatingRequestHandled()
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Community", onBack, onShare = onShare, shareLabel = "Share Community")
         when (val result = state.race) {
@@ -92,9 +100,11 @@ fun RaceCommunityScreen(
                                 RaceTrackingActions(raceMetadata, ::edit, Modifier.padding(vertical = 12.dp))
                             }
                             if (shielded) item("spoiler-shield", contentType = "spoiler-shield") {
-                                SpoilerNotice("Reveal ratings & discussion",
-                                    if (queued) ({ tracking?.model?.reveal(viewModel.raceId) }) else null,
-                                    waiting = !queued, onRetry = tracking?.account?.uid?.let { uid -> { tracking.model.retry(uid) } })
+                                tracking?.let { ui ->
+                                    SpoilerNotice(if (queued) "Reveal ratings & discussion" else "Show anyway",
+                                        if (queued) ({ ui.model.reveal(viewModel.raceId) }) else ui.model::showUnconfirmed,
+                                        waiting = !queued)
+                                }
                             } else {
                                 item("own-rating", contentType = "own-rating") {
                                     when (val ownResult = state.own) {

@@ -287,18 +287,14 @@ fun App(
     val trackingDestination = (currentRoute == "home" && selectedTab == BottomTab.COMMUNITY) ||
         currentRoute.startsWith("community_") || currentRoute.startsWith("race_detail/") ||
         currentRoute.startsWith("history_race/") || currentRoute.startsWith("catalog_race/") || currentRoute.startsWith("session_result/")
-    val activeTracking = trackingDestination ||
-        (currentRoute == "home" && (selectedTab == BottomTab.HOME || selectedTab == BottomTab.RACES))
+    val hasQueue = trackingState.uid == account.uid && trackingState.snapshot?.queue?.isNotEmpty() == true
+    val activeTracking = trackingDestination || (hasQueue && currentRoute == "home" &&
+        (selectedTab == BottomTab.HOME || selectedTab == BottomTab.RACES))
     key(account.uid, activeTracking) {
         if (activeTracking) CommunityLifecycle({ trackingViewModel.listen(account.uid) }, trackingViewModel::stop)
     }
-    LaunchedEffect(account.uid, activeTracking) {
-        if (!activeTracking) trackingViewModel.clearForAccount(account.uid)
-    }
-    LaunchedEffect(trackingDestination, account.uid, account.safetyLoading, account.trackingReady, trackingState.uid) {
-        val uid = account.uid
-        if (trackingDestination && uid != null && uid == trackingState.uid && !account.safetyLoading &&
-            !account.trackingReady && !account.deleting && account.safetyError == null) trackingViewModel.prepare(uid)
+    LaunchedEffect(account.uid) {
+        trackingViewModel.readCache(account.uid)
     }
     LaunchedEffect(account.uid) {
         val uid = account.uid
@@ -319,6 +315,7 @@ fun App(
         }
     ) {
     if (trackingSignIn) AccountSheet(accountViewModel, signInOnly = true) { trackingSignIn = false }
+    TrackingEditorHost(navController::openCommunityRating)
     Scaffold(bottomBar = { BottomNavBar(highlightedTab) { selectedTab = it; navController.popBackStack("home", false) } }, snackbarHost = {
         SnackbarHost(profileMessages) { data ->
             Snackbar(data, shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -419,8 +416,7 @@ fun App(
                 val metadata = race.trackingRace(dashboardViewModel.raceCatalog.activeSeason)
                 val rate = { navController.openCommunityRating(metadata.id) }
                 val eligible = race.hasFinishedGrandPrix() && resultsByRound[race.round]?.raceResults?.isNotEmpty() == true
-                val protect = race.status == SessionStatus.COMPLETED || LocalTracking.current?.snapshot?.queued?.contains(metadata.id) == true
-                TrackingRacePageGate(metadata.takeIf { eligible }, metadata.id.takeIf { protect },
+                TrackingRacePageGate(metadata.takeIf { eligible }, metadata.id,
                     onBack = { navController.popBackStack() }, onRate = rate) {
                     RaceDetailScreen(
                         race = race,
@@ -479,17 +475,8 @@ fun App(
             val known = historicalRace as? CommunityLoad.Ready
             val historicalId = known?.value?.id
             val metadata = known?.value?.race?.trackingRace()
-            val tracking = LocalTracking.current
-            val queueKnownEmpty = tracking?.state?.confirmed == true && tracking.snapshot?.queue?.isEmpty() == true
-            val pendingResolution = known == null && (account.loading || (account.uid != null && !queueKnownEmpty))
             val rate = { historicalId?.let(navController::openCommunityRating); Unit }
-            if (pendingResolution) {
-                Column {
-                    RDTopBar("Historical results", onBack = { navController.popBackStack() })
-                    if (historicalRace is CommunityLoad.Failed) CommunityError("Couldn’t check spoiler protection.", historicalCommunity::load)
-                    else CommunityLoading()
-                }
-            } else TrackingRacePageGate(metadata, historicalId, { navController.popBackStack() }, rate) {
+            TrackingRacePageGate(metadata, historicalId, { navController.popBackStack() }, rate) {
                 HistoricalRaceScreen(
                     repository = dashboardViewModel.raceCatalog.historical,
                     meetingKey = meetingKey,
@@ -514,8 +501,7 @@ fun App(
             val race        = races.find { it.id == id }
             if (race != null) {
                 val metadata = race.trackingRace(dashboardViewModel.raceCatalog.activeSeason)
-                val protect = race.status == SessionStatus.COMPLETED || LocalTracking.current?.snapshot?.queued?.contains(metadata.id) == true
-                TrackingRacePageGate(metadata, metadata.id.takeIf { protect },
+                TrackingRacePageGate(metadata, metadata.id,
                     onBack = { navController.popBackStack() },
                     onRate = { navController.openCommunityRating(metadata.id) }) {
                     SessionResultScreen(

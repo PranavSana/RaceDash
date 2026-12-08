@@ -44,7 +44,7 @@ The BFF eligibility fixture uses the existing `racedash99-default-rtdb` namespac
 
 Firestore's emulator does not enforce production composite indexes. The actual public ranking/review/comment queries run with rules and cursors; each of the 18 ranking query shapes also checks its declared composite index. Production index build/deployment status remains unverified.
 
-For Android navigation and visual fixtures, first finish the destructive backend/rules suites, then run `python tests/backend/seed_android.py` with the same demo-only environment. This resets only demo Auth/Firestore, imports the committed historical metadata, and seeds reviews, deep/tombstone/paged comments and the public BFF snapshot in `tests/fixtures/android-bff.json` (26 October 2026, telemetry/practice omitted). Both local RTDB namespaces are readable; writes remain denied to clients. Do not run destructive suites concurrently with device QA.
+For Android navigation and visual fixtures, first finish the destructive backend/rules suites, then run `python tests/backend/seed_android.py` with the same demo-only environment. This resets only demo Auth/Firestore, imports the committed historical metadata, and seeds reviews, deep/tombstone/paged comments and the public BFF snapshot in `tests/fixtures/android-bff.json` (26 October 2026, telemetry/practice omitted). It runs the trusted catalog-sync function against loopback RTDB to prepare current-season tracking fixtures. Both local RTDB namespaces are readable; writes remain denied to clients. Do not run destructive suites concurrently with device QA.
 
 Run `./gradlew connectedDebugAndroidTest` with the Android emulator booted. `CommunityTestRunner` redirects Firebase before provider/Activity creation and disables RTDB disk persistence only in its test setup. Auth/Functions SDK HTTP emulator transport is blocked by the app's cleartext policy; account/consent/delete UI uses controlled `AccountState` fixtures, while real trusted behavior is exercised by the HTTP integration suite above. No production network-security exception is added. Optional instrumentation arguments `visual=true`, `theme=LIGHT|GREY|AMOLED|SYSTEM`, `config=<label>` save review screenshots under the target app's external `verification` directory; use only after generating the final Desktop APK.
 
@@ -75,7 +75,7 @@ adb -s <api35-serial> shell am instrument -w -r \
   com.sana.racedash.test/com.sana.racedash.CommunityTestRunner
 ```
 
-The opt-in manifest permits cleartext for the emulator host at `10.0.2.2` for this debug build. The runner directs Auth, Functions, Firestore and RTDB to the demo project. The journey verifies real local-first Firestore writes, reconnects, waits for pending writes and reads the acknowledged record from the server. Use the ordinary `assembleDebug` task without the property for the exportable APK.
+The opt-in manifest permits cleartext for the emulator host at `10.0.2.2` for this debug build. The runner directs Auth, Functions, Firestore and RTDB to the demo project. The journey verifies real local-first Firestore writes, reconnects, waits for pending writes and reads acknowledged records from the server. It also checks signed-in offline archive results, draft recovery after a conflicting edit, and first-action account creation. Use the ordinary `assembleDebug` task without the property for the exportable APK.
 
 ## Phase 3 fan profiles
 

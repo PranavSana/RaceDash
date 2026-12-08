@@ -8,7 +8,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
@@ -27,7 +27,7 @@ import com.sana.racedash.ui.components.*
 fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val tracking = LocalTracking.current
-    val visibleRaces = state.races.filterNot { tracking?.obscured(it.id) == true }
+    val ranks = rankingSlots(state.races) { tracking?.obscured(it) == true }
     val currentYear = state.seasons.firstOrNull()
     val mode = when { state.period.season != null -> 1; state.period.decade != null -> 2; else -> 0 }
     Column(Modifier.fillMaxSize()) {
@@ -38,6 +38,9 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
                 item {
                     RDDisplay("Race ratings", Modifier.padding(top = 4.dp, bottom = 8.dp), size = 36)
                     Caption("Completed Grands Prix, rated by fans. Open a race to join the discussion.", maxLines = Int.MAX_VALUE)
+                }
+                if (tracking?.unknownShield == true) item("ratings-shield-notice") {
+                    CommunityUnknownSpoilers()
                 }
                 item {
                     CommunityPeriodTabs(mode) { next ->
@@ -72,15 +75,27 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
                         Caption("No Community rankings are available for ${state.period.label.lowercase()}. Try another period.", maxLines = Int.MAX_VALUE)
                     }
                 }
-                if (visibleRaces.size < state.races.size) item("ratings-spoilers") {
-                    Caption("Spoiler protection hides some race ratings.", maxLines = Int.MAX_VALUE)
+                items(ranks, key = { it.key }, contentType = { "ranking" }) { slot ->
+                    RankingSlotRow(slot, onRace = onRace)
                 }
-                itemsIndexed(visibleRaces, key = { _, race -> race.id }) { index, race -> RankingRow(index + 1, race) { onRace(race.id) } }
                 if (state.loading) item { CommunityLoading() }
                 if (state.more && !state.loading) item { PillButton("Load more races", viewModel::more, Modifier.fillMaxWidth().padding(top = 12.dp), primary = false) }
             }
         }
     }
+}
+
+@Composable
+internal fun RankingSlotRow(slot: RankingSlot, compact: Boolean = false, onRace: (String) -> Unit) {
+    val race = slot.race
+    if (race == null) {
+        Column(Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = RD.hair)
+            Text("#${slot.rank} · Hidden by your spoiler shield",
+                Modifier.padding(vertical = if (compact) 10.dp else 16.dp),
+                color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
+        }
+    } else RankingRow(slot.rank, race, compact) { onRace(race.id) }
 }
 
 /** Underlined period tabs keep secondary choices separate from the ranking itself. */

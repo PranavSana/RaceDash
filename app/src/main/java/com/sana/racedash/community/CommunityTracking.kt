@@ -5,6 +5,8 @@ import com.sana.racedash.data.ArchiveRace
 import com.sana.racedash.data.CatalogRace
 import com.sana.racedash.data.RaceIdentity
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 internal const val VIEWING_NOTE_LIMIT = 1000
 
@@ -21,9 +23,40 @@ internal data class Viewing(
     val createdAt: Long = 0
 )
 
+internal enum class ViewingDateError { DATE, MODE }
+
+internal fun viewingDateError(
+    raceDate: LocalDate, watchedOn: LocalDate?, mode: ViewingMode?, today: LocalDate,
+    existing: Viewing? = null
+): ViewingDateError? {
+    if (watchedOn == null || watchedOn.isBefore(raceDate.minusDays(1)) || watchedOn.isAfter(today)) {
+        return ViewingDateError.DATE
+    }
+    val unchanged = existing != null && existing.watchedOn == watchedOn && existing.mode == mode
+    if (!unchanged && (mode == ViewingMode.LIVE || mode == ViewingMode.ATTENDED) &&
+        watchedOn.isAfter(raceDate.plusDays(1))) return ViewingDateError.MODE
+    return null
+}
+
+internal data class ViewingDraft(
+    val race: TrackingRace,
+    val watchedOn: LocalDate = LocalDate.now(),
+    val mode: ViewingMode? = null,
+    val note: String = "",
+    val existing: Viewing? = null,
+    val alsoRate: Boolean = false
+)
+
+internal data class ViewingEditor(
+    val id: Long,
+    val draft: ViewingDraft,
+    val canRate: Boolean,
+    val error: String? = null
+)
+
 internal data class QueuedRace(val raceId: String, val addedAt: Long)
 
-/** The tracking UI only receives spoiler-safe catalog metadata. */
+/** The tracking UI receives only spoiler-safe metadata. [date] is the catalog's race day. */
 internal data class TrackingRace(
     val identity: RaceIdentity, val name: String, val date: LocalDate, val circuit: String,
     val location: String, val outlineKey: String?
@@ -36,8 +69,10 @@ internal fun ArchiveRace.trackingRace() = TrackingRace(identity, name, date, cir
 internal fun CatalogRace.trackingRace() =
     TrackingRace(identity, name, date, circuit.name, circuit.location, circuit.outlineKey)
 
-internal fun Race.trackingRace(year: Int) =
-    TrackingRace(RaceIdentity(year, round), name, raceDateTime.toLocalDate(), circuitName, city, circuitName)
+internal fun Race.trackingRace(year: Int): TrackingRace {
+    val date = raceDateUtc ?: raceDateTime.atZone(ZoneId.systemDefault()).withZoneSameInstant(ZoneOffset.UTC).toLocalDate()
+    return TrackingRace(RaceIdentity(year, round), name, date, circuitName, city, circuitName)
+}
 
 internal data class TrackingProgress(val watched: Int, val completed: Int) {
     val fraction get() = if (completed == 0) 0f else watched.toFloat() / completed

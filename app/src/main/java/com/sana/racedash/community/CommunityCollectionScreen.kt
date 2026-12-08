@@ -55,13 +55,13 @@ internal fun CommunityCollectionScreen(
                                 }
                             }
                             val visible = if (collection.editorial.revealsOutcome) {
-                                collection.races.filterNot { tracking?.obscured(it.id) == true }
+                                collection.races.filterNot { tracking?.obscured(it.id, protectUnknown = false) == true }
                             } else collection.races
                             if (visible.size < collection.races.size) item("spoiler-notice") {
                                 Caption("Spoiler protection hides some races in this collection.", maxLines = Int.MAX_VALUE)
                             }
                             items(visible, key = { it.id }, contentType = { "race-ticket" }) { race ->
-                                val note = collection.note(race).takeUnless { tracking?.obscured(race.id) == true }
+                                val note = collection.note(race).takeUnless { tracking?.obscured(race.id, protectUnknown = false) == true }
                                 RaceTicket(race, note, watched = tracking?.snapshot?.byRace?.containsKey(race.id) == true) { onRace(race.id) }
                             }
                             item("collection-end") { HorizontalDivider(color = RD.hair) }

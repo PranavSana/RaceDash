@@ -52,7 +52,7 @@ class HistoricalRepository internal constructor(private val client: OpenF1Client
                     }
                     val start = race.optString("date_start").takeIf { it.length >= 10 } ?: meeting.getString("date_start")
                     HistMeeting(meeting.getInt("meeting_key"), index + 1, meeting.getString("meeting_name"), meeting.optString("circuit_short_name"),
-                        meeting.optString("country_name"), start.take(10), CircuitRepository.imageUrl(meeting.optString("circuit_image")),
+                        meeting.optString("country_name"), utcRaceDate(start).toString(), CircuitRepository.imageUrl(meeting.optString("circuit_image")),
                         location = meeting.optString("location"), circuitKey = meeting.optInt("circuit_key").takeIf { it > 0 },
                         raceSessionKey = race.getInt("session_key"), completed = year < FirebaseRepository.ACTIVE_SEASON)
                 }
