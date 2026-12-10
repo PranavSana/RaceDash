@@ -56,8 +56,8 @@ fun RDCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() ->
 }
 
 @Composable
-fun RDLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), modifier, color = RD.secondary, fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
+fun RDLabel(text: String, modifier: Modifier = Modifier, uppercase: Boolean = true) {
+    Text(if (uppercase) text.uppercase() else text, modifier, color = RD.secondary, fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
 }
 
 @Composable
