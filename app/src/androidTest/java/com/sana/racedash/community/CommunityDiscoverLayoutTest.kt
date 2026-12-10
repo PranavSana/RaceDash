@@ -48,12 +48,27 @@ class CommunityDiscoverLayoutTest {
         CommunityNavigationTest.captureScreen("discover-loading")
         ui.runOnIdle { state.value = Result.Success(CommunityArchive(false, emptyList(), emptyList())) }
         ui.onNodeWithText("No archived races").assertIsDisplayed()
+        ui.onNodeWithTag("rd-state-artwork", useUnmergedTree = true).assertIsDisplayed()
         ui.onNodeWithText("Top rated in 2026").assertDoesNotExist()
         ui.onNodeWithText("Collections").assertDoesNotExist()
         CommunityNavigationTest.captureScreen("discover-empty")
         ui.runOnIdle { state.value = Result.Error("Try loading the archive again.") }
         ui.onNodeWithText("Try again").assertHeightIsAtLeast(48.dp).performClick()
         ui.onNodeWithText("Loading race archive…").assertIsDisplayed()
+    }
+
+    @Test fun emptyArchiveKeepsItsMessageAndHidesArtAtTwoHundredPercent() {
+        ui.setContent {
+            themed(fontScale = 2f) {
+                Box(Modifier.width(360.dp)) {
+                    CommunityDiscover(Result.Success(CommunityArchive(false, emptyList(), emptyList())),
+                        emptyList(), 2026, {}, {}, {}, {}, {}, {})
+                }
+            }
+        }
+        ui.onNodeWithText("No archived races").assertIsDisplayed()
+        ui.onNodeWithTag("rd-state-artwork", useUnmergedTree = true).assertDoesNotExist()
+        CommunityNavigationTest.captureScreen("discover-empty-font200")
     }
 
     @Test fun anniversaryAndCollectionKeepLongNamesReadableAtTwoHundredPercent() {

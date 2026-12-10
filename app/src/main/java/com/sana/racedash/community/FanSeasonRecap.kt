@@ -79,7 +79,7 @@ internal fun FanSeasonRecapScreen(onBack: () -> Unit, onDiary: () -> Unit) {
                                         Caption(communityCount(summary.viewings.toLong(), "viewing"), maxLines = Int.MAX_VALUE)
                                     }
                                     if (LocalDensity.current.fontScale <= 1.4f) {
-                                        CommunityCircuitPanel(outline, Modifier.size(120.dp, 72.dp))
+                                        CommunityCircuitPanel(outline, summary.season, Modifier.size(120.dp, 72.dp))
                                     }
                                 }
                                 ProgressMeter(summary.progress)
@@ -101,7 +101,7 @@ internal fun FanSeasonRecapScreen(onBack: () -> Unit, onDiary: () -> Unit) {
         }
     }
     if (preview && summary != null) {
-        SharePreviewDialog(fileLabel = "racedash_fan_season_${summary.season}", onDismiss = { preview = false }) {
+        SharePreviewDialog(fileLabel = "racedash_fan_season_${summary.season}", onDismiss = { preview = false }, fitCardWidth = true) {
             SeasonRecapShareCard(summary.season, summary.progress.watched, summary.progress.completed, summary.viewings,
                 summary.modes.entries.sortedBy { it.key.ordinal }.map { it.key.label to it.value }, outline)
         }

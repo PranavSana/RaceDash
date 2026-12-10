@@ -266,10 +266,11 @@ internal fun CommunityUnknownSpoilers() {
 }
 
 @Composable
-internal fun SpoilerNotice(action: String, onReveal: () -> Unit, waiting: Boolean = false) {
+internal fun SpoilerNotice(action: String, onReveal: () -> Unit, waiting: Boolean = false, large: Boolean = false) {
     RDCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.Shield, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+            if (large && !waiting && LocalDensity.current.fontScale < 1.5f) RDSpoilerIllustration()
+            else Icon(Icons.Outlined.Shield, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
             CommunityHeading(if (waiting) "Checking spoiler protection" else "Spoiler shield",
                 style = MaterialTheme.typography.titleLarge)
             Caption(if (waiting) "RaceDash can’t check your Watch later list yet."
@@ -298,7 +299,7 @@ internal fun TrackingRacePageGate(
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 race?.let { FeaturedRaceTicket(it.ticket(), onClick = null); RaceTrackingActions(it, onRate) }
-                SpoilerNotice("Reveal race results", { revealed = true })
+                SpoilerNotice("Reveal race results", { revealed = true }, large = true)
             }
         }
     }

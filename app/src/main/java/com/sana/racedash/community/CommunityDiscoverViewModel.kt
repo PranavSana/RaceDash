@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.sana.racedash.ui.components.CollectionCover
 import java.time.LocalDate
 import kotlin.random.Random
 
@@ -30,11 +31,12 @@ internal enum class CommunityEditorial(
     val title: String,
     val description: String,
     val category: DiscoveryCategory,
-    val revealsOutcome: Boolean = false
+    val revealsOutcome: Boolean = false,
+    val cover: CollectionCover? = null
 ) {
-    CLASSICS("classics", "Classic races", "Landmark Grands Prix from the archives.", DiscoveryCategory.CLASSIC),
-    TITLE_DECIDERS("title-deciders", "Title deciders", "The races that settled a drivers’ championship.", DiscoveryCategory.TITLE, revealsOutcome = true),
-    FIRST_WINS("first-wins", "First wins", "Breakthrough victories across the decades.", DiscoveryCategory.MAIDEN, revealsOutcome = true)
+    CLASSICS("classics", "Classic races", "Landmark Grands Prix from the archives.", DiscoveryCategory.CLASSIC, cover = CollectionCover.CLASSICS),
+    TITLE_DECIDERS("title-deciders", "Title deciders", "The races that settled a drivers’ championship.", DiscoveryCategory.TITLE, revealsOutcome = true, cover = CollectionCover.TITLE_DECIDERS),
+    FIRST_WINS("first-wins", "First wins", "Breakthrough victories across the decades.", DiscoveryCategory.MAIDEN, revealsOutcome = true, cover = CollectionCover.FIRST_WINS)
 }
 
 internal data class CommunityCollection(val editorial: CommunityEditorial, val races: List<ArchiveRace>) {

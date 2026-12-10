@@ -57,7 +57,7 @@ internal fun FanListEditor(id: String?, activeSeason: Int, model: AccountViewMod
                     val detail = loaded.value?.takeIf { it.list.authorUid == uid && !it.list.hidden }
                     if (detail == null) Column {
                         RDTopBar("Edit list", onBack)
-                        RDState("List unavailable", "This list cannot be edited.")
+                        RDState("List unavailable", "This list cannot be edited.", art = StateArtwork.LISTS)
                     } else key(detail.list.revision) { FanListForm(detail, activeSeason, account, model, repo, onBack) }
                 }
                 else -> Column {

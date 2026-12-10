@@ -96,7 +96,7 @@ private fun DiaryEntries(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot
             }
             SyncNotice(snapshot)
         }
-        if (snapshot.diary.isEmpty()) item { TrackingEmpty("No viewings yet", "Open a Grand Prix and choose Log to save your first viewing.", onDiscover) }
+        if (snapshot.diary.isEmpty()) item { TrackingEmpty("No viewings yet", "Open a Grand Prix and choose Log to save your first viewing.", StateArtwork.DIARY, onDiscover) }
         groups.forEach { (month, entries) ->
             item("month-$month", "month") {
                 CommunityHeading(month.format(monthTitle), Modifier.padding(top = 10.dp), MaterialTheme.typography.titleLarge)
@@ -111,7 +111,7 @@ private fun DiaryEntries(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot
                         verticalAlignment = Alignment.Top) {
                         race?.artworkKey?.let { artwork ->
                             if (LocalDensity.current.fontScale <= 1.4f) {
-                                CommunityCircuitPanel(artwork, Modifier.size(54.dp, 44.dp))
+                                CommunityCircuitPanel(artwork, race.identity.season, Modifier.size(54.dp, 44.dp))
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -155,7 +155,7 @@ private fun WatchLater(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot, 
             if (snapshot.queue.isNotEmpty()) Caption(grandPrixCount(snapshot.queue.size), maxLines = Int.MAX_VALUE)
             SyncNotice(snapshot)
         }
-        if (snapshot.queue.isEmpty()) item { TrackingEmpty("Your queue is empty", "Choose Watch later on a Grand Prix to save it here.", onDiscover) }
+        if (snapshot.queue.isEmpty()) item { TrackingEmpty("Your queue is empty", "Choose Watch later on a Grand Prix to save it here.", StateArtwork.WATCH_LATER, onDiscover) }
         items(snapshot.queue, key = { it.raceId }, contentType = { "queue" }) { queued ->
             val race = metadata[queued.raceId]
             HorizontalDivider(color = RD.hair)
@@ -354,7 +354,7 @@ internal fun TrackingRaceRow(
             }
         }
         if (LocalDensity.current.fontScale <= 1.3f) {
-            if (illustrated) CommunityCircuitPanel(race?.artworkKey, Modifier.size(64.dp, 44.dp))
+            if (illustrated) CommunityCircuitPanel(race?.artworkKey, identity?.season, Modifier.size(64.dp, 44.dp))
             else if (race?.outlineKey != null) RDCircuit(race.outlineKey, Modifier.size(48.dp, 32.dp).clearAndSetSemantics {})
         }
         CommunityArrow()
@@ -378,7 +378,10 @@ private fun TrackingAccess(ui: TrackingUi) {
     val uid = ui.account.uid
     val readError = ui.state.readError
     when {
-        uid == null && !ui.account.loading -> PillButton("Sign in", ui.signIn, Modifier.fillMaxWidth())
+        uid == null && !ui.account.loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            RDStateIllustration(StateArtwork.SIGNED_OUT, Modifier.padding(bottom = 12.dp))
+            PillButton("Sign in", ui.signIn, Modifier.fillMaxWidth())
+        }
         uid != null && readError != null -> CommunityError(readError) { ui.model.retry(uid) }
         else -> CommunityLoading()
     }
@@ -399,9 +402,9 @@ private fun TrackingIntro(title: String, subtitle: String) {
 }
 
 @Composable
-private fun TrackingEmpty(title: String, detail: String, onDiscover: () -> Unit) {
+private fun TrackingEmpty(title: String, detail: String, art: StateArtwork, onDiscover: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        RDState(title, detail)
+        RDState(title, detail, art = art)
         PillButton("Explore Discover", onDiscover, Modifier.fillMaxWidth(), primary = false)
     }
 }

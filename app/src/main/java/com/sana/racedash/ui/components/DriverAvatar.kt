@@ -1,11 +1,9 @@
 package com.sana.racedash.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,17 +52,12 @@ fun DriverAvatar(
     code: String,
     teamColor: Color,
     size: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    classic: Boolean = false
 ) {
     val fallback: @Composable () -> Unit = {
-        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-            Text(
-                text = code,
-                fontSize = (size.value * 0.28f).sp,
-                fontWeight = FontWeight.Bold,
-                color = teamColor
-            )
-        }
+        RDDriverFallback(code, teamColor, Modifier.size(size), classic,
+            smallTextSize = (size.value * 0.28f).sp, smallTextColor = teamColor, smallTextWeight = FontWeight.Bold)
     }
     Surface(
         shape = CircleShape,

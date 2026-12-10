@@ -3,6 +3,7 @@ package com.sana.racedash.community
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
@@ -34,7 +35,7 @@ internal fun FeaturedRaceTicket(race: ArchiveRace, onClick: (() -> Unit)?) {
     )
     RDCard(Modifier.fillMaxWidth().testTag("community-feature-ticket").then(action)) {
         BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)) {
-            val inlineArt = race.outlineKey != null && maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.4f
+            val inlineArt = maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.4f
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -43,7 +44,18 @@ internal fun FeaturedRaceTicket(race: ArchiveRace, onClick: (() -> Unit)?) {
                         color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
                 }
                 if (inlineArt) {
-                    RDCircuit(checkNotNull(race.outlineKey), Modifier.width(146.dp).height(78.dp).clearAndSetSemantics {})
+                    val slot = Modifier.size(146.dp, 78.dp).clearAndSetSemantics {}
+                    val eraArt: @Composable (Modifier) -> Unit = { modifier ->
+                        if (LocalEraPlatesEnabled.current) {
+                            RDEraPlate(race.identity.season, modifier, RoundedCornerShape(8.dp))
+                        }
+                    }
+                    val outline = race.outlineKey
+                    if (outline != null) {
+                        RDCircuit(outline, slot, unavailable = { eraArt(Modifier.fillMaxSize()) })
+                    } else {
+                        eraArt(slot)
+                    }
                 }
             }
         }

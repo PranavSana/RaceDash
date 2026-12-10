@@ -92,11 +92,23 @@ private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCo
                     RDDisplay(race.name, Modifier.padding(vertical = 12.dp), size = 32)
                     Caption(race.date.format(DateTimeFormatter.ofPattern("d MMM yyyy")), maxLines = 2)
                     RDCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CatalogCircuitThumbnail(race, Modifier.size(56.dp))
-                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        BoxWithConstraints(Modifier.padding(14.dp)) {
+                            val usePlate = race.circuit.outlineKey == null &&
+                                LocalEraPlatesEnabled.current && maxWidth >= EraPlateMinWidth
+                            val venue: @Composable () -> Unit = {
                                 Text(race.circuit.name, color = RD.ink, fontWeight = FontWeight.Medium)
                                 Caption(listOf(race.circuit.location, race.circuit.country).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 3)
+                            }
+                            if (usePlate) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    CatalogCircuitThumbnail(race, Modifier.fillMaxWidth().aspectRatio(2.6f))
+                                    Column { venue() }
+                                }
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CatalogCircuitThumbnail(race, Modifier.size(56.dp))
+                                    Column(Modifier.weight(1f).padding(start = 12.dp)) { venue() }
+                                }
                             }
                         }
                     }

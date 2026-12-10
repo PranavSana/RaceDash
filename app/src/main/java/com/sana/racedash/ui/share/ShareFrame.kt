@@ -13,10 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sana.racedash.R
@@ -32,16 +34,32 @@ internal val ShareCardHeight = 425.dp
 @Composable
 internal fun ShareCardBase(
     accent: Color, modifier: Modifier = Modifier, accentRight: Color? = null,
-    showAppLabel: Boolean = true, content: @Composable ColumnScope.() -> Unit
+    showAppLabel: Boolean = true, backdrop: Painter? = null, content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(6.dp)
     fun wash(color: Color) = Brush.verticalGradient(listOf(color.copy(alpha = 0.5f), color.copy(alpha = 0.16f), Color.Transparent))
     Box(modifier.width(ShareCardWidth).height(ShareCardHeight).clip(shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape).background(Color.Black)) {
+        if (backdrop != null) {
+            Image(backdrop, null, Modifier.matchParentSize(), alignment = Alignment.BottomCenter,
+                contentScale = ContentScale.Crop)
+        }
         // A second accent splits the wash left/right (head to head); otherwise one wash across the top.
-        if (accentRight == null) Box(Modifier.fillMaxWidth().height(190.dp).background(wash(accent)))
+        if (backdrop != null) {
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                0f to accent.copy(alpha = 0.5f),
+                0.19f to accent.copy(alpha = 0.16f),
+                0.45f to Color.Black.copy(alpha = 0.72f),
+                0.64f to Color.Transparent
+            )))
+        } else if (accentRight == null) Box(Modifier.fillMaxWidth().height(190.dp).background(wash(accent)))
         else Row(Modifier.fillMaxWidth().height(190.dp)) {
             Box(Modifier.weight(1f).fillMaxHeight().background(wash(accent)))
             Box(Modifier.weight(1f).fillMaxHeight().background(wash(accentRight)))
+        }
+        if (backdrop != null) {
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f)
+            )))
         }
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             content()
@@ -64,9 +82,10 @@ fun ShareFrame(
     subtitle: String,
     modifier: Modifier = Modifier,
     showAppLabel: Boolean = true,
+    backdrop: Painter? = null,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
-    ShareCardBase(accent, modifier, showAppLabel = showAppLabel) {
+    ShareCardBase(accent, modifier, showAppLabel = showAppLabel, backdrop = backdrop) {
         Text(kicker.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(16.dp))
         Text(hero, fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, lineHeight = 68.sp)
@@ -91,9 +110,17 @@ internal fun ColumnScope.ShareHeader(kicker: String, title: String, subtitle: St
 
 /** One quiet stat: small label over a 16sp value. */
 @Composable
-fun ShareStat(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.padding(vertical = 4.dp)) {
-        Text(label.uppercase(), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 1)
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun ShareStat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    labelColor: Color = Color.White.copy(alpha = 0.55f)
+) {
+    Column(modifier.padding(vertical = if (compact) 2.dp else 4.dp)) {
+        Text(label.uppercase(), fontSize = 12.sp, color = labelColor, maxLines = 1,
+            lineHeight = if (compact) 14.sp else TextUnit.Unspecified)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+            lineHeight = if (compact) 19.sp else TextUnit.Unspecified, overflow = TextOverflow.Ellipsis)
     }
 }

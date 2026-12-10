@@ -32,6 +32,7 @@ import androidx.glance.unit.ColorProvider
 import androidx.glance.color.ColorProvider as dayNightColor
 import com.sana.racedash.*
 import com.sana.racedash.data.RaceIdentity
+import com.sana.racedash.ui.components.TeamCarbonPlate
 import com.sana.racedash.ui.theme.getTeamColorById
 import kotlinx.coroutines.flow.first
 
@@ -328,8 +329,20 @@ private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapsho
     Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
         if (LocalSize.current.width.value >= 300 && !small) {
             val artwork = if (isDriver) WidgetArtwork.portrait(context, row.id) else WidgetArtwork.logo(context, row.id)
-            if (artwork == 0) {
+            if (artwork == 0 && isDriver) {
                 Identity(row.code.ifBlank { row.name.take(3).uppercase() }, getTeamColorById(mapConstructorId(row.team)), c)
+            } else if (artwork == 0) {
+                val color = getTeamColorById(mapConstructorId(row.team))
+                val initials = row.code.ifBlank { row.name }.take(3).uppercase()
+                Box(GlanceModifier.width(100.dp).fillMaxHeight().cornerRadius(14.dp), contentAlignment = Alignment.Center) {
+                    Image(ImageProvider(TeamCarbonPlate), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(GlanceModifier.width(4.dp).fillMaxHeight().background(color)) {}
+                        Text(initials, GlanceModifier.defaultWeight(), style = TextStyle(
+                            color = ColorProvider(Color.White), fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center), maxLines = 1)
+                    }
+                }
             } else if (isDriver) {
                 val tint = getTeamColorById(mapConstructorId(row.team)).copy(alpha = .12f)
                 Box(GlanceModifier.width(100.dp).fillMaxHeight().background(tint).cornerRadius(14.dp)) {

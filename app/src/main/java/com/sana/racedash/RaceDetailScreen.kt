@@ -9,6 +9,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -218,7 +219,12 @@ fun RaceDetailScreen(
             item {
                 RDLabel("Round ${race.round} · ${race.flagEmoji} ${race.name}", Modifier.padding(top = 16.dp))
                 if (!raceIsCompleted) RDDisplay(race.shortName, Modifier.padding(top = 12.dp))
-                RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 220.dp else 236.dp), hero = !raceIsCompleted, results = true)
+                RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 220.dp else 236.dp),
+                    hero = !raceIsCompleted, results = true, unavailable = {
+                        RDEraPlateOrPlaceholder(race.raceDateTime.year) {
+                            Icon(Icons.Outlined.Flag, "Circuit layout unavailable", Modifier.size(24.dp), tint = RD.tertiary)
+                        }
+                    })
             }
 
             recap?.let { data ->

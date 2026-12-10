@@ -116,6 +116,12 @@ internal fun RacesSeasonContent(
                         // Under a historical championship the calendar is separated by a hairline; otherwise it opens the screen.
                         Column(Modifier.padding(top = if (championship != null) 24.dp else 8.dp)) {
                             if (championship != null) HorizontalDivider(color = RD.hair)
+                            if (season < OPENF1_FIRST_SEASON && LocalEraPlatesEnabled.current &&
+                                LocalDensity.current.fontScale < 1.5f
+                            ) {
+                                RDEraPlate(season, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)
+                                    .aspectRatio(2.6f))
+                            }
                             Text("RACE CALENDAR", Modifier.padding(top = if (championship != null) 16.dp else 0.dp).semantics { heading() },
                                 color = RD.ink, style = MaterialTheme.typography.titleLarge)
                             Caption("$done / ${races.size} rounds complete", Modifier.padding(top = 5.dp))
@@ -202,7 +208,7 @@ internal fun CatalogRaceCard(race: CatalogRace, next: Boolean, onClick: () -> Un
         Column(Modifier.fillMaxWidth().background(if (next) RD.ink.copy(alpha = .035f) else androidx.compose.ui.graphics.Color.Transparent)
             .testTag("calendar-race-${race.id}").clickable(role = Role.Button, onClickLabel = "Open race weekend", onClick = rememberHapticClick(onClick = onClick))) {
             Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!compact) CatalogCircuitThumbnail(race, Modifier.width(IntrinsicSize.Min).widthIn(min = 42.dp).heightIn(min = 42.dp).clearAndSetSemantics {})
+                if (!compact) CatalogCircuitThumbnail(race, Modifier.size(42.dp).clearAndSetSemantics {})
                 Column(Modifier.weight(1f).padding(start = if (compact) 0.dp else 12.dp, end = 12.dp)) {
                     Text("R${race.round.toString().padStart(2, '0')} · $date${if (race.isSprintWeekend) " · Sprint" else ""}", color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
                     Text("${race.currentRace?.flagEmoji ?: RaceCountryFlags.flag(race.circuit.country)} ${race.shortName}",
@@ -223,8 +229,14 @@ internal fun CatalogRaceCard(race: CatalogRace, next: Boolean, onClick: () -> Un
 @Composable
 internal fun CatalogCircuitThumbnail(race: CatalogRace, modifier: Modifier = Modifier) {
     val outline = race.circuit.outlineKey
-    if (outline != null) RDCircuit(outline, modifier)
-    else Box(modifier, Alignment.Center) { Icon(Icons.Outlined.Flag, "Circuit layout unavailable", Modifier.size(24.dp), tint = RD.tertiary) }
+    val placeholder: @Composable () -> Unit = {
+        Icon(Icons.Outlined.Flag, "Circuit layout unavailable", Modifier.size(24.dp), tint = RD.tertiary)
+    }
+    val fallback: @Composable () -> Unit = {
+        RDEraPlateOrPlaceholder(race.identity.season, placeholder)
+    }
+    if (outline != null) RDCircuit(outline, modifier, unavailable = fallback)
+    else Box(modifier, Alignment.Center) { fallback() }
 }
 
 internal fun daysAway(race: Race, now: LocalDateTime): String {

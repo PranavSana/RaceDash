@@ -1,6 +1,7 @@
 package com.sana.racedash.ui.share
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +40,7 @@ fun SharePreviewDialog(
     fileLabel: String,
     onDismiss: () -> Unit,
     shareText: String? = null,
+    fitCardWidth: Boolean = false,
     cardContent: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -73,7 +75,17 @@ fun SharePreviewDialog(
                 ) {
                     // Cards are exported images, so they ignore the user's font scale: it must not clip or reflow the card.
                     val density = LocalDensity.current
-                    CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f)) { cardContent() }
+                    if (fitCardWidth) {
+                        BoxWithConstraints {
+                            // Scale the whole canvas on narrow screens so the captured bitmap stays 4:5.
+                            val scale = (maxWidth / ShareCardWidth).coerceAtMost(1f)
+                            CompositionLocalProvider(LocalDensity provides Density(density.density * scale, fontScale = 1f)) {
+                                cardContent()
+                            }
+                        }
+                    } else {
+                        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f)) { cardContent() }
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))

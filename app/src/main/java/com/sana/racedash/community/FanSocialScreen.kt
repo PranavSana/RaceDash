@@ -84,7 +84,8 @@ internal fun FanListsScreen(
                     val rows = page.lists.filterNot { it.authorUid in account.blocked }
                     if (rows.isEmpty() && page.cursor == null) item {
                         RDState(if (owner) "No lists yet" else "No public lists yet",
-                            if (owner) "Collect Grands Prix you want to revisit or organise a season project." else "Check Discover for editorial collections.")
+                            if (owner) "Collect Grands Prix you want to revisit or organise a season project." else "Check Discover for editorial collections.",
+                            art = StateArtwork.LISTS)
                     }
                     items(rows, key = FanList::id, contentType = { "fan-list" }) { row ->
                         FanListTile(row, tracking, owner) { onList(row.id) }
@@ -121,7 +122,7 @@ internal fun FanListTile(list: FanList, tracking: TrackingUi?, owner: Boolean = 
         Column(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (LocalDensity.current.fontScale <= 1.4f) {
-                    CommunityCircuitPanel(outline, Modifier.size(76.dp, 56.dp))
+                    CommunityCircuitPanel(outline, coverSeason, Modifier.size(76.dp, 56.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     CommunityHeading(if (shielded) "Race list" else list.title, style = MaterialTheme.typography.titleMedium)
@@ -354,7 +355,7 @@ internal fun FollowingScreen(
                     }
                     if (entries.isEmpty() && !hasMore) item("empty-activity") {
                         RDState(if (fans.isEmpty()) "Find fans to follow" else "No recent activity",
-                            if (fans.isEmpty()) "Start with the race reviews and lists on Discover." else "New public reviews and lists from unmuted fans appear here.")
+                            if (fans.isEmpty()) "Start with the race reviews and lists on Discover." else "New public reviews and lists from unmuted fans appear here.", art = StateArtwork.FOLLOWING)
                         TextButton(onClick = onDiscover, modifier = Modifier.heightIn(min = 48.dp)) { Text("Explore Discover") }
                     } else item("activity-heading") {
                         FanSection("Latest activity")

@@ -19,6 +19,7 @@ import com.sana.racedash.data.RaceIdentity
 import com.sana.racedash.data.legacyOutline
 import com.sana.racedash.ui.components.RD
 import com.sana.racedash.ui.components.RDCircuit
+import com.sana.racedash.ui.components.RDEraPlateOrPlaceholder
 import java.time.LocalDate
 
 internal fun FanRace.trackingRace(): TrackingRace? {
@@ -37,10 +38,11 @@ private fun catalogOutline(season: Int, circuit: String): String? =
 
 /** The artwork is decorative because the surrounding ticket names the race. */
 @Composable
-internal fun CommunityCircuitPanel(outline: String?, modifier: Modifier = Modifier) {
+internal fun CommunityCircuitPanel(outline: String?, season: Int?, modifier: Modifier = Modifier) {
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant, RD.Shape).clearAndSetSemantics {}, Alignment.Center) {
-        if (outline == null) CircuitPlaceholder()
-        else RDCircuit(outline, Modifier.fillMaxSize(), placeholder = { CircuitPlaceholder() })
+        if (outline == null) RDEraPlateOrPlaceholder(season) { CircuitPlaceholder() }
+        else RDCircuit(outline, Modifier.fillMaxSize(), placeholder = { CircuitPlaceholder() },
+            unavailable = { RDEraPlateOrPlaceholder(season) { CircuitPlaceholder() } })
     }
 }
 

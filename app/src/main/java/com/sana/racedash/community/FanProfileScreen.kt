@@ -74,8 +74,11 @@ internal fun YouFanProfile(
             when {
                 account.loading -> CommunityLoading()
                 account.deleting -> RDState("Account deletion in progress", "Your fan profile is unavailable.")
-                else -> PillButton(if (uid == null) "Sign in" else "Choose username", { accountSheet = true },
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp))
+                else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (uid == null) RDStateIllustration(StateArtwork.SIGNED_OUT, Modifier.padding(bottom = 12.dp))
+                    PillButton(if (uid == null) "Sign in" else "Choose username", { accountSheet = true },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp))
+                }
             }
         }
         if (uid != null && !account.deleting) {
@@ -381,7 +384,7 @@ internal fun FanReviewCard(
                 .clickable(role = Role.Button, onClickLabel = "Open Grand Prix", onClick = rememberHapticClick(onClick = onRace)),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (LocalDensity.current.fontScale <= 1.4f) {
-                    CommunityCircuitPanel(review.race.outlineKey, Modifier.size(68.dp, 52.dp))
+                    CommunityCircuitPanel(review.race.outlineKey, review.race.season, Modifier.size(68.dp, 52.dp))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(review.race.name, color = RD.ink, style = MaterialTheme.typography.titleMedium)

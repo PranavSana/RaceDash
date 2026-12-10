@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +45,7 @@ fun CareerProfileScreen(
     var allPeople by rememberSaveable(profile.identity.id) { mutableStateOf(false) }
     var allFacts by rememberSaveable(profile.identity.id) { mutableStateOf(false) }
     val seasons = remember(profile.seasons) { profile.seasons.sortedByDescending { it.year } }
+    val debut = seasons.lastOrNull()?.year
     val roster = remember(seasons, profile.kind) {
         seasons.flatMap { if (profile.kind == ProfileKind.DRIVER) it.teams else it.drivers }.distinctBy { it.id }
     }
@@ -62,10 +64,18 @@ fun CareerProfileScreen(
             modifier = Modifier.fillMaxSize().testTag("career-content"),
             contentPadding = PaddingValues(bottom = 40.dp)
         ) {
+            if (profile.kind == ProfileKind.DRIVER && debut != null && debut < 2000) {
+                item(key = "career-era", contentType = "artwork") {
+                    if (LocalEraPlatesEnabled.current && LocalDensity.current.fontScale < 1.5f) {
+                        RDEraPlate(debut, Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).aspectRatio(2.6f))
+                    }
+                }
+            }
             item(key = "identity", contentType = "identity") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (imageUrls.isNotEmpty()) {
-                        RDPortrait(imageUrls, profile.identity.code.orEmpty(), RD.Red, Modifier.padding(end = 16.dp).size(64.dp))
+                        RDPortrait(imageUrls, profile.identity.code.orEmpty(), RD.Red,
+                            Modifier.padding(end = 16.dp).size(64.dp), classic = debut != null && debut <= 1969)
                     }
                     Column(Modifier.weight(1f)) {
                         RDLabel(if (profile.kind == ProfileKind.DRIVER) "Driver · Formula 1" else "Constructor · Formula 1")

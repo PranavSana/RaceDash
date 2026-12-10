@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -27,6 +28,7 @@ internal fun CommunityCollectionScreen(
     onRace: (String) -> Unit
 ) {
     val tracking = LocalTracking.current
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
     Column(Modifier.fillMaxSize()) {
         RDTopBar(editorial?.title ?: "Collections", onBack)
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
@@ -40,17 +42,26 @@ internal fun CommunityCollectionScreen(
                     is Result.Success -> {
                         val collection = archive.data.collections.firstOrNull { it.editorial == editorial }
                         if (collection == null) {
-                            item("collection-empty") { RDState("Collection unavailable", "Go back to Discover to browse the archive.") }
+                            item("collection-empty") { RDState("Collection unavailable", "Go back to Discover to browse the archive.", art = StateArtwork.ARCHIVE) }
                         } else {
                             item("collection-intro", contentType = "intro") {
-                                Column(Modifier.padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    CommunityHeading(collection.editorial.title, style = MaterialTheme.typography.displayMedium)
-                                    Text(collection.editorial.description, color = RD.secondary, style = MaterialTheme.typography.bodyLarge)
-                                    Text(collection.summary, color = RD.secondary, style = MaterialTheme.typography.labelLarge)
-                                    tracking?.snapshot?.let { ProgressMeter(it.progress(collection.races.map { race -> race.id })) }
-                                    if (collection.editorial.revealsOutcome) {
-                                        Text("This collection reveals race outcomes.", color = RD.secondary,
-                                            style = MaterialTheme.typography.bodyMedium)
+                                Column(Modifier.padding(bottom = 20.dp)) {
+                                    collection.editorial.cover?.let { cover ->
+                                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                            val height = if (wide) minOf(maxWidth / 2, 240.dp) else 180.dp
+                                            RDPhoto(cover.res, cover.focus, Modifier.fillMaxWidth().height(height))
+                                        }
+                                        Spacer(Modifier.height(16.dp))
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        CommunityHeading(collection.editorial.title, style = MaterialTheme.typography.displayMedium)
+                                        Text(collection.editorial.description, color = RD.secondary, style = MaterialTheme.typography.bodyLarge)
+                                        Text(collection.summary, color = RD.secondary, style = MaterialTheme.typography.labelLarge)
+                                        tracking?.snapshot?.let { ProgressMeter(it.progress(collection.races.map { race -> race.id })) }
+                                        if (collection.editorial.revealsOutcome) {
+                                            Text("This collection reveals race outcomes.", color = RD.secondary,
+                                                style = MaterialTheme.typography.bodyMedium)
+                                        }
                                     }
                                 }
                             }

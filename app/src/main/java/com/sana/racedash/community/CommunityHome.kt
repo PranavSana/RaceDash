@@ -245,7 +245,7 @@ internal fun CommunityDiscover(
                             }
                         }
                     } else if (data.collections.isEmpty()) {
-                        item("archive-empty") { RDState("No archived races", "You can still browse Community ratings.") }
+                        item("archive-empty") { RDState("No archived races", "You can still browse Community ratings.", art = StateArtwork.ARCHIVE) }
                     }
                 }
             }

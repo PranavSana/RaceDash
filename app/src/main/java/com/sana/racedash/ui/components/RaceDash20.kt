@@ -93,9 +93,12 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() -> Uni
 }
 
 @Composable
-fun RDState(title: String, detail: String, retry: (() -> Unit)? = null) {
+fun RDState(title: String, detail: String, retry: (() -> Unit)? = null, art: StateArtwork? = null) {
     RDCard(Modifier.fillMaxWidth().padding(16.dp)) {
         Column(Modifier.padding(20.dp)) {
+            art?.let {
+                RDStateIllustration(it, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
+            }
             Text(title, color = RD.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(detail, color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             if (retry != null) PillButton("Try again", retry, Modifier.padding(top = 12.dp), primary = false)
@@ -104,9 +107,11 @@ fun RDState(title: String, detail: String, retry: (() -> Unit)? = null) {
 }
 
 @Composable
-fun RDPortrait(urls: List<String>, code: String, teamColor: Color, modifier: Modifier = Modifier) {
+fun RDPortrait(urls: List<String>, code: String, teamColor: Color, modifier: Modifier = Modifier, classic: Boolean = false) {
     Box(modifier.clip(RoundedCornerShape(5.dp)).background(Brush.radialGradient(listOf(teamColor.copy(alpha = .6f), MaterialTheme.colorScheme.surface))), Alignment.TopCenter) {
-        HeadshotImage(urls, code, Modifier.fillMaxSize(), fallback = { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(code, color = RD.ink, fontSize = 13.sp) } })
+        HeadshotImage(urls, code, Modifier.fillMaxSize(), fallback = {
+            RDDriverFallback(code, teamColor, Modifier.fillMaxSize(), classic)
+        })
     }
 }
 
@@ -133,7 +138,8 @@ fun RDCircuit(
     hero: Boolean = false,
     results: Boolean = false,
     outlineTint: Color? = null,
-    placeholder: (@Composable () -> Unit)? = null
+    placeholder: (@Composable () -> Unit)? = null,
+    unavailable: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current.applicationContext
     val points by produceState<List<Offset>?>(null, circuit) {
@@ -141,7 +147,8 @@ fun RDCircuit(
     }
     if (points == null || points!!.isEmpty()) {
         Box(modifier, Alignment.Center) {
-            if (placeholder != null) placeholder()
+            if (points != null && unavailable != null) unavailable()
+            else if (placeholder != null) placeholder()
             else Text(if (points == null) "Loading layout…" else "Layout unavailable", color = RD.secondary, fontSize = 10.sp)
         }
         return
