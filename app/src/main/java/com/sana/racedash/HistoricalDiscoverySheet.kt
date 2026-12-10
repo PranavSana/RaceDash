@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import com.sana.racedash.community.LocalTracking
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -147,6 +148,8 @@ fun DiscoverHistoryRow(archive: Result<List<ArchiveRace>>, onOpen: (DiscoveryShe
 @Composable
 fun HistoricalMomentSheet(day: DiscoveryDay, index: Int, onAnother: () -> Unit, onRace: (String) -> Unit, onDismiss: () -> Unit) {
     val item = day.items[index.coerceIn(day.items.indices)]
+    val tracking = LocalTracking.current
+    val hidden = item.raceId?.let { tracking?.obscured(it, protectUnknown = false) } == true
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 8.dp, bottom = 20.dp)
@@ -161,7 +164,7 @@ fun HistoricalMomentSheet(day: DiscoveryDay, index: Int, onAnother: () -> Unit, 
                 Box(Modifier.padding(top = 12.dp).width(28.dp).height(3.dp).background(RD.Red))
                 Text("${item.year}", Modifier.padding(top = 8.dp).testTag("history-year"), color = RD.ink, fontSize = 72.sp, lineHeight = 76.sp, fontWeight = FontWeight.Medium, letterSpacing = (-3).sp, maxLines = 1, softWrap = false)
                 Text(item.title.uppercase(), color = RD.ink, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
-                Text(item.context, Modifier.padding(top = 10.dp), color = RD.secondary, fontSize = 16.sp, lineHeight = 22.sp)
+                if (!hidden) Text(item.context, Modifier.padding(top = 10.dp), color = RD.secondary, fontSize = 16.sp, lineHeight = 22.sp)
                 Caption(item.detail, Modifier.padding(top = 10.dp), maxLines = 2)
             }
             FlowRow(Modifier.padding(top = 20.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -185,7 +188,11 @@ fun HistoricalCollectionSheet(category: DiscoveryCategory, items: List<Discovery
         DiscoveryCategory.TITLE -> "Races where the Drivers’ Championship was settled."
         else -> "Each driver’s first Grand Prix win in the 1950–2022 archive, newest first."
     }
-    val shown = if (category == DiscoveryCategory.MAIDEN && !showAll) items.take(MAIDEN_PREVIEW) else items
+    val tracking = LocalTracking.current
+    val safe = if (category == DiscoveryCategory.CLASSIC) items else items.filterNot { item ->
+        item.raceId?.let { tracking?.obscured(it, protectUnknown = false) } == true
+    }
+    val shown = if (category == DiscoveryCategory.MAIDEN && !showAll) safe.take(MAIDEN_PREVIEW) else safe
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
         LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding().semantics { paneTitle = title }.testTag("history-collection"), contentPadding = PaddingValues(start = 20.dp, end = 8.dp, bottom = 16.dp)) {
@@ -200,22 +207,23 @@ fun HistoricalCollectionSheet(category: DiscoveryCategory, items: List<Discovery
                 Spacer(Modifier.height(8.dp))
             }
             items(shown, key = { it.id }) { item ->
+                val hidden = item.raceId?.let { tracking?.obscured(it, protectUnknown = false) } == true
                 HorizontalDivider(color = RD.hair)
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics(mergeDescendants = true) {
-                    contentDescription = "${item.year}, ${item.title}. ${item.context}"
+                    contentDescription = if (hidden) "${item.year}, ${item.title}" else "${item.year}, ${item.title}. ${item.context}"
                 }.clickable(role = Role.Button, onClickLabel = "View race", onClick = rememberHapticClick { item.raceId?.let(onRace) }).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${item.year}", Modifier.widthIn(min = 56.dp).padding(end = 12.dp), color = RD.ink, fontSize = 20.sp, fontWeight = FontWeight.Medium, softWrap = false)
                     Column(Modifier.weight(1f)) {
                         Text(item.title, color = RD.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-                        Text(item.context, color = RD.secondary, fontSize = 13.sp, maxLines = 3, modifier = Modifier.padding(top = 2.dp))
+                        if (!hidden) Text(item.context, color = RD.secondary, fontSize = 13.sp, maxLines = 3, modifier = Modifier.padding(top = 2.dp))
                         Caption(item.detail, Modifier.padding(top = 2.dp), color = RD.tertiary, maxLines = 2)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(24.dp), tint = RD.secondary)
                 }
             }
-            if (category == DiscoveryCategory.MAIDEN && !showAll && items.size > MAIDEN_PREVIEW) item(key = "show-all") {
+            if (category == DiscoveryCategory.MAIDEN && !showAll && safe.size > MAIDEN_PREVIEW) item(key = "show-all") {
                 HorizontalDivider(color = RD.hair)
-                PillButton("Show all ${items.size}", { showAll = true }, Modifier.padding(top = 12.dp), primary = false)
+                PillButton("Show all ${safe.size}", { showAll = true }, Modifier.padding(top = 12.dp), primary = false)
             }
         }
     }

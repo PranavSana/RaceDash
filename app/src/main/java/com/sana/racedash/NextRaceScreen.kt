@@ -84,7 +84,9 @@ data class Race(
     val circuitImageUrl: String = "",
     val officialName: String = "",
     /** Track-local offset from UTC in seconds; null when the backend hasn't supplied it. */
-    val gmtOffsetSeconds: Int? = null
+    val gmtOffsetSeconds: Int? = null,
+    /** The source UTC race day used by the Community catalog, independent of presentation time. */
+    val raceDateUtc: java.time.LocalDate? = null
 )
 
 data class Session(

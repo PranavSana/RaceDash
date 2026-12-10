@@ -166,11 +166,11 @@ internal fun parseLegacySeason(year: Int, manifest: JSONObject, data: JSONObject
 }
 
 /** Reuse only layouts whose source identity AND era match; other circuits get a neutral fallback. */
-private fun legacyOutline(ref: String, year: Int): String? = when {
-    ref == "baku" && year >= 2016 -> "Baku"
-    ref == "americas" && year >= 2012 -> "Austin"
-    ref == "losail" && year >= 2021 -> "Lusail"
-    ref == "yas_marina" && year >= 2021 -> "Yas Marina Circuit"
+internal fun legacyOutline(refOrName: String, year: Int): String? = when (refOrName) {
+    "baku", "Baku City Circuit" -> "Baku".takeIf { year >= 2016 }
+    "americas", "Circuit of the Americas" -> "Austin".takeIf { year >= 2012 }
+    "losail", "Losail International Circuit", "Lusail International Circuit" -> "Lusail".takeIf { year >= 2021 }
+    "yas_marina", "Yas Marina Circuit" -> "Yas Marina Circuit".takeIf { year >= 2021 }
     else -> null
 }
 

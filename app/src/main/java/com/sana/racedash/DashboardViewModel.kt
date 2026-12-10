@@ -175,6 +175,14 @@ class DashboardViewModel(
         .map { it.haptics }
         .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.haptics)
 
+    val favorites: StateFlow<Favorites> = settingsPreferences.settings
+        .map { it.favorites }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialSettings.favorites)
+
+    fun setFavorites(value: Favorites) {
+        viewModelScope.launch { settingsPreferences.setFavorites(value) }
+    }
+
     val notificationPrefs: StateFlow<NotificationPrefs> = notificationPreferences.prefs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPrefs())
 

@@ -2,7 +2,19 @@ package com.sana.racedash.data
 
 import com.sana.racedash.Race
 import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoField
 import java.util.Locale
+
+internal fun utcRaceDate(start: String): LocalDate {
+    if (start.length == 10) return LocalDate.parse(start)
+    val value = DateTimeFormatter.ISO_DATE_TIME.parse(start)
+    return if (value.isSupported(ChronoField.OFFSET_SECONDS)) {
+        OffsetDateTime.from(value).withOffsetSameInstant(ZoneOffset.UTC).toLocalDate()
+    } else LocalDate.from(value)
+}
 
 /** Shared by the normal archive, current BFF overlay and community projections. */
 data class RaceIdentity(val season: Int, val round: Int) {

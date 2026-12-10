@@ -32,6 +32,14 @@ android {
             )
         }
     }
+    // Opt-in loopback transport for authenticated Android emulator tests.
+    if (providers.gradleProperty("communityEmulatorAuth").orNull == "true") {
+        sourceSets.named("debug") {
+            manifest.srcFile("src/emulatorAuth/AndroidManifest.xml")
+            res.srcDir("src/emulatorAuth/res")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -46,6 +54,14 @@ android {
 }
 
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("Use the patched Android Guava release for CVE-2026-102554")
+        }
+        implementation("com.google.protobuf:protobuf-javalite:3.25.8") {
+            because("Keep the Protobuf Lite parser on a release patched for CVE-2024-7254")
+        }
+    }
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(libs.androidx.core.ktx)
     implementation("androidx.core:core-ktx:1.13.1")
@@ -71,6 +87,8 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.functions)
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
+    releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.google)
     implementation(libs.googleid)

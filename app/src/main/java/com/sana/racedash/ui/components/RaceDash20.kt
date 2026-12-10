@@ -16,6 +16,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalContext
@@ -54,8 +56,8 @@ fun RDCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() ->
 }
 
 @Composable
-fun RDLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), modifier, color = RD.secondary, fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
+fun RDLabel(text: String, modifier: Modifier = Modifier, uppercase: Boolean = true) {
+    Text(if (uppercase) text.uppercase() else text, modifier, color = RD.secondary, fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
 }
 
 @Composable
@@ -93,9 +95,12 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() -> Uni
 }
 
 @Composable
-fun RDState(title: String, detail: String, retry: (() -> Unit)? = null) {
+fun RDState(title: String, detail: String, retry: (() -> Unit)? = null, art: StateArtwork? = null) {
     RDCard(Modifier.fillMaxWidth().padding(16.dp)) {
         Column(Modifier.padding(20.dp)) {
+            art?.let {
+                RDStateIllustration(it, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
+            }
             Text(title, color = RD.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(detail, color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             if (retry != null) PillButton("Try again", retry, Modifier.padding(top = 12.dp), primary = false)
@@ -104,9 +109,11 @@ fun RDState(title: String, detail: String, retry: (() -> Unit)? = null) {
 }
 
 @Composable
-fun RDPortrait(urls: List<String>, code: String, teamColor: Color, modifier: Modifier = Modifier) {
+fun RDPortrait(urls: List<String>, code: String, teamColor: Color, modifier: Modifier = Modifier, classic: Boolean = false) {
     Box(modifier.clip(RoundedCornerShape(5.dp)).background(Brush.radialGradient(listOf(teamColor.copy(alpha = .6f), MaterialTheme.colorScheme.surface))), Alignment.TopCenter) {
-        HeadshotImage(urls, code, Modifier.fillMaxSize(), fallback = { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(code, color = RD.ink, fontSize = 13.sp) } })
+        HeadshotImage(urls, code, Modifier.fillMaxSize(), fallback = {
+            RDDriverFallback(code, teamColor, Modifier.fillMaxSize(), classic)
+        })
     }
 }
 
@@ -127,13 +134,25 @@ fun rememberMotionEnabled(): Boolean {
 
 /** Real circuit centerline, cached once; all animated values are read during drawing, not composition. */
 @Composable
-fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = false, results: Boolean = false) {
+fun RDCircuit(
+    circuit: String,
+    modifier: Modifier = Modifier,
+    hero: Boolean = false,
+    results: Boolean = false,
+    outlineTint: Color? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    unavailable: (@Composable () -> Unit)? = null
+) {
     val context = LocalContext.current.applicationContext
     val points by produceState<List<Offset>?>(null, circuit) {
         value = withContext(Dispatchers.IO) { runCatching { CircuitPaths.load(context)[circuit].orEmpty() }.getOrDefault(emptyList()) }
     }
     if (points == null || points!!.isEmpty()) {
-        Box(modifier, Alignment.Center) { Text(if (points == null) "Loading layout…" else "Layout unavailable", color = RD.secondary, fontSize = 10.sp) }
+        Box(modifier, Alignment.Center) {
+            if (points != null && unavailable != null) unavailable()
+            else if (placeholder != null) placeholder()
+            else Text(if (points == null) "Loading layout…" else "Layout unavailable", color = RD.secondary, fontSize = 10.sp)
+        }
         return
     }
     val geometry = points.orEmpty()
@@ -141,19 +160,37 @@ fun RDCircuit(circuit: String, modifier: Modifier = Modifier, hero: Boolean = fa
     val glowStrength = if (results) .6f else 1f
     val animated = prominent && rememberMotionEnabled()
     val phase = if (animated) rememberInfiniteTransition(label = "track light").animateFloat(0f, 1f, infiniteRepeatable(tween(5500, easing = LinearEasing)), label = "highlight") else rememberUpdatedState(.35f)
-    val trackColor = if (results || RD.dark) Color(0xFFF5F5F6) else Color(0xFF1A1A1D)
+    val trackColor = outlineTint ?: if (results || RD.dark) Color(0xFFF5F5F6) else Color(0xFF1A1A1D)
     val trackBackground = if (RD.dark) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.inverseSurface
     Box(modifier.then(if (results) Modifier.background(trackBackground, RD.Shape) else Modifier).semantics { contentDescription = "$circuit circuit layout" }.drawWithCache {
         val maxX = geometry.maxOf { it.x }; val maxY = geometry.maxOf { it.y }
         val w = size.width * (if (hero) .84f else .8f)
         val scale = minOf(w / maxX.coerceAtLeast(.01f), size.height * (if (hero) .9f else .8f) / maxY.coerceAtLeast(.01f))
         val path = Path()
-        geometry.forEachIndexed { i, p ->
-            val x = (p.x - maxX / 2) * scale
-            val y = (p.y - maxY / 2) * scale
-            val px = size.width / 2 + x + (if (hero) y * .16f else 0f)
-            val py = size.height * .5f + y * (if (hero) .58f else 1f) - (if (hero) x * .12f else 0f)
-            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        if (hero && !results) {
+            val projected = geometry.map { p -> Offset(p.x + p.y * .16f, p.y * .58f - p.x * .12f) }
+            val bounds = Rect(
+                projected.minOf { it.x }, projected.minOf { it.y },
+                projected.maxOf { it.x }, projected.maxOf { it.y }
+            )
+            // Fit after perspective, keeping the established width where the full glow still fits.
+            val glowPadding = 18.dp.toPx()
+            val width = minOf(maxOf(w, bounds.width * scale), size.width - glowPadding)
+            val height = minOf(size.height * .9f, size.height - glowPadding)
+            val fit = minOf(width / bounds.width.coerceAtLeast(.01f), height / bounds.height.coerceAtLeast(.01f))
+                .coerceAtLeast(0f)
+            projected.forEachIndexed { i, point ->
+                val position = size.center + (point - bounds.center) * fit
+                if (i == 0) path.moveTo(position.x, position.y) else path.lineTo(position.x, position.y)
+            }
+        } else {
+            geometry.forEachIndexed { i, p ->
+                val x = (p.x - maxX / 2) * scale
+                val y = (p.y - maxY / 2) * scale
+                val px = size.width / 2 + x + (if (hero) y * .16f else 0f)
+                val py = size.height * .5f + y * (if (hero) .58f else 1f) - (if (hero) x * .12f else 0f)
+                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            }
         }
         path.close()
         val measure = PathMeasure().apply { setPath(path, true) }

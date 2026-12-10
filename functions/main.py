@@ -4,26 +4,48 @@ The existing BFF remains the canonical current-season calendar/results source.
 No authentication email/name/photo is copied into public community documents.
 """
 import re
+import json
 import logging
+import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 from firebase_admin import initialize_app, db, firestore
 from firebase_functions import https_fn, scheduler_fn, options
 from google.cloud.firestore_v1.base_query import FieldFilter
+from fan_community import read_community, save_profile
+from fan_social import read_social, write_social
 from catalog import CURRENT_SEASON, approved_catalog_race, canonical_id, upsert_catalog
 from community_safety import (
     fail, invalid, identifier, text_value, authenticated, require_account,
     account_ref, require_interaction, accept_terms, safety_action, adjust_rating,
     archive_ref, tombstone, delete_account_request, continue_deletion, commit_mutation,
-    comment_vote_ref, comment_vote_totals,
+    comment_vote_ref, comment_vote_totals, purge_list,
 )
 
-initialize_app(options={
-    "databaseURL": "https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app"
-})
+def runtime_config():
+    raw_config = os.environ.get("FIREBASE_CONFIG", "").strip()
+    if raw_config and not raw_config.startswith("{"):
+        raw_config = Path(raw_config).read_text()
+    config = json.loads(raw_config) if raw_config else {}
+    project = config.get("projectId") or os.environ.get("GCLOUD_PROJECT") or os.environ.get("GOOGLE_CLOUD_PROJECT")
+    if not isinstance(project, str) or not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project):
+        raise RuntimeError("Firebase must supply the deployed project ID.")
+
+    # Older local fixtures use this namespace on loopback. Deployed staging uses its own database.
+    if (project == "demo-racedash-community"
+            and os.environ.get("FIREBASE_DATABASE_EMULATOR_HOST") == "127.0.0.1:9000"):
+        database_url = "https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app"
+    else:
+        database_url = config.get("databaseURL") or f"https://{project}-default-rtdb.asia-southeast1.firebasedatabase.app"
+    return project, database_url
+
+
+PROJECT, DATABASE_URL = runtime_config()
+initialize_app(options={"projectId": PROJECT, "databaseURL": DATABASE_URL})
 options.set_global_options(
     region="asia-southeast1", min_instances=0, max_instances=1,
-    service_account="community-runtime@racedash99.iam.gserviceaccount.com",
+    service_account=f"community-runtime@{PROJECT}.iam.gserviceaccount.com",
 )
 STORE = firestore.client()
 RACES = STORE.collection("communityRaces")
@@ -100,12 +122,70 @@ def acceptCommunityTerms(req: https_fn.CallableRequest):
 
 @https_fn.on_call()
 def communitySafety(req: https_fn.CallableRequest):
-    return safety_action(STORE, authenticated(req), req.data)
+    uid = authenticated(req)
+    if req.data.get("targetType") == "list":
+        invalid("Use the race list reporting action.")
+    return safety_action(STORE, uid, req.data)
 
 
 @https_fn.on_call()
 def deleteRaceDashAccount(req: https_fn.CallableRequest):
     return delete_account_request(STORE, req)
+
+
+@https_fn.on_call()
+def prepareRaceTracking(req: https_fn.CallableRequest):
+    uid = authenticated(req)
+    if req.data:
+        invalid("No tracking data is needed for setup.")
+
+    @firestore.transactional
+    def prepare(tx):
+        account = require_account(STORE, tx, uid, allow_new=True)
+        if not account:
+            tx.set(account_ref(STORE, uid), {"createdAt": firestore.SERVER_TIMESTAMP}, merge=True)
+        return {"ready": True}
+
+    return prepare(STORE.transaction())
+
+
+# The local demo runner has no Play Integrity provider. Cloud deployments enforce App Check.
+DEMO_EMULATOR = (
+    os.environ.get("FUNCTIONS_EMULATOR") == "true"
+    and PROJECT == "demo-racedash-community"
+    and os.environ.get("FIRESTORE_EMULATOR_HOST") == "127.0.0.1:8080"
+)
+
+
+@https_fn.on_call(enforce_app_check=not DEMO_EMULATOR)
+def saveFanProfile(req: https_fn.CallableRequest):
+    return save_profile(STORE, authenticated(req), req.data)
+
+
+# Each Gen 2 read service has its own capacity, independent from writes and deletion.
+FAN_READ_OPTIONS = {"max_instances": 4, "concurrency": 8, "cpu": 1, "timeout_sec": 25,
+                    "enforce_app_check": not DEMO_EMULATOR}
+
+
+@https_fn.on_call(**FAN_READ_OPTIONS)
+def readFanCommunity(req: https_fn.CallableRequest):
+    if not isinstance(req.data, dict):
+        invalid("Invalid request.")
+    return read_community(STORE, req.auth.uid if req.auth else None, req.data)
+
+
+@https_fn.on_call(enforce_app_check=not DEMO_EMULATOR)
+def writeFanSocial(req: https_fn.CallableRequest):
+    return write_social(STORE, authenticated(req), req.data)
+
+
+@https_fn.on_call(**FAN_READ_OPTIONS)
+def readFanSocial(req: https_fn.CallableRequest):
+    if not isinstance(req.data, dict):
+        invalid("Invalid request.")
+    viewer = (authenticated(req) if req.data.get("action") == "activity"
+              else req.auth.uid if req.auth else None)
+    return read_social(STORE, viewer, req.data)
 
 
 @https_fn.on_call()
@@ -271,6 +351,13 @@ def processCommunityDeletions(event: scheduler_fn.ScheduledEvent) -> None:
         except Exception as error:
             logging.error("Community deletion page failed: %s", type(error).__name__)
 
+    removed = STORE.collection("communityFanLists").where(filter=FieldFilter("pendingPurge", "==", True))
+    for removed_list in removed.limit(10).stream():
+        try:
+            purge_list(STORE, removed_list.reference)
+        except Exception as error:
+            logging.error("Community list cleanup failed: %s", type(error).__name__)
+
 
 @scheduler_fn.on_schedule(schedule="every 30 minutes", timezone="UTC", timeout_sec=120)
 def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
@@ -296,6 +383,7 @@ def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
             race_date = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
             if race_date.tzinfo is None:
                 race_date = race_date.replace(tzinfo=timezone.utc)
+            race_date = race_date.astimezone(timezone.utc)
         except (ValueError, TypeError, AttributeError):
             if ref.get().exists:
                 ref.update({"completed": False})

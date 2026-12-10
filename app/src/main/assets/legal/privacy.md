@@ -14,11 +14,27 @@ Your sign-in email, Google profile information, reports, block list and consent 
 
 When you report a user or post, we store the reason, any details you add, relevant account and content identifiers, and the time. We also store the accounts you block, moderation actions and account restrictions, and the versions of the Terms and Guidelines you accepted and when. Moderation records can include a private copy of removed content so it can be reviewed. Public posts may be copied by others. Deleting them in RaceDash cannot erase copies other people already saved.
 
+### Private race tracking
+
+If you sign in and use race tracking, RaceDash stores your saved Grands Prix and viewing history with your account. Viewing records include the race, the date you watched it, an optional viewing mode and private note, and creation and update times. Watch later stores the race and when you saved it. RaceDash uses this data to sync your history across devices, show progress and personal statistics, and protect queued races from spoilers. Your Diary, viewing dates, viewing modes, private notes and Watch later list are private. A rating you choose to publish separately is public.
+
+You can edit or delete a viewing in Diary and remove a race from Watch later. Firestore also caches tracking data on your device so changes can sync when your connection returns.
+
+### Fan profiles and optional sharing
+
+Your public fan profile is linked to your Community username and visible written reviews. You can separately choose to publish favourite drivers, a team and up to three Grands Prix. Sharing viewing statistics is off by default. If you turn it on, anyone who can view your fan profile can see your total viewings and number of distinct Grands Prix watched. You can remove favourites or turn sharing off in **Community → You → Edit profile**. Other people may keep copies of information they saw while it was public.
+
+### Race lists, likes and following
+
+Race lists start private. We store their title, optional description, ordered race selections, visibility and timestamps with your account. If you publish a list, other fans can see its contents, your RaceDash username and its total likes. The listing can appear in Discover, on your fan profile and in followers’ activity. You can make a list private or delete it. Copies of public material that other people saved can remain outside RaceDash.
+
+We store the lists you like and the fans you follow or mute. Your individual likes, following and mute choices are private. Your Following feed uses the public reviews and lists from unmuted fans you follow. A season share card is generated from your viewing totals on your device. You choose whether and where to send it.
+
 ## 2. App settings, reminders and widgets
 
 RaceDash stores settings such as theme, time display, haptics and reminder choices on your device. The app can ask Android for notification permission and schedules race reminders on your device. It does not need contacts, precise location, camera, microphone, SMS or call history for ordinary use.
 
-Widget settings, including selected races and favorite drivers or teams, are stored locally. Widgets can use cached public race information, results and standings. Anyone who can see your unlocked home screen can see your selected widgets and the information they show. Widgets do not display private Community account information.
+Widget settings and device favourites are stored locally. Choosing device favourites does not publish them. Widgets can use cached public race information, results and standings. Anyone who can see your unlocked home screen can see your selected widgets and the information they show. Widgets do not display private Community account information.
 
 ## 3. Crash diagnostics and network information
 
@@ -38,7 +54,9 @@ Where applicable law requires a legal basis, the basis depends on the activity. 
 
 Google processes Google Sign-In under its applicable terms and privacy practices. Firebase Authentication manages your sign-in session. Depending on the sign-in method and configuration, Google protections such as reCAPTCHA or Play Integrity may receive information about the app, device and interaction to help prevent abuse.
 
-Cloud Firestore stores Community records, including public contributions and private safety and account data. Firebase Realtime Database supplies race-related data. Cloud Functions receive Community requests and carry out operations including username claims, acceptance of the Terms and Guidelines, moderation and account deletion. Crashlytics and supporting Firebase installation and session services process the diagnostics described above.
+Firebase App Check uses Google Play Integrity to verify Community profile and social actions and help prevent abuse. Google may process app and device integrity information for this purpose.
+
+Cloud Firestore stores Community records, including public contributions and private safety, race tracking and account data. Firebase Realtime Database supplies race-related data. Cloud Functions receive Community requests and carry out operations including username claims, acceptance of the Terms and Guidelines, moderation and account deletion. Crashlytics and supporting Firebase installation and session services process the diagnostics described above.
 
 ### Motorsport data and media
 
@@ -60,7 +78,7 @@ We generally keep account information while the account is active. Community con
 
 Deleting a review or comment with replies can leave an anonymous marker in the thread, such as “Comment deleted.” RaceDash removes the original text, username and Firebase user ID from that retained public record so replies from other people can stay in context.
 
-App preferences, downloaded media, public race data and information you were authorized to access can remain in local storage or caches. Depending on your Android settings, some app data can be included in device backups or transfers. Signing out or deleting an account does not clear every device, cache or backup. Clear RaceDash storage separately on a shared device.
+App preferences, downloaded media, public race data and information you were authorized to access can remain in local storage or caches. RaceDash excludes its local database files, including cached viewing history, from Android app backups and device transfers. Other app data can be included depending on your Android settings. Signing out or deleting an account does not clear every device, cache or backup. Clear RaceDash storage separately on a shared device.
 
 Firebase may retain crash reports, infrastructure logs and backups under its service retention practices (https://firebase.google.com/support/privacy). Those records may not be linked to your RaceDash Community account, and service-provider backup erasure follows its own processing timelines.
 
@@ -68,7 +86,7 @@ Firebase may retain crash reports, infrastructure logs and backups under its ser
 
 In RaceDash, open **Settings → Account → Delete account**. Deletion requires a recent sign-in and confirmation. To request deletion without the app, use **[PUBLIC ACCOUNT-DELETION URL]** or contact **[PRIVACY/SUPPORT EMAIL]**. We verify external requests before processing them.
 
-After the request is accepted, background processing removes the Firebase account, public profile and username reservation, active ratings, comment votes, review and comment text, private blocking records, and associated report, moderation and consent records that are no longer required. Removed ratings are also taken out of Community aggregates. Where other users have replied, an anonymous thread marker may remain as described above. Acceptance starts processing, which can take an hour or longer. Provider-side backup erasure follows its own timeline. Limited records may be kept only as reasonably necessary for security, fraud prevention, disputes or legal obligations.
+After the request is accepted, background processing removes the Firebase account, public profile and username reservation, active ratings, comment votes, review and comment text, private blocking records, and associated report, moderation and consent records that are no longer required. It also removes your race lists, list likes, follows and mutes, your profile favourites and statistics-sharing preference, viewing dates, viewing modes, private notes and Watch later entries. Removed ratings are also taken out of Community aggregates. Where other users have replied, an anonymous thread marker may remain as described above. Acceptance starts processing, which can take an hour or longer. Provider-side backup erasure follows its own timeline. Limited records may be kept only as reasonably necessary for security, fraud prevention, disputes or legal obligations.
 
 ## 9. Security and international processing
 

@@ -23,7 +23,7 @@ fun SeasonPicker(seasons: List<Int>, selected: Int, onSelect: (Int) -> Unit, onD
                 contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { RDDisplay("Choose season", size = 28); Caption("Selected season $selected", Modifier.padding(top = 8.dp)) }
                 seasons.distinct().sortedDescending().groupBy { it / 10 * 10 }.forEach { (decade, years) ->
-                    item(key = "decade-$decade") { RDLabel("${decade}s", Modifier.padding(top = 12.dp).semantics { heading() }) }
+                    item(key = "decade-$decade") { RDLabel("${decade}s", Modifier.padding(top = 12.dp).semantics { heading() }, uppercase = false) }
                     years.chunked(columns).forEach { row ->
                         item(key = "years-${row.first()}") {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

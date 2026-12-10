@@ -1,6 +1,7 @@
 package com.sana.racedash
 
 import android.content.Intent
+import com.sana.racedash.community.FAN_LIST_DETAIL_ROUTE
 import com.sana.racedash.data.RaceIdentity
 
 /** Everything an external link can point at. IDs are always the app's stable canonical identities. */
@@ -10,6 +11,7 @@ sealed interface DeepLinkTarget {
     data class Team(val id: String) : DeepLinkTarget
     data class Season(val year: Int) : DeepLinkTarget
     data class Community(val identity: RaceIdentity) : DeepLinkTarget
+    data class FanList(val id: String) : DeepLinkTarget
 }
 
 /**
@@ -25,6 +27,7 @@ object DeepLink {
     private const val SHARE_HTTPS = false
     // Career-profile IDs (e.g. max_verstappen, red_bull, modern-oliver-bearman): never needs URL-encoding.
     private val PROFILE_ID = Regex("[a-z0-9][a-z0-9_-]{0,63}")
+    private val FAN_LIST_ID = Regex("[a-f0-9]{32}")
     private val YEAR = Regex("[0-9]{4}")
     private val SEASONS = 1950..2100 // same lower bound as RaceIdentity; whether a season has data is the Races tab's job
 
@@ -34,6 +37,7 @@ object DeepLink {
         is DeepLinkTarget.Team -> "team/${target.id}"
         is DeepLinkTarget.Season -> "season/${target.year}"
         is DeepLinkTarget.Community -> "community/${target.identity.id}"
+        is DeepLinkTarget.FanList -> "list/${target.id}"
     }
 
     fun build(target: DeepLinkTarget): String = CUSTOM + path(target)
@@ -58,6 +62,7 @@ object DeepLink {
             "driver" -> id.takeIf(PROFILE_ID::matches)?.let(DeepLinkTarget::Driver)
             "team" -> id.takeIf(PROFILE_ID::matches)?.let(DeepLinkTarget::Team)
             "community" -> RaceIdentity.parse(id)?.let(DeepLinkTarget::Community)
+            "list" -> id.takeIf(FAN_LIST_ID::matches)?.let(DeepLinkTarget::FanList)
             "season" -> id.takeIf(YEAR::matches)?.toInt()?.takeIf { it in SEASONS }?.let(DeepLinkTarget::Season)
             else -> null
         }
@@ -76,6 +81,7 @@ object DeepLink {
         is DeepLinkTarget.Team -> ProfileRoutes.CONSTRUCTOR.replace("{id}", target.id)
         is DeepLinkTarget.Season -> null
         is DeepLinkTarget.Community -> "community_race/${target.identity.id}"
+        is DeepLinkTarget.FanList -> "$FAN_LIST_DETAIL_ROUTE/${target.id}"
     }
 
     /** [name] is the visible race/profile name; blank falls back to a generic label, never "null". */
@@ -86,6 +92,7 @@ object DeepLink {
             is DeepLinkTarget.Driver -> "${title.ifEmpty { "Driver" }} — RaceDash driver profile"
             is DeepLinkTarget.Team -> "${title.ifEmpty { "Team" }} — RaceDash team profile"
             is DeepLinkTarget.Season -> "${target.year} Season — RaceDash season overview"
+            is DeepLinkTarget.FanList -> "RaceDash Community race list"
             is DeepLinkTarget.Community -> with(target.identity) {
                 if (title.isEmpty()) "RaceDash Community — $season Round $round" else "$title — RaceDash Community $season Round $round"
             }

@@ -8,7 +8,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
@@ -26,10 +26,11 @@ import com.sana.racedash.ui.components.*
 @Composable
 fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val tracking = LocalTracking.current
+    val ranks = rankingSlots(state.races) { tracking?.obscured(it) == true }
     val currentYear = state.seasons.firstOrNull()
     val mode = when { state.period.season != null -> 1; state.period.decade != null -> 2; else -> 0 }
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("Community")
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp)
@@ -37,6 +38,9 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
                 item {
                     RDDisplay("Race ratings", Modifier.padding(top = 4.dp, bottom = 8.dp), size = 36)
                     Caption("Completed Grands Prix, rated by fans. Open a race to join the discussion.", maxLines = Int.MAX_VALUE)
+                }
+                if (tracking?.unknownShield == true) item("ratings-shield-notice") {
+                    CommunityUnknownSpoilers()
                 }
                 item {
                     CommunityPeriodTabs(mode) { next ->
@@ -71,12 +75,27 @@ fun RaceRatingsScreen(viewModel: RatingsViewModel, onRace: (String) -> Unit) {
                         Caption("No Community rankings are available for ${state.period.label.lowercase()}. Try another period.", maxLines = Int.MAX_VALUE)
                     }
                 }
-                itemsIndexed(state.races, key = { _, race -> race.id }) { index, race -> RankingRow(index + 1, race) { onRace(race.id) } }
+                items(ranks, key = { it.key }, contentType = { "ranking" }) { slot ->
+                    RankingSlotRow(slot, onRace = onRace)
+                }
                 if (state.loading) item { CommunityLoading() }
                 if (state.more && !state.loading) item { PillButton("Load more races", viewModel::more, Modifier.fillMaxWidth().padding(top = 12.dp), primary = false) }
             }
         }
     }
+}
+
+@Composable
+internal fun RankingSlotRow(slot: RankingSlot, compact: Boolean = false, onRace: (String) -> Unit) {
+    val race = slot.race
+    if (race == null) {
+        Column(Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = RD.hair)
+            Text("#${slot.rank} · Hidden by your spoiler shield",
+                Modifier.padding(vertical = if (compact) 10.dp else 16.dp),
+                color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
+        }
+    } else RankingRow(slot.rank, race, compact) { onRace(race.id) }
 }
 
 /** Underlined period tabs keep secondary choices separate from the ranking itself. */
@@ -99,7 +118,7 @@ internal fun CommunityPeriodTabs(selected: Int, onSelect: (Int) -> Unit) {
 
 /** Keep the rank and score scannable while the race name and counts can wrap independently. */
 @Composable
-internal fun RankingRow(rank: Int, race: CommunityRace, onClick: () -> Unit) {
+internal fun RankingRow(rank: Int, race: CommunityRace, compact: Boolean = false, onClick: () -> Unit) {
     val click = rememberHapticClick(onClick = onClick)
     Column(Modifier.fillMaxWidth().clearAndSetSemantics {
         contentDescription = rankingDescription(rank, race)
@@ -107,7 +126,7 @@ internal fun RankingRow(rank: Int, race: CommunityRace, onClick: () -> Unit) {
         onClick("Open race Community") { click(); true }
     }.clickable(onClick = click)) {
         HorizontalDivider(color = RD.hair)
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 10.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(rank.toString().padStart(2, '0'), Modifier.widthIn(min = 28.dp), color = RD.secondary,
                 style = MaterialTheme.typography.titleLarge)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -116,11 +135,16 @@ internal fun RankingRow(rank: Int, race: CommunityRace, onClick: () -> Unit) {
                     if (race.ratingCount > 0) CommunityScore(race.average)
                     else Text("—", color = RD.secondary, style = MaterialTheme.typography.headlineSmall)
                 }
-                Caption("${race.season} · ${race.circuit}", maxLines = Int.MAX_VALUE)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Caption("${communityCount(race.ratingCount, "rating")} · ${communityCount(race.reviewCount, "review")}",
-                        Modifier.weight(1f), maxLines = Int.MAX_VALUE)
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = RD.secondary)
+                val ratings = communityCount(race.ratingCount, "rating")
+                if (compact) {
+                    Caption("${race.circuit} · $ratings", maxLines = Int.MAX_VALUE)
+                } else {
+                    Caption("${race.season} · ${race.circuit}", maxLines = Int.MAX_VALUE)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Caption("$ratings · ${communityCount(race.reviewCount, "review")}",
+                            Modifier.weight(1f), maxLines = Int.MAX_VALUE)
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = RD.secondary)
+                    }
                 }
             }
         }

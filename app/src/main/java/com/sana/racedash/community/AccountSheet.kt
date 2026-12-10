@@ -29,7 +29,7 @@ import com.sana.racedash.ui.theme.AccentRed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountSheet(viewModel: AccountViewModel, dismissWhenReady: Boolean = true, onDismiss: () -> Unit) {
+fun AccountSheet(viewModel: AccountViewModel, dismissWhenReady: Boolean = true, signInOnly: Boolean = false, onDismiss: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var email by remember { mutableStateOf("") }
@@ -38,7 +38,9 @@ fun AccountSheet(viewModel: AccountViewModel, dismissWhenReady: Boolean = true, 
     var create by remember { mutableStateOf(false) }
     var reset by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.clearMessage() }
-    LaunchedEffect(state.canParticipate) { if (dismissWhenReady && state.canParticipate) onDismiss() }
+    val ready = if (signInOnly) state.uid != null else state.canParticipate
+    LaunchedEffect(ready) { if (dismissWhenReady && ready) onDismiss() }
+    if (signInOnly && ready) return
     ModalBottomSheet(
         onDismissRequest = { if (!state.busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)

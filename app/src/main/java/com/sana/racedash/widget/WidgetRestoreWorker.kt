@@ -1,9 +1,12 @@
 package com.sana.racedash.widget
 
+import android.annotation.SuppressLint
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import androidx.glance.GlanceId
 import androidx.glance.appwidget.AppWidgetId
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
@@ -20,18 +23,23 @@ class WidgetRestoreWorker(context: Context, parameters: WorkerParameters) : Coro
         val newIds = inputData.getIntArray("new_ids") ?: return Result.failure()
         if (oldIds.size != newIds.size || oldIds.any { it <= 0 } || newIds.any { it <= 0 }) return Result.failure()
         val manager = AppWidgetManager.getInstance(applicationContext)
+        val glanceManager = GlanceAppWidgetManager(applicationContext)
         val component = ComponentName(applicationContext, applicationContext.packageName + ".widget." + provider)
         try {
             oldIds.zip(newIds).forEach { (oldId, newId) ->
                 if (manager.getAppWidgetInfo(newId)?.provider != component) return@forEach
-                val old = getAppWidgetState(applicationContext, PreferencesGlanceStateDefinition, AppWidgetId(oldId))
-                updateAppWidgetState(applicationContext, AppWidgetId(newId)) { target ->
+                val oldProvider = manager.getAppWidgetInfo(oldId)?.provider
+                if (oldProvider != null && oldProvider != component) return@forEach
+                val destination = glanceManager.getGlanceIdBy(newId)
+                val source = if (oldProvider == null) retiredGlanceId(oldId) else glanceManager.getGlanceIdBy(oldId)
+                val old = getAppWidgetState(applicationContext, PreferencesGlanceStateDefinition, source)
+                updateAppWidgetState(applicationContext, destination) { target ->
                     listOf(SELECTED_ENTITY_KEY, SELECTED_DRIVER_CODE_KEY, SELECTED_TEAM_ID_KEY).forEach { key ->
                         old[key]?.let { target[key] = it }
                     }
                 }
-                if (oldId != newId) updateAppWidgetState(applicationContext, AppWidgetId(oldId)) { it.clear() }
-                CollectionWidget(kind).update(applicationContext, AppWidgetId(newId))
+                if (oldId != newId) updateAppWidgetState(applicationContext, source) { it.clear() }
+                CollectionWidget(kind).update(applicationContext, destination)
             }
             WidgetRefresh.ensureScheduled(applicationContext)
             WidgetRefresh.request(applicationContext)
@@ -43,3 +51,8 @@ class WidgetRestoreWorker(context: Context, parameters: WorkerParameters) : Coro
         }
     }
 }
+
+// Glance 1.1.1 only resolves bound IDs through its manager. During restore the
+// old ID may already be unbound, while its persisted Glance preferences still exist.
+@SuppressLint("RestrictedApi")
+private fun retiredGlanceId(appWidgetId: Int): GlanceId = AppWidgetId(appWidgetId)

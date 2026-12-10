@@ -6,7 +6,7 @@ import kotlin.random.Random
 /** One bundled archive race reduced to what discovery needs. [winners] are canonical (driverRef, name); a shared drive has two. */
 data class ArchiveRace(
     val identity: RaceIdentity, val name: String, val date: LocalDate, val circuit: String, val location: String,
-    val completed: Boolean, val winners: List<Pair<String, String>>
+    val completed: Boolean, val winners: List<Pair<String, String>>, val outlineKey: String? = null
 ) { val id get() = identity.id }
 
 enum class DiscoveryCategory(val label: String) {
@@ -26,7 +26,7 @@ data class DiscoveryDay(val today: LocalDate, val items: List<DiscoveryItem>, va
 
 internal fun archiveRaces(season: CatalogSeason): List<ArchiveRace> = season.races.map { race ->
     val winners = season.classification[race.id].orEmpty().filter { it.position == 1 }.map { it.driverRef to it.driverName }
-    ArchiveRace(race.identity, race.name, race.date, race.circuit.name, race.circuit.location, race.completed, winners)
+    ArchiveRace(race.identity, race.name, race.date, race.circuit.name, race.circuit.location, race.completed, winners, race.circuit.outlineKey)
 }
 
 internal fun ArchiveRace.toItem(category: DiscoveryCategory, note: String? = null, id: String = this.id): DiscoveryItem {

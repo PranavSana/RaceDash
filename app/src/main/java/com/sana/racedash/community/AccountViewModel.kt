@@ -19,7 +19,7 @@ data class AccountState(
     val safetyLoading: Boolean = true, val safetyError: String? = null,
     val termsVersion: String = "", val guidelinesVersion: String = "",
     val suspended: Boolean = false, val deleting: Boolean = false,
-    val blocked: Map<String, String> = emptyMap()
+    val blocked: Map<String, String> = emptyMap(), val trackingReady: Boolean = false
 ) {
     val canParticipate get() = uid != null && username != null && !loading
     fun hasCurrentConsent(terms: String, guidelines: String) = canParticipate && !safetyLoading &&
@@ -46,7 +46,7 @@ class AccountViewModel : ViewModel() {
                         safety.accountFlow(uid).collect { result ->
                             result.onSuccess { account -> mutable.update { it.copy(safetyLoading = false, safetyError = null,
                                 termsVersion = account.termsVersion, guidelinesVersion = account.guidelinesVersion,
-                                suspended = account.suspended, deleting = account.deleting, blocked = account.blocked) } }
+                                suspended = account.suspended, deleting = account.deleting, blocked = account.blocked, trackingReady = account.exists) } }
                                 .onFailure { mutable.update { it.copy(safetyLoading = false, safetyError = "Couldn’t load account safety settings. Reconnect and try again.") } }
                         }
                     }

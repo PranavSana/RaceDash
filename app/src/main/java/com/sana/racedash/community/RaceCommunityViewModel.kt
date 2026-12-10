@@ -26,11 +26,17 @@ class RaceCommunityViewModel(val raceId: String) : ViewModel() {
     private var ownJob: Job? = null
     private var feedJob: Job? = null
     private var writeJob: Job? = null
-    fun start(userId: String?) {
+    fun start(userId: String?, showDiscussion: Boolean = true) {
         raceJob?.cancel()
         raceJob = viewModelScope.launch { repository.raceFlow(raceId).collect { value -> mutable.update { it.copy(race = value) } } }
-        user(userId)
-        refresh()
+        if (showDiscussion) {
+            user(userId)
+            refresh()
+        } else {
+            ownJob?.cancel()
+            feedJob?.cancel()
+            mutable.update { it.copy(own = CommunityLoad.Loading, ownUid = null, reviews = emptyList(), more = false) }
+        }
     }
     fun stop() { raceJob?.cancel(); ownJob?.cancel(); feedJob?.cancel() }
     fun user(userId: String?) {

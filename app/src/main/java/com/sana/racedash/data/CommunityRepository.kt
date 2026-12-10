@@ -46,7 +46,9 @@ class CommunityRepository {
     private fun reviews(raceId: String) = races.document(raceId).collection("reviews")
     private fun comments(raceId: String, uid: String) = reviews(raceId).document(uid).collection("comments")
 
-    suspend fun rankings(period: RatingPeriod, sort: RatingSort, cursor: DocumentSnapshot?): CommunityPage<CommunityRace> {
+    suspend fun rankings(
+        period: RatingPeriod, sort: RatingSort, cursor: DocumentSnapshot?, pageSize: Long = 25
+    ): CommunityPage<CommunityRace> {
         var query: Query = races.whereEqualTo("completed", true)
         period.season?.let { query = query.whereEqualTo("season", it) }
         period.decade?.let { query = query.whereEqualTo("decade", it) }
@@ -56,7 +58,13 @@ class CommunityRepository {
         if (sort.field != "ratingCount") query = query.orderBy("ratingCount", Query.Direction.DESCENDING)
         if (sort.field != "raceDate") query = query.orderBy("raceDate", Query.Direction.DESCENDING)
         query = query.orderBy(FieldPath.documentId(), Query.Direction.ASCENDING)
-        return page(query, cursor, 25, ::race)
+        return page(query, cursor, pageSize, ::race)
+    }
+
+    internal suspend fun completedRaces(season: Int): CommunityLoad.Ready<List<TrackingRace>> {
+        val records = races.whereEqualTo("completed", true).whereEqualTo("season", season).get().await()
+        return CommunityLoad.Ready(records.documents.filter { it.getString("sessionKind") == "gp" }
+            .map { race(it).race.trackingRace() }.sortedBy { it.identity.round }, records.metadata.isFromCache)
     }
 
     suspend fun hasCompletedRace(id: String): Boolean {
@@ -64,8 +72,9 @@ class CommunityRepository {
         return record.exists() && record.getString("raceId") == id && record.getBoolean("completed") == true && record.getString("sessionKind") == "gp"
     }
 
-    suspend fun raceForMeeting(meetingKey: Int): String? = races.whereEqualTo("completed", true)
-        .whereEqualTo("sourceMeetingKey", meetingKey).limit(1).get(Source.SERVER).await().documents.firstOrNull()?.id
+    internal suspend fun raceForMeeting(meetingKey: Int): CommunityRace? =
+        races.whereEqualTo("completed", true).whereEqualTo("sourceMeetingKey", meetingKey).limit(1)
+            .get(Source.SERVER).await().documents.firstOrNull()?.let(::race)
 
     fun raceFlow(raceId: String) = documentFlow(races.document(raceId), ::race)
     fun reviewFlow(raceId: String, id: String) = documentFlow(reviews(raceId).document(id), ::review)

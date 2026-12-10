@@ -40,6 +40,9 @@ internal fun communityDate(millis: Long): String = if (millis == 0L) "Just now" 
 internal fun CommunityError(message: String?, retry: (() -> Unit)? = null) {
     if (message != null) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)
         .semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (retry != null) {
+            RDStateIllustration(StateArtwork.OFFLINE, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+        }
         Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         if (retry != null) TextButton(onClick = retry, modifier = Modifier.heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 0.dp)) { Text("Try again") }

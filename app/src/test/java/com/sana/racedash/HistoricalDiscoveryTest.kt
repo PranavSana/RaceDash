@@ -1,11 +1,15 @@
 package com.sana.racedash
 
 import com.sana.racedash.data.*
+import com.sana.racedash.community.CommunityEditorial
+import com.sana.racedash.community.communityArchive
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 import java.time.LocalDate
+import java.text.Normalizer
+import java.util.Locale
 import kotlin.random.Random
 
 class HistoricalDiscoveryTest {
@@ -70,6 +74,30 @@ class HistoricalDiscoveryTest {
         assertNull(randomRace(pool.drop(1), today))
         assertNull(randomRace(emptyList(), today))
         assertNotNull(randomRace(archive, today))
+    }
+
+    @Test fun communityCurationHasSafeClassicNotesAndMarksOutcomeRevealingCollections() {
+        val community = communityArchive(archive, LocalDate.of(2026, 12, 7))
+        val classics = community.collections.single { it.editorial == CommunityEditorial.CLASSICS }
+        assertEquals(CLASSIC_RACES.map { it.raceId }, classics.races.map { it.id })
+        fun normalized(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+        val resultLanguage = Regex("\\b(won|winner|beat|finished|podium|comeback|charge|margin)\\b")
+        for (race in classics.races) {
+            val entry = CLASSIC_RACES.single { it.raceId == race.id }
+            val note = requireNotNull(entry.spoilerSafeNote) { "Missing safe note for ${race.id}" }
+            assertEquals(note, classics.note(race))
+            val copy = normalized(note)
+            assertFalse("Outcome language in ${race.id}: $note", resultLanguage.containsMatchIn(copy))
+            for ((_, winner) in race.winners) {
+                val surname = normalized(winner.substringAfterLast(' '))
+                assertFalse("Winner surname in ${race.id}: $note", Regex("\\b${Regex.escape(surname)}\\b").containsMatchIn(copy))
+            }
+        }
+        assertEquals(setOf(CommunityEditorial.FIRST_WINS, CommunityEditorial.TITLE_DECIDERS),
+            community.collections.map { it.editorial }.filter { it.revealsOutcome }.toSet())
+        val firstWins = community.collections.single { it.editorial == CommunityEditorial.FIRST_WINS }
+        assertEquals(FEATURED_FIRST_WINS, firstWins.races.map { it.id }.toSet())
     }
 
     @Test fun curatedCollectionsResolveToRealRacesAndTitleChampionsMatchOfficialStandings() {

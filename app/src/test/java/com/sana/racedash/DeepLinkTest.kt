@@ -58,6 +58,16 @@ class DeepLinkTest {
         assertFalse(DeepLink.parse("racedash://team/red_bull") is DeepLinkTarget.Driver)
     }
 
+    @Test fun fanListSharedLinksUseOpaqueIdsAndNoListText() {
+        val id = "a".repeat(32)
+        val target = DeepLinkTarget.FanList(id)
+        assertEquals(target, DeepLink.parse("racedash://list/$id"))
+        assertEquals("community_fan_list_detail/$id", DeepLink.route(target, 2026))
+        assertEquals("RaceDash Community race list\nracedash://list/$id", DeepLink.shareText(target, "Private title"))
+        assertNull(DeepLink.parse("racedash://list/${id.dropLast(1)}"))
+        assertNull(DeepLink.parse("racedash://list/$id?preview=true"))
+    }
+
     @Test fun activeSeasonRoutesToExistingRaceDetail() =
         assertEquals("race_detail/5", DeepLink.route(DeepLinkTarget.Race(RaceIdentity(2026, 5)), activeSeason = 2026))
 

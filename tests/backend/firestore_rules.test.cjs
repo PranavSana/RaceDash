@@ -4,7 +4,7 @@ const { resolve } = require('node:path');
 const { before, after, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, collection, query, where, orderBy, documentId, limit, startAfter, getDocs, Timestamp } = require('firebase/firestore');
+const { doc, getDoc, setDoc, collection, collectionGroup, query, where, orderBy, documentId, limit, startAfter, getDocs, Timestamp } = require('firebase/firestore');
 const root = resolve(__dirname, '../..');
 const projectId = 'demo-racedash-community';
 let env, publicDb, alice, bob;
@@ -32,7 +32,7 @@ before(async () => {
     writes.push(setDoc(doc(db,'communityRaces/2026-01-gp'),{completed:false}));
     const seed = {
       'communityUsers/alice':{username:'Alice',uid:'alice'},
-      'communityAccounts/alice':{termsVersion:'private',guidelinesVersion:'private',acceptedAt:Timestamp.now()},
+      'communityAccounts/alice':{termsVersion:'private',guidelinesVersion:'private',acceptedAt:Timestamp.now(),fanProfile:{team:'ferrari',showStats:false}},
       'communityAccounts/alice/ratings/1998-01-gp':{reviewId:'opaque-review'},
       'communityAccounts/alice/blocks/bob':{targetUid:'bob'},
       'communityUsernames/alice':{uid:'alice'},
@@ -41,6 +41,9 @@ before(async () => {
       'communityModerationEvents/event':{targetUid:'alice'},
       'communityDeletionJobs/alice':{phase:'comments'},
       'communityCatalog/1998':{season:1998},
+      'communityFanLists/list':{authorUid:'alice', title:'Private list', published:false},
+      'communityFanLists/list/fanListLikes/alice':{likerUid:'alice'},
+      'communityAccounts/alice/fanFollowing/bob':{targetUid:'bob', muted:true},
     };
     for (const [path,value] of Object.entries(seed)) writes.push(setDoc(doc(db,path),value));
     for(let i=0;i<45;i++) {
@@ -144,5 +147,35 @@ for(const parent of ['', 'root-00']) {
 for(const [group,field] of [['reviews','authorUid'],['comments','authorUid'],['blocks','targetUid']]) {
   test(`account deletion collection-group index: ${group}/${field}`,()=> {
     assert(indexConfig.fieldOverrides.some(x=>x.collectionGroup===group&&x.fieldPath===field&&x.indexes.some(i=>i.queryScope==='COLLECTION_GROUP'&&i.order==='ASCENDING')));
+  });
+}
+
+for (const [name, context] of [['guest', () => publicDb], ['owner', () => alice], ['other user', () => bob]]) {
+  test(`${name}: cross-race review queries are callable-only`, async () => {
+    const group = collectionGroup(context(), 'reviews');
+    await assertFails(getDocs(query(group, where('hasReview', '==', true), orderBy('createdAt', 'desc'), limit(8))));
+    await assertFails(getDocs(query(group, where('authorUid', '==', 'alice'), where('hasReview', '==', true),
+      orderBy('createdAt', 'desc'), limit(8))));
+  });
+}
+test('fan profile settings remain owner-private and use a trusted write', async () => {
+  const path = 'communityAccounts/alice';
+  await assertFails(getDoc(doc(publicDb, path)));
+  await assertFails(getDoc(doc(bob, path)));
+  const owner = await assertSucceeds(getDoc(doc(alice, path)));
+  assert.equal(owner.get('fanProfile.team'), 'ferrari');
+  await assertFails(setDoc(doc(alice, path), {fanProfile:{showStats:true}}, {merge:true}));
+  const profile = await assertSucceeds(getDoc(doc(publicDb, 'communityUsers/alice')));
+  assert.equal(profile.get('fanProfile'), undefined);
+});
+
+for (const [name, context] of [['guest', () => publicDb], ['owner', () => alice], ['other fan', () => bob]]) {
+  test(`${name}: social edges and raw lists are callable-only`, async () => {
+    for (const path of ['communityFanLists/list', 'communityFanLists/list/fanListLikes/alice',
+      'communityAccounts/alice/fanFollowing/bob']) {
+      await assertFails(getDoc(doc(context(), path)));
+      await assertFails(setDoc(doc(context(), path), { published: true }));
+    }
+    await assertFails(getDocs(query(collection(context(), 'communityFanLists'), where('published', '==', true), limit(8))));
   });
 }

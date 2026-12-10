@@ -22,10 +22,12 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +45,7 @@ import com.sana.racedash.data.RaceIdentity
 import com.sana.racedash.data.ProfileKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import com.sana.racedash.ui.share.addToCalendar
 import com.sana.racedash.ui.share.copyText
@@ -99,9 +102,11 @@ class MainActivity : ComponentActivity() {
 
 enum class BottomTab { HOME, RACES, DRIVERS, TEAMS, COMMUNITY }
 
-internal fun highlightedBottomTab(route: String, selected: BottomTab, settings: BottomTab): BottomTab = when {
+internal fun highlightedBottomTab(
+    route: String, selected: BottomTab, settings: BottomTab, fromCommunity: Boolean = false
+): BottomTab = when {
     route == "settings" || route.startsWith("legal/") -> settings
-    route.startsWith("community_") -> BottomTab.COMMUNITY
+    route.startsWith("community_") || fromCommunity -> BottomTab.COMMUNITY
     route.startsWith("race_") || route.startsWith("session_") || route.startsWith("history_") || route.startsWith("catalog_race") -> BottomTab.RACES
     route == "head_to_head" -> BottomTab.DRIVERS
     else -> selected
@@ -193,6 +198,16 @@ fun App(
         navController.navigate(raceRoute(identity, dashboardViewModel.raceCatalog.activeSeason))
     }
     var selectedTab by rememberSaveable { mutableStateOf(BottomTab.HOME) }
+    var communityTab by rememberSaveable { mutableStateOf(CommunityTab.DISCOVER) }
+    val discoverViewModel: CommunityDiscoverViewModel = viewModel(factory = communityFactory {
+        CommunityDiscoverViewModel(discoveryViewModel.archive, dashboardViewModel.raceCatalog.activeSeason)
+    })
+    val trackingViewModel: CommunityTrackingViewModel = viewModel(factory = communityFactory {
+        CommunityTrackingViewModel(dashboardViewModel.raceCatalog)
+    })
+    val account by accountViewModel.state.collectAsStateWithLifecycle()
+    val trackingState by trackingViewModel.state.collectAsStateWithLifecycle()
+    var trackingSignIn by rememberSaveable { mutableStateOf(false) }
     val profileScope = rememberCoroutineScope()
     val profileMessages = remember { SnackbarHostState() }
     fun openProfile(kind: ProfileKind, value: String, canonicalId: String? = null) {
@@ -264,20 +279,54 @@ fun App(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: "home"
     var settingsSection by remember { mutableStateOf(BottomTab.HOME) }
-    val highlightedTab = highlightedBottomTab(currentRoute, selectedTab, settingsSection)
+    val highlightedTab = highlightedBottomTab(
+        currentRoute, selectedTab, settingsSection,
+        fromCommunity = navBackStackEntry?.arguments?.getBoolean(ARCHIVE_RESULTS_ORIGIN) == true
+    )
 
+    val trackingDestination = (currentRoute == "home" && selectedTab == BottomTab.COMMUNITY) ||
+        currentRoute.startsWith("community_") || currentRoute.startsWith("race_detail/") ||
+        currentRoute.startsWith("history_race/") || currentRoute.startsWith("catalog_race/") || currentRoute.startsWith("session_result/")
+    val hasQueue = trackingState.uid == account.uid && trackingState.snapshot?.queue?.isNotEmpty() == true
+    val activeTracking = trackingDestination || (hasQueue && currentRoute == "home" &&
+        (selectedTab == BottomTab.HOME || selectedTab == BottomTab.RACES))
+    key(account.uid, activeTracking) {
+        if (activeTracking) CommunityLifecycle({ trackingViewModel.listen(account.uid) }, trackingViewModel::stop)
+    }
+    LaunchedEffect(account.uid) {
+        trackingViewModel.readCache(account.uid)
+    }
+    LaunchedEffect(account.uid) {
+        val uid = account.uid
+        trackingViewModel.messages.collectLatest { message ->
+            if (uid != null && message.uid == uid) {
+                val outcome = profileMessages.showSnackbar(message.text, message.action,
+                    withDismissAction = message.action != null, duration = SnackbarDuration.Long)
+                if (outcome == SnackbarResult.ActionPerformed && trackingViewModel.state.value.uid == uid) message.run?.invoke()
+            }
+        }
+    }
     CompositionLocalProvider(
+        LocalTracking provides TrackingUi(account, trackingState, trackingViewModel) { trackingSignIn = true },
         LocalRDSettings provides { settingsSection = highlightedTab; navController.navigate("settings") { launchSingleTop = true } },
         LocalRDLegal provides { document ->
             if (!currentRoute.startsWith("legal/") && currentRoute != "settings") settingsSection = highlightedTab
             navController.navigate("legal/$document") { launchSingleTop = true }
         }
     ) {
-    Scaffold(bottomBar = { BottomNavBar(highlightedTab) { selectedTab = it; navController.popBackStack("home", false) } }, snackbarHost = { SnackbarHost(profileMessages) }, containerColor = Color.Transparent) { shellPadding ->
+    if (trackingSignIn) AccountSheet(accountViewModel, signInOnly = true) { trackingSignIn = false }
+    TrackingEditorHost(navController::openCommunityRating)
+    Scaffold(bottomBar = { BottomNavBar(highlightedTab) { selectedTab = it; navController.popBackStack("home", false) } }, snackbarHost = {
+        SnackbarHost(profileMessages) { data ->
+            Snackbar(data, shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = RD.ink, actionColor = MaterialTheme.colorScheme.primary, dismissActionContentColor = RD.secondary)
+        }
+    }, containerColor = Color.Transparent) { shellPadding ->
     NavHost(navController = navController, startDestination = "home", modifier = Modifier.background(RD.background).padding(shellPadding).consumeWindowInsets(shellPadding)) {
 
         /* ── HOME ── */
         composable("home") {
+                val communityTabState = rememberSaveableStateHolder()
                 Column(Modifier.fillMaxSize()) {
 
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -309,10 +358,24 @@ fun App(
                                 onTeamClick = { team -> openProfile(ProfileKind.CONSTRUCTOR, team.id) },
                                 viewModel = dashboardViewModel
                             )
-                            BottomTab.COMMUNITY -> {
-                                val ratingsViewModel: RatingsViewModel = viewModel(factory = communityFactory { RatingsViewModel(dashboardViewModel.raceCatalog) })
-                                RaceRatingsScreen(ratingsViewModel, onRace = { navController.navigate("community_race/$it") })
-                            }
+                            BottomTab.COMMUNITY -> CommunityHome(
+                                tab = communityTab, onTab = { communityTab = it }, tabState = communityTabState,
+                                discover = discoverViewModel, catalog = dashboardViewModel.raceCatalog,
+                                onRetryArchive = discoveryViewModel::load,
+                                onArchiveRace = navController::openCommunityArchiveRace,
+                                onRaceCommunity = { navController.navigate("community_race/$it") { launchSingleTop = true } },
+                                onCollection = navController::openEditorialCollection,
+                                onSeason = { navController.navigate("community_season/$it") { launchSingleTop = true } },
+                                accountModel = accountViewModel, dashboard = dashboardViewModel,
+                                onProfile = navController::openFanProfile,
+                                onEditProfile = { navController.navigate("community_profile_edit") { launchSingleTop = true } },
+                                onPrivateStats = { navController.navigate("community_private_stats") { launchSingleTop = true } },
+                                onLists = navController::openFanLists, onList = navController::openFanList,
+                                onBrowseLists = navController::openPublicFanLists,
+                                onFollowing = { navController.navigate("community_following") { launchSingleTop = true } },
+                                onRecap = { navController.navigate("community_season_recap") { launchSingleTop = true } },
+                                onDiscussion = navController::openFanDiscussion
+                            )
                         }
                     }
                 }
@@ -325,26 +388,10 @@ fun App(
         composable("legal/{document}", arguments = listOf(navArgument("document") { type = NavType.StringType })) { back ->
             LegalDocumentScreen(back.arguments?.getString("document").orEmpty(), accountViewModel) { navController.popBackStack() }
         }
-        composable("community_race/{communityId}", arguments = listOf(navArgument("communityId") { type = NavType.StringType })) { back ->
-            val raceId = back.arguments?.getString("communityId") ?: return@composable
-            val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
-            RaceCommunityScreen(communityViewModel, accountViewModel,
-                onRaceDetails = { openCatalogRace(raceId) },
-                onShare = RaceIdentity.parse(raceId)?.let { identity ->
-                    {
-                        val name = races.firstOrNull { identity.season == dashboardViewModel.raceCatalog.activeSeason && it.round == identity.round }?.name.orEmpty()
-                        shareText(context, DeepLink.shareText(DeepLinkTarget.Community(identity), name))
-                    }
-                },
-                onBack = { navController.popBackStack() })
-        }
-        composable("community_discussion/{communityId}/{reviewId}", arguments = listOf(
-            navArgument("communityId") { type = NavType.StringType }, navArgument("reviewId") { type = NavType.StringType }
-        )) { back ->
-            val raceId = back.arguments?.getString("communityId") ?: return@composable
-            val reviewId = back.arguments?.getString("reviewId") ?: return@composable
-            val discussionViewModel: DiscussionViewModel = viewModel(factory = communityFactory { DiscussionViewModel(raceId, reviewId) })
-            ReviewDiscussionScreen(discussionViewModel, accountViewModel) { navController.popBackStack() }
+        communityDestinations(navController, accountViewModel, discoverViewModel, discoveryViewModel::load, ::openCatalogRace,
+            dashboardViewModel.raceCatalog.activeSeason, dashboardViewModel,
+            onDiary = { communityTab = CommunityTab.DIARY }, onDiscover = { communityTab = CommunityTab.DISCOVER }) { identity ->
+            races.firstOrNull { identity.season == dashboardViewModel.raceCatalog.activeSeason && it.round == identity.round }?.name.orEmpty()
         }
 
         /* ── SEASON AWARDS ── */
@@ -366,41 +413,55 @@ fun App(
             val id   = back.arguments?.getInt("raceId") ?: 1
             val race = races.find { it.id == id }
             if (race != null) {
-                RaceDetailScreen(
-                    race = race,
-                    roundResults = resultsByRound[race.round],
-                    onCommunity = {
-                        navController.navigate("community_race/${RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round).id}")
-                    },
-                    onSessionClick = { sessionName ->
-                        navController.navigate("session_result/${race.id}/$sessionName")
-                    },
-                    onShare = {
-                        val identity = RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round)
-                        shareText(context, DeepLink.shareText(DeepLinkTarget.Race(identity), race.name))
-                    },
-                    onAddToCalendar = { session ->
-                        addToCalendar(context, RaceWeekend.sessionEvent(race, session, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round)))
-                    },
-                    onShareSchedule = {
-                        RaceWeekend.scheduleText(race, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round), useLocalTime)?.let { shareText(context, it) }
-                    },
-                    onCopySchedule = {
-                        RaceWeekend.scheduleText(race, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round), useLocalTime)?.let { copyText(context, "Schedule", it) }
-                    },
-                    useLocalTime = useLocalTime,
-                    onBack = { navController.popBackStack() }
-                )
+                val metadata = race.trackingRace(dashboardViewModel.raceCatalog.activeSeason)
+                val rate = { navController.openCommunityRating(metadata.id) }
+                val eligible = race.hasFinishedGrandPrix() && resultsByRound[race.round]?.raceResults?.isNotEmpty() == true
+                TrackingRacePageGate(metadata.takeIf { eligible }, metadata.id,
+                    onBack = { navController.popBackStack() }, onRate = rate) {
+                    RaceDetailScreen(
+                        race = race,
+                        roundResults = resultsByRound[race.round],
+                        onCommunity = {
+                            navController.navigate("community_race/${RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round).id}")
+                        },
+                        trackingActions = if (eligible) ({ RaceTrackingActions(metadata, rate, Modifier.padding(vertical = 12.dp)) }) else null,
+                        onSessionClick = { sessionName ->
+                            navController.navigate("session_result/${race.id}/$sessionName")
+                        },
+                        onShare = {
+                            val identity = RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round)
+                            shareText(context, DeepLink.shareText(DeepLinkTarget.Race(identity), race.name))
+                        },
+                        onAddToCalendar = { session ->
+                            addToCalendar(context, RaceWeekend.sessionEvent(race, session, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round)))
+                        },
+                        onShareSchedule = {
+                            RaceWeekend.scheduleText(race, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round), useLocalTime)?.let { shareText(context, it) }
+                        },
+                        onCopySchedule = {
+                            RaceWeekend.scheduleText(race, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round), useLocalTime)?.let { copyText(context, "Schedule", it) }
+                        },
+                        useLocalTime = useLocalTime,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             } else {
                 RouteFallbackState(calendarResult = calendarResult, onBack = { navController.popBackStack() })
             }
         }
 
-        composable("catalog_race/{canonicalId}", arguments = listOf(navArgument("canonicalId") { type = NavType.StringType })) { back ->
+        composable("catalog_race/{canonicalId}?$ARCHIVE_RESULTS_ORIGIN={$ARCHIVE_RESULTS_ORIGIN}", arguments = listOf(
+            navArgument("canonicalId") { type = NavType.StringType },
+            navArgument(ARCHIVE_RESULTS_ORIGIN) { type = NavType.BoolType; defaultValue = false }
+        )) { back ->
             val id = back.arguments?.getString("canonicalId") ?: return@composable
-            val historical: HistoricalCatalogViewModel = viewModel(factory = communityFactory { HistoricalCatalogViewModel(id, dashboardViewModel.raceCatalog) })
+            val fromCommunity = back.arguments?.getBoolean(ARCHIVE_RESULTS_ORIGIN) == true
+            val historical: HistoricalCatalogViewModel = viewModel(factory = communityFactory {
+                HistoricalCatalogViewModel(id, dashboardViewModel.raceCatalog, checkCommunity = true)
+            })
             HistoricalCatalogScreen(historical, onBack = { navController.popBackStack() },
-                onCommunity = { navController.navigate("community_race/$it") })
+                onCommunity = if (fromCommunity) null else { raceId -> navController.navigate("community_race/$raceId") },
+                onRate = navController::openCommunityRating)
         }
 
         /* ── HISTORICAL RACE ── */
@@ -410,14 +471,21 @@ fun App(
         ) { back ->
             val meetingKey = back.arguments?.getInt("meetingKey") ?: 0
             val historicalCommunity: HistoricalCommunityViewModel = viewModel(factory = communityFactory { HistoricalCommunityViewModel(meetingKey) })
-            val communityId by historicalCommunity.raceId.collectAsStateWithLifecycle()
-            HistoricalRaceScreen(
-                repository = dashboardViewModel.raceCatalog.historical,
-                meetingKey = meetingKey,
-                onCommunity = communityId?.let { id -> { navController.navigate("community_race/$id") } },
-                title = back.arguments?.getString("title").orEmpty(),
-                onBack = { navController.popBackStack() }
-            )
+            val historicalRace by historicalCommunity.race.collectAsStateWithLifecycle()
+            val known = historicalRace as? CommunityLoad.Ready
+            val historicalId = known?.value?.id
+            val metadata = known?.value?.race?.trackingRace()
+            val rate = { historicalId?.let(navController::openCommunityRating); Unit }
+            TrackingRacePageGate(metadata, historicalId, { navController.popBackStack() }, rate) {
+                HistoricalRaceScreen(
+                    repository = dashboardViewModel.raceCatalog.historical,
+                    meetingKey = meetingKey,
+                    onCommunity = historicalId?.let { id -> { navController.navigate("community_race/$id") } },
+                    trackingActions = metadata?.let { race -> { RaceTrackingActions(race, rate) } },
+                    title = back.arguments?.getString("title").orEmpty(),
+                    onBack = { navController.popBackStack() }
+                )
+            }
         }
 
         /* ── SESSION RESULT ── */
@@ -432,12 +500,17 @@ fun App(
             val sessionName = back.arguments?.getString("sessionName") ?: "Race"
             val race        = races.find { it.id == id }
             if (race != null) {
-                SessionResultScreen(
-                    race        = race,
-                    sessionName = sessionName,
-                    roundResults = resultsByRound[race.round],
-                    onBack      = { navController.popBackStack() }
-                )
+                val metadata = race.trackingRace(dashboardViewModel.raceCatalog.activeSeason)
+                TrackingRacePageGate(metadata, metadata.id,
+                    onBack = { navController.popBackStack() },
+                    onRate = { navController.openCommunityRating(metadata.id) }) {
+                    SessionResultScreen(
+                        race        = race,
+                        sessionName = sessionName,
+                        roundResults = resultsByRound[race.round],
+                        onBack      = { navController.popBackStack() }
+                    )
+                }
             } else {
                 RouteFallbackState(calendarResult = calendarResult, onBack = { navController.popBackStack() })
             }
@@ -499,19 +572,21 @@ fun BottomNavBar(selectedTab: BottomTab, onTabSelected: (BottomTab) -> Unit) {
     )
     val ink = RD.ink
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth < 360.dp
-        val labelSize = if (compact) 9.sp else 10.sp
+        val fitLargeLabels = maxWidth < 520.dp && LocalDensity.current.fontScale >= 1.5f
+        val compactLabels = maxWidth < 360.dp || fitLargeLabels
+        val labelSize = if (compactLabels) 9.sp else 10.sp
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = .94f)).navigationBarsPadding()) {
             HorizontalDivider(color = RD.hair)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 items.forEach { (tab, icon, label) ->
                     val active = selectedTab == tab
                     val select = rememberHapticSelect(active) { onTabSelected(tab) }
-                    Column(Modifier.weight(1f).heightIn(min = 58.dp).semantics { selected = active }.clickable(role = Role.Tab, onClick = select), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val width = if (fitLargeLabels) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f)
+                    Column(width.heightIn(min = 58.dp).semantics { selected = active }.clickable(role = Role.Tab, onClick = select), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.width(18.dp).height(2.dp).background(if (active) RD.Red else Color.Transparent))
                         Spacer(Modifier.height(10.dp))
                         Icon(icon, null, Modifier.size(21.dp), tint = if (active) ink else ink.copy(alpha = .44f))
-                        Text(label, color = if (active) ink else ink.copy(alpha = .55f), fontSize = labelSize, letterSpacing = if (compact) (-.5).sp else (-.1).sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                        Text(label, color = if (active) ink else ink.copy(alpha = .55f), fontSize = labelSize, letterSpacing = if (compactLabels) (-.5).sp else (-.1).sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
                     }
                 }
             }

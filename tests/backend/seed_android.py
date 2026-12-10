@@ -6,6 +6,7 @@ ROOT=Path(__file__).resolve().parents[2]
 assert os.environ['GCLOUD_PROJECT']=='demo-racedash-community'
 assert os.environ['FIRESTORE_EMULATOR_HOST']=='127.0.0.1:8080'
 assert os.environ['FIREBASE_AUTH_EMULATOR_HOST']=='127.0.0.1:9099'
+assert os.environ['FIREBASE_DATABASE_EMULATOR_HOST']=='127.0.0.1:9000'
 for url in ['http://127.0.0.1:8080/emulator/v1/projects/demo-racedash-community/databases/(default)/documents','http://127.0.0.1:9099/emulator/v1/projects/demo-racedash-community/accounts']:
  requests.delete(url,timeout=30).raise_for_status()
 subprocess.run([sys.executable,str(ROOT/'tools/import_community_catalog.py'),'legacy','--project','demo-racedash-community','--apply'],check=True)
@@ -28,6 +29,14 @@ for ns in ['racedash99-default-rtdb','demo-racedash-community-default-rtdb']:
 fixture=json.loads((ROOT/'tests/fixtures/android-bff.json').read_text())
 for ns in ['racedash99-default-rtdb','demo-racedash-community-default-rtdb']:
  requests.put(f'http://127.0.0.1:9000/season_2026/live_data.json?ns={ns}',json=fixture,headers={'Authorization':'Bearer owner'},timeout=30).raise_for_status()
+# Scheduled endpoints are skipped without the Pub/Sub emulator. Call the real catalog writer
+# in a separate, loopback-only Admin process so current result journeys can track seeded races.
+subprocess.run(
+    [sys.executable, "-c", "from main import syncCommunityCatalog; syncCommunityCatalog.__wrapped__(None)"],
+    cwd=ROOT / "functions",
+    env={**os.environ, "FIREBASE_CONFIG": json.dumps({"projectId": "demo-racedash-community"})},
+    check=True,
+)
 from firebase_admin import initialize_app,firestore
 initialize_app(options={'projectId':'demo-racedash-community'})
 store=firestore.client()
