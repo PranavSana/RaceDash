@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 FIRST_SEASON = 1950
 LEGACY_LAST_SEASON = 2022
 OPENF1_FIRST_SEASON = LEGACY_LAST_SEASON + 1
-CURRENT_SEASON = 2026  # Keep aligned with the existing BFF / Android FirebaseRepository.
+CURRENT_SEASON = 2026  # Initial BFF season and upper bound for the one-off OpenF1 import.
 AGGREGATES = {"ratingCount": 0, "ratingSumHalfSteps": 0, "averageRating": 0,
               "writtenReviewCount": 0, "commentCount": 0, "rated": False}
 METADATA_FIELDS = {"raceId", "season", "decade", "round", "sessionKind", "raceName", "circuitName", "circuitRef",
@@ -13,8 +13,19 @@ METADATA_FIELDS = {"raceId", "season", "decade", "round", "sessionKind", "raceNa
                    "sourceCalendarKey", "sourceMeetingKey", "sourceSessionKey", "sourceSessionEnd", "classificationCount", "provenance"}
 
 
+def active_bff_season():
+    from firebase_admin import db
+    pointer = db.reference("/meta/activeSeason").get()
+    year = pointer.get("year") if isinstance(pointer, dict) else pointer
+    if year is None:
+        return CURRENT_SEASON
+    if type(year) is not int or not CURRENT_SEASON <= year <= 9999:
+        raise ValueError("Invalid BFF active season")
+    return year
+
+
 def canonical_id(season, round_number):
-    if type(season) is not int or not FIRST_SEASON <= season <= CURRENT_SEASON or type(round_number) is not int or round_number < 1:
+    if type(season) is not int or not FIRST_SEASON <= season <= 9999 or type(round_number) is not int or round_number < 1:
         raise ValueError("Invalid season/round")
     return f"{season}-{round_number:02d}-gp"
 
