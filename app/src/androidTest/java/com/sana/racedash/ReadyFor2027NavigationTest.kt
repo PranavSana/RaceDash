@@ -2,6 +2,7 @@ package com.sana.racedash
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -127,9 +128,13 @@ class ArchiveAnalyticsNavigationTest {
     @get:Rule val ui = createEmptyComposeRule()
 
     private fun waitText(text: String) {
-        ui.waitUntil(25_000) {
-            ui.onAllNodesWithText(text, ignoreCase = true, substring = true)
-                .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        try {
+            ui.waitUntil(25_000) {
+                ui.onAllNodesWithText(text, ignoreCase = true, substring = true)
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+        } catch (error: ComposeTimeoutException) {
+            throw AssertionError("Missing $text\n${ui.onRoot().printToString()}", error)
         }
     }
 
@@ -149,6 +154,68 @@ class ArchiveAnalyticsNavigationTest {
             ui.onNodeWithText("Timeline").performClick()
             waitText("Penalties and track limits")
             CommunityNavigationTest.captureScreen("$race-penalty-digest")
+        }
+    }
+
+    @Test fun opensArchivedQualifyingAndPenaltyDecisions() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val race = InstrumentationRegistry.getArguments().getString("archiveRace")
+        assumeTrue(race != null)
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("racedash://race/$race"),
+            instrumentation.targetContext, MainActivity::class.java)
+        ActivityScenario.launch<MainActivity>(intent).use {
+            val expectRain = InstrumentationRegistry.getArguments().getString("wetQualifying") == "true"
+            if (expectRain) {
+                waitText("Telemetry")
+                ui.onNodeWithText("Telemetry").performClick()
+                waitText("Gap to leader")
+                ui.onNode(hasContentDescription("Gap to leader in seconds", substring = true))
+                    .performTouchInput { swipeUp() }
+                waitText("Position trace")
+                ui.onNodeWithText("Results").performClick()
+            }
+            waitText("Qualifying")
+            ui.onNode(hasText("Qualifying") and hasClickAction()).performScrollTo().performClick()
+            waitText("Pole lap mini-sectors")
+            if (expectRain) ui.onNodeWithText(" · Rain recorded", substring = true).assertIsDisplayed()
+            CommunityNavigationTest.captureScreen("$race-mini-sectors")
+            ui.onNodeWithText("See lap analysis").performScrollTo().performClick()
+            val speed = hasContentDescription("Speed versus distance")
+            val verticalList = hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+            ui.onNode(verticalList).performScrollToNode(speed)
+            ui.onAllNodes(speed).onFirst().assertIsDisplayed().performTouchInput { click() }
+            ui.onAllNodesWithText("km/h", substring = true).onFirst().assertExists()
+            CommunityNavigationTest.captureScreen("$race-pole-speed")
+
+            val practice = InstrumentationRegistry.getArguments().getString("practiceSession")
+            if (practice != null) {
+                val sessions = hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)
+                val practicePill = hasText(practice) and hasClickAction()
+                ui.onAllNodes(sessions).onLast().performScrollToNode(practicePill)
+                ui.onNode(practicePill).performClick()
+                waitText("Race pace preview")
+                CommunityNavigationTest.captureScreen("$race-practice-pace")
+            }
+
+            ui.onNodeWithText("Timeline").performClick()
+            waitText("Penalties and track limits")
+            ui.onNodeWithText("Show decisions").performScrollTo().performClick()
+            ui.onNodeWithText("Hide decisions").assertExists()
+            CommunityNavigationTest.captureScreen("$race-penalty-decisions")
+        }
+    }
+
+    @Test fun sparseArchivePracticeDoesNotInventAPacePreview() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val race = "2024-04-gp" // Suzuka FP2. The completed archive has no qualifying long run.
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("racedash://race/$race"), context, MainActivity::class.java)
+        ActivityScenario.launch<MainActivity>(intent).use {
+            waitText("Practice 2")
+            ui.onNodeWithText("Practice 2").performScrollTo().performClick()
+            waitText("laps")
+            ui.waitUntil(20_000) { ui.onAllNodesWithText("Loading session analytics").fetchSemanticsNodes(false).isEmpty() }
+            ui.onNodeWithText("Race pace preview", ignoreCase = true).assertDoesNotExist()
+            CommunityNavigationTest.captureScreen("$race-sparse-practice")
         }
     }
 }

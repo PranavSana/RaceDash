@@ -6,6 +6,8 @@ import android.content.res.Configuration
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -43,12 +45,15 @@ open class CollectionWidget(val kind: WidgetKind) : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = WidgetData.read(context)
-        val settings = SettingsPreferences(context).settings.first()
+        val settingsFlow = SettingsPreferences(context).settings
+        val initialSettings = settingsFlow.first()
         val previous = WidgetData.readPrior(context)
         val systemDark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val colors = WidgetColors(settings.themeMode.resolve(systemDark), system = settings.themeMode == ThemeMode.SYSTEM)
         val fontScale = context.resources.configuration.fontScale
         provideContent {
+            // An active Glance session can render updates without calling provideGlance again.
+            val settings by settingsFlow.collectAsState(initialSettings)
+            val colors = WidgetColors(settings.themeMode.resolve(systemDark), system = settings.themeMode == ThemeMode.SYSTEM)
             CollectionContent(context, kind, snapshot, selectionForWidget(currentState<Preferences>(), kind), colors, fontScale,
                 resultsHeld = settings.heldRace() != null, previous = previous)
         }

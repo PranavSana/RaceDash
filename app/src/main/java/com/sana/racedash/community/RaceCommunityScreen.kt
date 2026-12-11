@@ -101,9 +101,12 @@ fun RaceCommunityScreen(
                             }
                             if (shielded) item("spoiler-shield", contentType = "spoiler-shield") {
                                 tracking?.let { ui ->
-                                    SpoilerNotice(if (queued) "Reveal ratings & discussion" else "Show anyway",
-                                        if (queued) ({ ui.model.reveal(viewModel.raceId) }) else ui.model::showUnconfirmed,
-                                        waiting = !queued)
+                                    val held = ui.heldRaceId == viewModel.raceId
+                                    SpoilerNotice(if (queued || held) "Reveal ratings & discussion" else "Show anyway", {
+                                        if (held) ui.clearHold(viewModel.raceId)
+                                        if (queued) ui.model.reveal(viewModel.raceId)
+                                        if (!queued && !held) ui.model.showUnconfirmed()
+                                    }, waiting = !queued && !held, deviceHold = held)
                                 }
                             } else {
                                 item("own-rating", contentType = "own-rating") {

@@ -270,15 +270,18 @@ internal fun CommunityUnknownSpoilers() {
 }
 
 @Composable
-internal fun SpoilerNotice(action: String, onReveal: () -> Unit, waiting: Boolean = false, large: Boolean = false) {
+internal fun SpoilerNotice(action: String, onReveal: () -> Unit, waiting: Boolean = false, large: Boolean = false, deviceHold: Boolean = false) {
     RDCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (large && !waiting && LocalDensity.current.fontScale < 1.5f) RDSpoilerIllustration()
             else Icon(Icons.Outlined.Shield, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
             CommunityHeading(if (waiting) "Checking spoiler protection" else "Spoiler shield",
                 style = MaterialTheme.typography.titleLarge)
-            Caption(if (waiting) "RaceDash can’t check your Watch later list yet."
-                else "Saved to Watch later. Log a viewing or reveal this race when you’re ready.", maxLines = Int.MAX_VALUE)
+            Caption(when {
+                waiting -> "RaceDash can’t check your Watch later list yet."
+                deviceHold -> "Results are held on this device. Reveal this race when you’re ready."
+                else -> "Saved to Watch later. Log a viewing or reveal this race when you’re ready."
+            }, maxLines = Int.MAX_VALUE)
             TextButton(onClick = rememberHapticClick(onClick = onReveal), modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 0.dp)) {
                 Text(action)
@@ -306,7 +309,7 @@ internal fun TrackingRacePageGate(
                 SpoilerNotice("Reveal race results", {
                     if (ui?.heldRaceId == raceId) ui.clearHold(raceId)
                     revealed = true
-                }, large = true)
+                }, large = true, deviceHold = ui?.heldRaceId == raceId)
             }
         }
     }

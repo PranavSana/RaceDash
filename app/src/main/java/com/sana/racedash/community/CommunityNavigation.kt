@@ -114,12 +114,15 @@ internal fun NavGraphBuilder.communityDestinations(
         val tracking = LocalTracking.current
         if (tracking?.obscured(raceId, allowReveal = true) == true) {
             val known = tracking.snapshot?.shielded(raceId) == true
+            val held = tracking.heldRaceId == raceId
             Column {
                 RDTopBar("Discussion", onBack = { navController.popBackStack() })
                 Box(Modifier.padding(16.dp)) {
-                    SpoilerNotice(if (known) "Reveal ratings & discussion" else "Show anyway",
-                        if (known) ({ tracking.model.reveal(raceId) }) else tracking.model::showUnconfirmed,
-                        waiting = !known)
+                    SpoilerNotice(if (known || held) "Reveal ratings & discussion" else "Show anyway", {
+                        if (held) tracking.clearHold(raceId)
+                        if (known) tracking.model.reveal(raceId)
+                        if (!known && !held) tracking.model.showUnconfirmed()
+                    }, waiting = !known && !held, deviceHold = held)
                 }
             }
         } else ReviewDiscussionScreen(discussionViewModel, accountViewModel, navController::openFanProfile) { navController.popBackStack() }

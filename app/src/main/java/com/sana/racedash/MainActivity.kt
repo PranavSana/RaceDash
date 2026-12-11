@@ -49,6 +49,7 @@ import com.sana.racedash.data.ProfileKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.sana.racedash.ui.share.addToCalendar
 import com.sana.racedash.ui.share.copyText
@@ -250,6 +251,8 @@ fun App(
     }
 
     LaunchedEffect(pendingWidgetIntent) {
+        if (pendingWidgetIntent == null) return@LaunchedEffect
+        navController.currentBackStackEntryFlow.first()
         DeepLink.fromIntent(pendingWidgetIntent)?.let { target ->
             // Reset to Home first so Back after a link (including a second link) is always Home.
             selectedTab = BottomTab.HOME

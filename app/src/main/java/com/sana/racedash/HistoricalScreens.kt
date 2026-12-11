@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -102,13 +103,22 @@ fun HistoricalRaceScreen(repository: HistoricalRepository, meetingKey: Int, titl
                         (selected.name == "Qualifying" || selected.name.startsWith("Practice"))) {
                         val flow = remember(meetingKey) { loadTelemetry() }
                         val state by flow.collectAsState(initial = Result.Loading)
-                        (state as? Result.Success)?.data
+                        state
                     } else null
-                    val qualifying = sessionAnalytics?.qualifying?.takeIf { selected.name == "Qualifying" }
-                    val practice = sessionAnalytics?.practicePace?.takeIf { it.session == selected.name }
-                    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-                        qualifying?.let { analysis -> item { QualifyingDeepDive(analysis) } }
-                        practice?.let { pace -> item { PracticePaceCard(pace) } }
+                    val telemetry = (sessionAnalytics as? Result.Success)?.data
+                    val qualifying = telemetry?.qualifying?.takeIf { selected.name == "Qualifying" }
+                    val practice = telemetry?.practicePace?.takeIf { it.session == selected.name }
+                    val classificationList = key(selected.key) { rememberLazyListState() }
+                    LazyColumn(state = classificationList, contentPadding = PaddingValues(bottom = 24.dp)) {
+                        item("session-analytics") {
+                            when {
+                                sessionAnalytics is Result.Loading -> Caption(
+                                    "Loading session analytics", Modifier.padding(ScreenPadding))
+                                qualifying != null -> QualifyingDeepDive(qualifying)
+                                practice != null -> PracticePaceCard(practice)
+                                else -> Unit
+                            }
+                        }
                         if (rows.isEmpty()) item { Caption("No results for this session", modifier = Modifier.padding(ScreenPadding)) }
                         items(rows, key = { "${selected.key}-${it.position}-${it.code}" }) { r ->
                             Column {
