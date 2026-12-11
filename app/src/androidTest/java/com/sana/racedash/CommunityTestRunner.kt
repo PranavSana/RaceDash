@@ -22,6 +22,12 @@ open class CommunityTestRunner : AndroidJUnitRunner() {
     }
 
     override fun onStart() {
+        if (options.getString("persistentRtdb") == "true") {
+            FirebaseDatabase.getInstance().apply {
+                setPersistenceEnabled(true)
+                if (options.getString("offlineRtdb") == "true") goOffline()
+            }
+        }
         val automation = if (options.getString("native") == "true")
             getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) else uiAutomation
         if (Build.VERSION.SDK_INT >= 33) automation.grantRuntimePermission(targetContext.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -41,8 +47,6 @@ open class CommunityTestRunner : AndroidJUnitRunner() {
         FirebaseFunctions.getInstance("asia-southeast1").useEmulator("10.0.2.2", 5001)
         FirebaseDatabase.getInstance("https://racedash99-default-rtdb.asia-southeast1.firebasedatabase.app").apply {
             useEmulator("10.0.2.2", 9000)
-            setPersistenceEnabled(false)
-            getReference("verification").keepSynced(false)
         }
         return app
     }

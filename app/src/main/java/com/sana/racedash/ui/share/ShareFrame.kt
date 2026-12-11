@@ -48,6 +48,8 @@ internal fun ShareCardBase(
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                 0f to accent.copy(alpha = 0.5f),
                 0.19f to accent.copy(alpha = 0.16f),
+                0.30f to Color.Black.copy(alpha = 0.96f),
+                0.42f to Color.Black.copy(alpha = 0.96f),
                 0.52f to Color.Black.copy(alpha = 0.80f),
                 0.70f to Color.Transparent
             )))

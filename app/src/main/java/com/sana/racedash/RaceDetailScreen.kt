@@ -341,8 +341,9 @@ fun RaceDetailScreen(
                         val thisYearWinner = roundResults?.raceResults?.firstOrNull { it.position == 1 }
                         // Only when we actually know last year's winner (new venues have none).
                         if (race.previousWinner.isNotBlank()) {
-                            if (raceIsCompleted && thisYearWinner != null) ThenVsNowCard(race = race, thisYearWinner = thisYearWinner)
-                            else PreviousWinnerCard(race)
+                            if (raceIsCompleted && thisYearWinner != null) {
+                                ThenVsNowCard(race, thisYearWinner, onCircuit)
+                            } else PreviousWinnerCard(race)
                         }
                     }
 
@@ -1166,7 +1167,7 @@ fun PreviousWinnerCard(race: Race) {
 }
 
 @Composable
-fun ThenVsNowCard(race: Race, thisYearWinner: RaceResult) {
+private fun ThenVsNowCard(race: Race, thisYearWinner: RaceResult, onCircuit: (() -> Unit)?) {
     val isRepeatWinner = thisYearWinner.driverName.equals(race.previousWinner, ignoreCase = true)
 
     Surface(
@@ -1205,7 +1206,7 @@ fun ThenVsNowCard(race: Race, thisYearWinner: RaceResult) {
                     horizontalAlignment = Alignment.End
                 ) {
                     Text(
-                        text = "2026",
+                        text = (race.sourceSeason ?: race.raceDateUtc?.year ?: race.raceDateTime.year).toString(),
                         fontSize = 11.sp,
                         color = readableTeamColor(getTeamColor(thisYearWinner.team)),
                         fontWeight = FontWeight.Bold
@@ -1238,6 +1239,9 @@ fun ThenVsNowCard(race: Race, thisYearWinner: RaceResult) {
                     color = if (isRepeatWinner) Color(0xFFFFD700) else Color(0xFF4CAF50),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                 )
+            }
+            onCircuit?.let { openCircuit ->
+                PillButton("Circuit history", openCircuit, Modifier.padding(top = 8.dp), primary = false)
             }
         }
     }

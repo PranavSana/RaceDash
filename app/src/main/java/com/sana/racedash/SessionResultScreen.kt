@@ -32,8 +32,11 @@ fun SessionResultScreen(
     telemetry: kotlinx.coroutines.flow.Flow<com.sana.racedash.data.Result<com.sana.racedash.data.TelemetryData>>? = null
 ) {
     val analysisState = telemetry?.collectAsState(initial = com.sana.racedash.data.Result.Loading)?.value
-    val analysis = (analysisState as? com.sana.racedash.data.Result.Success)?.data?.qualifying
-        ?: roundResults?.telemetry?.qualifying
+    val standaloneTelemetry = (analysisState as? com.sana.racedash.data.Result.Success)?.data
+    val analysis = standaloneTelemetry?.qualifying ?: roundResults?.telemetry?.qualifying
+    val fastestLaps = standaloneTelemetry?.fastestLaps?.takeIf { it.isNotEmpty() }
+        ?: roundResults?.telemetry?.fastestLaps?.takeIf { it.isNotEmpty() }
+        ?: roundResults?.awardStats?.telemetry?.fastestLaps.orEmpty()
     val raceResults        = roundResults?.raceResults ?: emptyList()
     val qualiResults       = roundResults?.qualiResults ?: emptyList()
     val sprintResults      = roundResults?.sprintResults ?: emptyList()
@@ -75,8 +78,7 @@ fun SessionResultScreen(
                     if (raceResults.isEmpty()) {
                         item { SessionEmptyState(raceIsCompleted) }
                     } else {
-                        val fastestLap = roundResults?.telemetry
-                            ?.fastestLaps?.firstOrNull()?.driverCode ?: ""
+                        val fastestLap = fastestLaps.firstOrNull()?.driverCode.orEmpty()
                         itemsIndexed(raceResults) { index, result ->
                             RaceResultRow(
                                 result = result,
@@ -127,7 +129,6 @@ fun SessionResultScreen(
     }
 
     shareResult?.let { result ->
-        val fastestLaps = roundResults?.telemetry?.fastestLaps.orEmpty()
         val (points, _) = computeDisplayPoints(result, fastestLaps.firstOrNull()?.driverCode ?: "", null)
         com.sana.racedash.ui.share.SharePreviewDialog(
             fileLabel = "race_p${result.position}_${result.driverCode}",
@@ -143,7 +144,7 @@ fun SessionResultScreen(
 
 @Composable
 fun SessionEmptyState(raceIsCompleted: Boolean) {
-    RDState(if (raceIsCompleted) "Results not published" else "Future session", if (raceIsCompleted) "The session has ended; classification has not been published yet." else "Results appear after this session takes place.")
+    RDState(if (raceIsCompleted) "Results not published" else "Future session", if (raceIsCompleted) "Results usually arrive about 75 min after the chequered flag." else "Results appear after this session takes place.")
 }
 
 /** Flat practice row: position, driver, best lap and gap to the fastest. */

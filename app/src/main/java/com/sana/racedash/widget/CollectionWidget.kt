@@ -123,11 +123,15 @@ internal fun CollectionContent(context: Context, kind: WidgetKind, data: WidgetS
             WidgetKind.FAVOURITE_DRIVER, WidgetKind.FAVOURITE_TEAM -> {
                 val isDriver = kind == WidgetKind.FAVOURITE_DRIVER
                 val current = if (isDriver) driver else team
-                val retired = if (current == null) {
+                val prior = if (current == null) {
                     if (isDriver) previous?.driver(selected) else previous?.team(selected)
                 } else null
-                Favourite(context, current ?: retired, kind, selected, data.season, c, small,
-                    priorSeason = previous?.season?.takeIf { retired != null })
+                val grid = if (isDriver) data.gridDriverIds else data.gridTeamIds
+                val priorSeason = previous?.season?.takeIf { prior != null }
+                val onGrid = grid.takeIf { it.isNotEmpty() && selected != null }?.let {
+                    selected in it || prior?.id in it || prior?.code in it
+                }
+                Favourite(context, current ?: prior, kind, selected, data.season, c, small, priorSeason, onGrid)
             }
             WidgetKind.CHAMPION -> Champion(champion, c, small)
             WidgetKind.DRIVER_TIMELINE -> Timeline(driver, data, c, small)
@@ -335,10 +339,18 @@ private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapsho
     Image(ImageProvider(logo), name + " logo", backing.padding(padding.dp), contentScale = ContentScale.Fit)
 }
 
-@Composable private fun ColumnScope.Favourite(context: Context, row: WidgetStanding?, kind: WidgetKind, selected: String?, season: Int, c: WidgetColors, small: Boolean, priorSeason: Int? = null) {
+@Composable private fun ColumnScope.Favourite(context: Context, row: WidgetStanding?, kind: WidgetKind, selected: String?, season: Int, c: WidgetColors, small: Boolean, priorSeason: Int? = null, onGrid: Boolean? = null) {
     val isDriver = kind == WidgetKind.FAVOURITE_DRIVER
     Heading(if (isDriver) "Favourite driver" else "Favourite team", season.toString(), c)
-    if (row == null) { Empty(if (selected == null) "Choose your ${if (isDriver) "driver" else "team"}" else "Not on the $season grid", "Hold widget → Configure to choose again.", c); return }
+    if (row == null) {
+        val title = when {
+            selected == null -> "Choose your ${if (isDriver) "driver" else "team"}"
+            onGrid == false -> "Not on the $season grid"
+            else -> "Standings unpublished"
+        }
+        Empty(title, "Hold widget → Configure to choose again.", c)
+        return
+    }
     Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
         if (LocalSize.current.width.value >= 300 && !small) {
             val artwork = if (isDriver) WidgetArtwork.portrait(context, row.id) else WidgetArtwork.logo(context, row.id)
@@ -369,7 +381,10 @@ private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapsho
         }
         Column(GlanceModifier.defaultWeight()) {
             Label(row.name, c.ink, if (small) 18 else 22, true, lines = if (small) 1 else 2)
-            if (priorSeason != null) Label("Not on the $season grid · $priorSeason stats", c.secondary, 11, lines = 2)
+            if (priorSeason != null) {
+                val status = if (onGrid == false) "Not on the $season grid" else "$season standings unpublished"
+                Label("$status · $priorSeason stats", c.secondary, 11, lines = 2)
+            }
             else Label(if (isDriver) row.team else row.drivers.joinToString(" / ").let {
                 if (it.isBlank()) "Roster unavailable" else "Season · $it"
             }, c.secondary, 11)

@@ -1,11 +1,18 @@
 package com.sana.racedash
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
 import com.sana.racedash.data.CareerProfile
 import com.sana.racedash.data.ProfileIdentity
 import com.sana.racedash.data.ProfileKind
@@ -14,8 +21,10 @@ import com.sana.racedash.ui.share.SeasonRecapShareCard
 import com.sana.racedash.ui.share.SharePreviewDialog
 import com.sana.racedash.ui.theme.RaceDashTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 class ProfileShareTest {
     @get:Rule val ui = createComposeRule()
@@ -55,6 +64,55 @@ class ProfileShareTest {
         }
         modes.forEach { ui.onNodeWithText(it, ignoreCase = true).assertIsDisplayed() }
         ui.onNodeWithContentDescription("RaceDash").assertIsDisplayed()
+    }
+
+    @Test fun exportsPersonalRecapWithOneMode() = exportPersonalRecap(1)
+    @Test fun exportsPersonalRecapWithTwoModes() = exportPersonalRecap(2)
+    @Test fun exportsPersonalRecapWithThreeModes() = exportPersonalRecap(3)
+    @Test fun exportsPersonalRecapWithFourModes() = exportPersonalRecap(4)
+
+    private fun exportPersonalRecap(count: Int) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val modes = listOf("Live", "Replay", "Highlights", "At the circuit").take(count)
+        val exports = File(context.cacheDir, "shared_images")
+        val evidence = File(context.getExternalFilesDir(null), "verification")
+        val label = InstrumentationRegistry.getArguments().getString("config") ?: "ready-2027"
+        val previous = exports.listFiles().orEmpty().map { it.name }.toSet()
+
+        ui.setContent {
+            RaceDashTheme {
+                SharePreviewDialog("ready-recap-$count", onDismiss = {}, fitCardWidth = true) {
+                    SeasonRecapShareCard(2026, 18, 23, 28, modes.map { it to 7 }, "Yas Marina Circuit")
+                }
+            }
+        }
+
+        modes.forEach { ui.onNodeWithText(it, ignoreCase = true).assertIsDisplayed() }
+        if (InstrumentationRegistry.getArguments().getString("visual") == "true") {
+            evidence.mkdirs()
+            val preview = ui.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
+            File(evidence, "$label-recap-preview-$count.png").outputStream().use {
+                preview.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        ui.onNodeWithText("Share").performClick()
+        var png: File? = null
+        ui.waitUntil(15_000) {
+            png = exports.listFiles()?.firstOrNull {
+                it.name.startsWith("ready-recap-${count}_") && it.name !in previous && it.length() > 0
+            }
+            png != null
+        }
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        assertNotNull(png)
+        val file = checkNotNull(png)
+        BitmapFactory.decodeFile(file.path, options)
+        assertEquals(1080, options.outWidth)
+        assertEquals(1350, options.outHeight)
+        evidence.mkdirs()
+        file.copyTo(File(evidence, "$label-recap-export-$count.png"), overwrite = true)
+        instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_BACK").close()
     }
 
     @Test fun driverShareActionIsLabelledAndInvokesCallback() = check(ProfileKind.DRIVER, "Share driver")

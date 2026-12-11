@@ -63,7 +63,7 @@ internal fun SeasonCompleteHome(
                 poles?.let { PillButton("Most poles · ${it.key}", onAwards, primary = false) }
                 mover?.let { PillButton("Biggest mover · ${it.driverName}", onAwards, primary = false) }
             }
-            if (share != null) PillButton("Share the season", { sharing = true })
+            if (share != null) PillButton("Share the season", { sharing = true }, accent = true)
         } else RDState("Championship pending", "The champions appear when final standings are published.")
         if (onRecap != null) PillButton("Your $year in review", onRecap, primary = false)
         RDLabel("Next season")

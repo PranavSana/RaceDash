@@ -2,6 +2,9 @@ package com.sana.racedash.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import android.content.Context
@@ -37,6 +40,9 @@ class HistoricalRepository internal constructor(
 ) {
     constructor(context: Context, seasonYear: () -> Int = { FirebaseRepository.FALLBACK_SEASON }) :
         this(OpenF1Client(disk = OpenF1DiskCache(File(context.applicationContext.filesDir, "openf1/v1"))), seasonYear)
+
+    private val winners = MutableStateFlow<Map<Int, String>>(emptyMap())
+    internal val loadedWinners = winners.asStateFlow()
 
     internal suspend fun cachedWinner(session: Int): String? {
         val result = client.cached("session_result?session_key=$session")
@@ -88,14 +94,14 @@ class HistoricalRepository internal constructor(
     /** Classification for any session type: race/sprint (gap, laps down), qualifying (best time, gap to pole), practice (best lap, gap). */
     suspend fun results(session: HistSession, refresh: Boolean = false): List<HistRow> {
         val durable = session.start.take(4).toIntOrNull()?.let { it < seasonYear() } == true
-        return client.validatedBatch(durable) { fetch ->
+        val (classification, winner) = client.validatedBatch(durable) { fetch ->
             val d = drivers(fetch("drivers?session_key=${session.key}", refresh))
             val rows = fetch("session_result?session_key=${session.key}", refresh).objects()
             val winnerLaps = rows.firstOrNull { it.optInt("position", 0) == 1 }?.optInt("number_of_laps") ?: 0
             val isQuali = session.name.contains("Qualifying")
             val isPractice = session.name.startsWith("Practice")
             var next = (rows.mapNotNull { it.optInt("position", 0).takeIf { p -> p > 0 } }.maxOrNull() ?: 0) + 1
-            rows.sortedBy { r -> r.optInt("position", 0).let { if (it > 0) it else Int.MAX_VALUE } }.map { r ->
+            val classification = rows.sortedBy { r -> r.optInt("position", 0).let { if (it > 0) it else Int.MAX_VALUE } }.map { r ->
                 val driver = d[r.optInt("driver_number")] ?: Driver("#${r.optInt("driver_number")}", "Driver ${r.optInt("driver_number")}", "")
                 val pos = r.optInt("position", 0).takeIf { it > 0 } ?: next++
                 val status = when { r.optBoolean("dsq") -> "DSQ"; r.optBoolean("dns") -> "DNS"; r.optBoolean("dnf") -> "DNF"; else -> "" }
@@ -117,9 +123,23 @@ class HistoricalRepository internal constructor(
                     }
                 }
                 val pts = r.optDouble("points", 0.0)
-                HistRow(pos, driver.code, driver.name, driver.team, primary, secondary, if (pts > 0) "${pts.toInt()} pts" else "")
+                val laps = r.optInt("number_of_laps", -1)
+                val note = when {
+                    isPractice && laps >= 0 -> if (laps == 1) "1 lap" else "$laps laps"
+                    pts > 0 -> "${pts.toInt()} pts"
+                    else -> ""
+                }
+                HistRow(pos, driver.code, driver.name, driver.team, primary, secondary, note)
             }
+            val winner = rows.firstOrNull { it.optInt("position") == 1 }
+                ?.let { d[it.optInt("driver_number")]?.code }
+                ?.takeIf { it.isNotBlank() }
+            classification to winner
         }
+        if (session.name == "Race" && winner != null) {
+            winners.update { it + (session.key to winner) }
+        }
+        return classification
     }
 
     suspend fun championship(year: Int, races: List<CatalogRace>, refresh: Boolean = false): SeasonChampionship {

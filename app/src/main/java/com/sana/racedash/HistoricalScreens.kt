@@ -59,7 +59,11 @@ fun HistoricalRaceScreen(repository: HistoricalRepository, meetingKey: Int, titl
         RDDisplay(title, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), size = 28)
         if (catalogRace != null) {
             RDLabel("Round ${catalogRace.round} · ${catalogRace.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))}", Modifier.padding(horizontal = 16.dp))
-            Caption(listOf(catalogRace.circuit.name, catalogRace.circuit.location, catalogRace.circuit.country).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = 3)
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                CatalogCircuitThumbnail(catalogRace, Modifier.size(48.dp), allowEraPlate = false)
+                Caption(listOf(catalogRace.circuit.name, catalogRace.circuit.location, catalogRace.circuit.country)
+                    .filter { it.isNotBlank() }.joinToString(" · "), Modifier.weight(1f).padding(start = 10.dp), maxLines = 3)
+            }
         }
         if (onCircuit != null) PillButton("Circuit history", onCircuit, Modifier.padding(horizontal = 16.dp), primary = false)
         if (trackingActions != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { trackingActions() }
@@ -94,13 +98,17 @@ fun HistoricalRaceScreen(repository: HistoricalRepository, meetingKey: Int, titl
             Spacer(Modifier.height(8.dp))
             Loaded(selected.key, { refresh -> repository.results(selected, refresh) }) { rows ->
                 RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) {
-                    val qualifying = if (selected.name == "Qualifying" && loadTelemetry != null) {
+                    val sessionAnalytics = if (loadTelemetry != null &&
+                        (selected.name == "Qualifying" || selected.name.startsWith("Practice"))) {
                         val flow = remember(meetingKey) { loadTelemetry() }
                         val state by flow.collectAsState(initial = Result.Loading)
-                        (state as? Result.Success)?.data?.qualifying
+                        (state as? Result.Success)?.data
                     } else null
+                    val qualifying = sessionAnalytics?.qualifying?.takeIf { selected.name == "Qualifying" }
+                    val practice = sessionAnalytics?.practicePace?.takeIf { it.session == selected.name }
                     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                         qualifying?.let { analysis -> item { QualifyingDeepDive(analysis) } }
+                        practice?.let { pace -> item { PracticePaceCard(pace) } }
                         if (rows.isEmpty()) item { Caption("No results for this session", modifier = Modifier.padding(ScreenPadding)) }
                         items(rows, key = { "${selected.key}-${it.position}-${it.code}" }) { r ->
                             Column {
@@ -110,6 +118,10 @@ fun HistoricalRaceScreen(repository: HistoricalRepository, meetingKey: Int, titl
                                     Column(Modifier.weight(1f)) {
                                         ResultDriverIdentity(r.code, r.name, getTeamColor(r.team))
                                         Caption(listOf(r.team, r.note).filter { it.isNotBlank() }.joinToString(" · "))
+                                        val deleted = qualifying?.events.orEmpty().count {
+                                            it.kind == "lapDeletion" && it.driverCode == r.code
+                                        }
+                                        if (deleted > 0) Caption(plural(deleted, "lap deleted", "laps deleted"))
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(r.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)

@@ -53,6 +53,13 @@ class RaceCatalogViewModel(
                     emit(Result.Success(repository.season(request.season, request.refresh)))
                 }
             }.catch { emit(Result.Error("Couldn’t load this season. Check your connection and try again.")) }
+        }.combine(repository.historical.loadedWinners) { state, winners ->
+            if (state is Result.Success && winners.isNotEmpty()) {
+                Result.Success(state.data.copy(races = state.data.races.map { race ->
+                    val winner = winners[race.raceSessionKey]
+                    if (race.source == RaceCatalogSource.OPENF1 && winner != null) race.copy(winnerCode = winner) else race
+                }))
+            } else state
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     val championship: StateFlow<Result<SeasonChampionship>> = championshipStates(calendar, selected, championshipRetry, repository::championship)

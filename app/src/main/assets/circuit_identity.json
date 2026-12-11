@@ -21,5 +21,8 @@
   {"ref": "interlagos", "openf1CircuitKey": 14, "outlineEras": [{"from": 1990, "to": 9999, "outlineKey": "Interlagos"}]},
   {"ref": "las_vegas", "openf1CircuitKey": 152, "outlineEras": [{"from": 2023, "to": 9999, "outlineKey": "Las Vegas"}]},
   {"ref": "losail", "openf1CircuitKey": 150, "outlineEras": [{"from": 2021, "to": 9999, "outlineKey": "Lusail"}]},
-  {"ref": "yas_marina", "openf1CircuitKey": 70, "outlineEras": [{"from": 2021, "to": 9999, "outlineKey": "Yas Marina Circuit"}]}
+  {"ref": "yas_marina", "openf1CircuitKey": 70, "outlineEras": [{"from": 2021, "to": 9999, "outlineKey": "Yas Marina Circuit"}]},
+  {"ref": "bahrain", "openf1CircuitKey": 63, "outlineEras": [{"from": 2021, "to": 9999, "outlineKey": "Sakhir"}]},
+  {"ref": "jeddah", "openf1CircuitKey": 149, "outlineEras": [{"from": 2023, "to": 9999, "outlineKey": "Jeddah"}]},
+  {"ref": "imola", "openf1CircuitKey": 6, "outlineEras": [{"from": 2020, "to": 9999, "outlineKey": "Imola"}]}
 ]

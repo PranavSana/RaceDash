@@ -62,11 +62,28 @@ class ReadyFor2027NavigationTest {
         }
     }
 
+    @Test fun captureVisualShell() {
+        assumeTrue(arguments.getString("visual") == "true")
+        waitText("2026 World Champion")
+        CommunityNavigationTest.captureScreen("shell-home")
+        for (tab in listOf("Races", "Drivers", "Teams", "Community")) {
+            ui.onAllNodesWithText(tab).onLast().performClick()
+            when (tab) {
+                "Races" -> waitText("2026 Season")
+                "Drivers" -> waitText("Drivers' championship")
+                "Teams" -> waitText("Constructors' championship")
+                "Community" -> waitText("Discover")
+            }
+            CommunityNavigationTest.captureScreen("shell-${tab.lowercase()}")
+        }
+    }
+
     @Test fun archiveRoundUsesSharedTelemetryParser() {
         assumeTrue(arguments.getString("year") == "2026")
         val live = (context.applicationContext as RaceDashApplication).raceData
         runBlocking {
-            val state = withTimeout(20_000) { live.telemetry(2025, 1).first { it is Result.Success } }
+            val state = withTimeout(45_000) { live.telemetry(2025, 1).first { it !is Result.Loading } }
+            assertTrue("Archive telemetry returned $state", state is Result.Success)
             val telemetry = (state as Result.Success).data
             assertTrue(telemetry.lapTimes.isNotEmpty())
             assertTrue(telemetry.gapToLeader.isNotEmpty())

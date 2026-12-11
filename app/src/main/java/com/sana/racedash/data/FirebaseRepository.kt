@@ -494,6 +494,9 @@ class FirebaseRepository private constructor(
         awaitClose { ref.removeEventListener(listener) }
     }
 
+    private fun DataSnapshot.roundColumn(index: Int, name: String): DataSnapshot =
+        if (hasChild(name)) child(name) else child(index.toString())
+
     private fun parseRound(roundSnap: DataSnapshot): RoundResults {
         val raceResults = roundSnap.child("raceResults").children.mapNotNull { parseRaceResult(it) }
 
@@ -537,15 +540,15 @@ class FirebaseRepository private constructor(
                 val drivers = championshipSwingSnap.child("drivers").children.mapNotNull { d ->
                     try {
                         ChampionshipSwingEntry(
-                            driverCode    = d.child("driverCode").getValue(String::class.java) ?: "",
-                            driverName    = d.child("driverName").getValue(String::class.java) ?: "",
-                            team          = d.child("team").getValue(String::class.java) ?: "",
-                            pointsStart   = d.child("pointsStart").getValue(Double::class.java) ?: 0.0,
-                            pointsCurrent = d.child("pointsCurrent").getValue(Double::class.java) ?: 0.0,
-                            pointsGained  = d.child("pointsGained").getValue(Double::class.java) ?: 0.0,
-                            hasSnapshot = d.child("pointsCurrent").getValue(Double::class.java)?.isFinite() == true,
-                            hasPointsGain = d.child("pointsStart").getValue(Double::class.java)?.isFinite() == true &&
-                                d.child("pointsGained").getValue(Double::class.java)?.isFinite() == true
+                            driverCode    = d.roundColumn(0, "driverCode").getValue(String::class.java) ?: "",
+                            driverName    = d.roundColumn(1, "driverName").getValue(String::class.java) ?: "",
+                            team          = d.roundColumn(2, "team").getValue(String::class.java) ?: "",
+                            pointsStart   = d.roundColumn(3, "pointsStart").getValue(Double::class.java) ?: 0.0,
+                            pointsCurrent = d.roundColumn(4, "pointsCurrent").getValue(Double::class.java) ?: 0.0,
+                            pointsGained  = d.roundColumn(5, "pointsGained").getValue(Double::class.java) ?: 0.0,
+                            hasSnapshot = d.roundColumn(4, "pointsCurrent").getValue(Double::class.java)?.isFinite() == true,
+                            hasPointsGain = d.roundColumn(3, "pointsStart").getValue(Double::class.java)?.isFinite() == true &&
+                                d.roundColumn(5, "pointsGained").getValue(Double::class.java)?.isFinite() == true
                         )
                     } catch (e: Exception) { null }
                 }
@@ -561,13 +564,13 @@ class FirebaseRepository private constructor(
             practiceResults    = roundSnap.child("practiceResults").children.associate { fp ->
                 (fp.key ?: "") to fp.children.map { r ->
                     PracticeResult(
-                        position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
-                        driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
-                        driverName = r.child("driverName").getValue(String::class.java) ?: "",
-                        team       = r.child("team").getValue(String::class.java) ?: "",
-                        time       = r.child("time").getValue(String::class.java) ?: "",
-                        gap        = r.child("gap").getValue(String::class.java) ?: "",
-                        laps       = r.child("laps").getValue(Long::class.java)?.toInt() ?: 0
+                        position   = r.roundColumn(0, "position").getValue(Long::class.java)?.toInt() ?: 0,
+                        driverCode = r.roundColumn(1, "driverCode").getValue(String::class.java) ?: "",
+                        driverName = r.roundColumn(2, "driverName").getValue(String::class.java) ?: "",
+                        team       = r.roundColumn(3, "team").getValue(String::class.java) ?: "",
+                        time       = r.roundColumn(4, "time").getValue(String::class.java) ?: "",
+                        gap        = r.roundColumn(5, "gap").getValue(String::class.java) ?: "",
+                        laps       = r.roundColumn(6, "laps").getValue(Long::class.java)?.toInt() ?: 0
                     )
                 }
             },

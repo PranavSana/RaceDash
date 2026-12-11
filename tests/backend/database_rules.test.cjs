@@ -26,7 +26,7 @@ test("public RTDB paths, archive boundaries and denied client writes", async () 
         meta: { activeSeason: { year: 2027 } },
         season_2026: { live_data: { calendar: [{ round: 1 }] }, bff_meta: { final: true, roundMap: { 1: 1 } } },
         season_2027: { live_data: { lastUpdated: "2027-02-15T10:00:00" } },
-        archive: { 2024: { telemetryByRound: { 1: { meetingKey: 1 } } } },
+        archive: { 2024: { wetRaces: { 1: true }, telemetryByRound: { 1: { meetingKey: 1 } } } },
         bff_meta: { lock: { owner: "job", expiresAt: 1 } },
     } })
     assert.equal(setup.status, 200)
@@ -40,15 +40,19 @@ test("public RTDB paths, archive boundaries and denied client writes", async () 
     assert.ok(idToken)
 
     for (const path of ["meta/activeSeason", "season_2026/live_data/calendar", "season_2026/bff_meta/final",
-        "season_2027/live_data", "archive/2024/telemetryByRound/1"]) {
+        "season_2027/live_data", "archive/2024/telemetryByRound/1", "archive/2024/wetRaces"]) {
         assert.equal((await request(path)).status, 200, path)
         for (const token of [undefined, idToken]) {
             assert.equal((await request(path, { method: "PUT", value: "tampered", token })).status, 401, `${path} (${token ? "signed in" : "guest"})`)
         }
     }
 
+    const wetRaces = await request("archive/2024/wetRaces")
+    const wetIndex = await wetRaces.json()
+    assert.equal(wetIndex[1], true)
+
     for (const path of ["", "archive/2024/telemetryByRound", "bff_meta/lock", "season_2026",
-        "season_2026/bff_meta/roundMap", "private/live_data", "archive/foo/telemetryByRound/1"]) {
+        "season_2026/bff_meta/roundMap", "private/live_data", "archive/foo/telemetryByRound/1", "archive/foo/wetRaces"]) {
         assert.equal((await request(path)).status, 401, path)
     }
 })
