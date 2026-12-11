@@ -64,7 +64,7 @@ class SeasonChampionshipLayoutTest {
         assertTrue(champion.bottom <= standings.top)
         CommunityNavigationTest.captureScreen("season-completed")
         tab("Drivers").assertIsSelected().assertHeightIsAtLeast(48.dp)
-        scrollTo(hasText("RACE CALENDAR"))
+        scrollTo(hasText("1 / 1 rounds complete"))
         ui.onNodeWithText("1 / 1 rounds complete").assertIsDisplayed()
         ui.onNodeWithText("Season progress", ignoreCase = true).assertDoesNotExist()
     }
@@ -144,8 +144,10 @@ class SeasonChampionshipLayoutTest {
             scrollTo(hasText("Constructors") and tabRole); tab("Constructors").performClick()
             scrollTo(hasTestTag("standing-constructors-${standings.constructorChampion!!.id}"))
             CommunityNavigationTest.captureScreen("archive-$year-constructors")
-            scrollTo(hasText("RACE CALENDAR"))
-            ui.onNodeWithText("${data.getValue(year).first.races.size} / ${data.getValue(year).first.races.size} rounds complete").assertIsDisplayed()
+            val rounds = data.getValue(year).first.races.size
+            val progress = "$rounds / $rounds rounds complete"
+            scrollTo(hasText(progress))
+            ui.onNodeWithText(progress).assertIsDisplayed()
             CommunityNavigationTest.captureScreen("archive-$year-calendar")
         }
     }

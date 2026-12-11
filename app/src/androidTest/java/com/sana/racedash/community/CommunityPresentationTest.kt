@@ -273,9 +273,9 @@ class CommunityPresentationTest {
 
     @Test fun blockedAuthorPlaceholderKeepsTheRealThreadExpandable() {
         val store = com.google.firebase.firestore.FirebaseFirestore.getInstance()
-        val reviews = com.google.android.gms.tasks.Tasks.await(store.collection("communityRaces").document("2022-01-gp").collection("reviews").whereEqualTo("commentCount", 33).get())
-        val review = reviews.documents.single()
-        val root = com.google.android.gms.tasks.Tasks.await(review.reference.collection("comments").document("root-comment").get())
+        val review = store.collection("communityRaces").document("2022-01-gp")
+            .collection("reviews").document("blocked-ui-review")
+        val root = com.google.android.gms.tasks.Tasks.await(review.collection("comments").document("root-comment").get())
         val model = AccountViewModel()
         val discussion = DiscussionViewModel("2022-01-gp", review.id)
         ui.setContent { FixtureTheme { ReviewDiscussionScreen(discussion, model, {}) } }
