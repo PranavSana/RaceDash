@@ -129,8 +129,29 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
             item { RDLabel("After round ${races.count { it.status == SessionStatus.COMPLETED }} of ${races.size}"); RDDisplay("Standings", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
             item {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val compact = maxWidth < 360.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+                    val compact = maxWidth < 360.dp
+                    if (largeText) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            live.take(3).forEach { standing ->
+                                val driver = identity(standing)
+                                RDCard(Modifier.fillMaxWidth().clickable { onDriverClick(driver) }) {
+                                    Row(Modifier.fillMaxWidth().padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        RDPortrait(profiles[standing.driverCode]?.headshots.orEmpty(), standing.driverCode,
+                                            driver.teamColor, Modifier.size(56.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("P${standing.position} · ${standing.lastName}", color = RD.ink,
+                                                fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                            Caption(standing.constructorName, maxLines = 3)
+                                            Caption("${formatTeamPoints(standing.points)} pts")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOfNotNull(live.getOrNull(1), live.getOrNull(0), live.getOrNull(2)).forEach { d ->
                             val driver = identity(d)
                             RDCard(Modifier.weight(if (d.position == 1) 1.15f else 1f).clickable { onDriverClick(driver) }) {

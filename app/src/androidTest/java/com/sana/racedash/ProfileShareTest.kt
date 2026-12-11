@@ -1,13 +1,14 @@
 package com.sana.racedash
 
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -21,7 +22,6 @@ import com.sana.racedash.ui.share.SeasonRecapShareCard
 import com.sana.racedash.ui.share.SharePreviewDialog
 import com.sana.racedash.ui.theme.RaceDashTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -91,28 +91,31 @@ class ProfileShareTest {
         modes.forEach { ui.onNodeWithText(it, ignoreCase = true).assertIsDisplayed() }
         if (InstrumentationRegistry.getArguments().getString("visual") == "true") {
             evidence.mkdirs()
-            val preview = ui.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
+            val preview = ui.onNode(isDialog(), useUnmergedTree = true).captureToImage().asAndroidBitmap()
             File(evidence, "$label-recap-preview-$count.png").outputStream().use {
                 preview.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
         }
-        ui.onNodeWithText("Share").performClick()
-        var png: File? = null
-        ui.waitUntil(15_000) {
-            png = exports.listFiles()?.firstOrNull {
-                it.name.startsWith("ready-recap-${count}_") && it.name !in previous && it.length() > 0
+        val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
+        try {
+            ui.onNodeWithText("Share").performClick()
+            var png: File? = null
+            ui.waitUntil(15_000) {
+                png = exports.listFiles()?.firstOrNull {
+                    it.name.startsWith("ready-recap-${count}_") && it.name !in previous && it.length() > 0
+                }
+                png != null && chooser.hits > 0
             }
-            png != null
+            val file = checkNotNull(png)
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, options)
+            assertEquals(1080, options.outWidth)
+            assertEquals(1350, options.outHeight)
+            evidence.mkdirs()
+            file.copyTo(File(evidence, "$label-recap-export-$count.png"), overwrite = true)
+        } finally {
+            instrumentation.removeMonitor(chooser)
         }
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        assertNotNull(png)
-        val file = checkNotNull(png)
-        BitmapFactory.decodeFile(file.path, options)
-        assertEquals(1080, options.outWidth)
-        assertEquals(1350, options.outHeight)
-        evidence.mkdirs()
-        file.copyTo(File(evidence, "$label-recap-export-$count.png"), overwrite = true)
-        instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_BACK").close()
     }
 
     @Test fun driverShareActionIsLabelledAndInvokesCallback() = check(ProfileKind.DRIVER, "Share driver")

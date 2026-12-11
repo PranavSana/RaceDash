@@ -81,14 +81,17 @@ fun Caption(text: String, modifier: Modifier = Modifier, color: Color = Material
  * [selected] == null is a plain action (Click); non-null makes it a selector (Tick, silent when already selected).
  */
 @Composable
-fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, accent: Boolean = false, horizontalPadding: Dp = 20.dp, selected: Boolean? = null) {
+fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, accent: Boolean = false, horizontalPadding: Dp = 20.dp, selected: Boolean? = null, wrapText: Boolean = false) {
     val tap = if (selected == null) rememberHapticClick(onClick = onClick) else rememberHapticSelect(selected, onClick)
     val bg = when { accent -> AccentRed; primary -> MaterialTheme.colorScheme.onBackground; else -> MaterialTheme.colorScheme.surfaceVariant }
     val fg = when { accent -> Color.White; primary -> MaterialTheme.colorScheme.background; else -> MaterialTheme.colorScheme.onSurface }
     Box(
         modifier.heightIn(min = 48.dp).clip48(bg).clickable(onClick = tap).padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
-    ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg, maxLines = 1, softWrap = false) }
+    ) {
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg,
+            maxLines = if (wrapText) 2 else 1, softWrap = wrapText, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 private fun Modifier.clip48(bg: Color) = this.then(

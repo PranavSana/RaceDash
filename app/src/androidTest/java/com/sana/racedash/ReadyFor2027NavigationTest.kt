@@ -1,5 +1,7 @@
 package com.sana.racedash
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -12,6 +14,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 class ReadyFor2027NavigationTest {
     companion object {
@@ -22,8 +25,10 @@ class ReadyFor2027NavigationTest {
     private val arguments get() = InstrumentationRegistry.getArguments()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun waitText(text: String) {
-        ui.waitUntil(25_000) { ui.onAllNodesWithText(text, ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitText(text: String, substring: Boolean = false) {
+        ui.waitUntil(25_000) {
+            ui.onAllNodesWithText(text, substring = substring, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test fun seasonCompleteAndSignedOutHold() {
@@ -76,6 +81,46 @@ class ReadyFor2027NavigationTest {
             }
             CommunityNavigationTest.captureScreen("shell-${tab.lowercase()}")
         }
+    }
+
+    @Test fun switchesAnOpenHomeToTheNewSeason() {
+        assumeTrue(arguments.getString("liveRollover") == "true")
+        waitText("2026 World Champion")
+        CommunityNavigationTest.captureScreen("live-before-rollover")
+        val ready = File(context.getExternalFilesDir(null), "verification/rollover-ready")
+        try {
+            ready.parentFile?.mkdirs()
+            ready.writeText("2026")
+            waitText("Pre-season testing")
+            ui.onNodeWithText("QA1", substring = true).assertExists()
+            CommunityNavigationTest.captureScreen("live-after-rollover")
+            ui.onAllNodesWithText("Races").onLast().performClick()
+            waitText("2027 Season")
+            waitText("Cancelled", substring = true)
+            CommunityNavigationTest.captureScreen("live-2027-calendar")
+        } finally {
+            ready.delete()
+        }
+    }
+
+    @Test fun rendersHistoricalGapAndPenaltyCards() {
+        val race = arguments.getString("archiveRace")
+        assumeTrue(race != null)
+        ui.runOnIdle {
+            val activity = ui.activity
+            activity.startActivity(Intent(activity, MainActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                data = Uri.parse("racedash://race/$race")
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            })
+        }
+        waitText("Historical results")
+        ui.onNodeWithText("Telemetry").performClick()
+        waitText("Gap to leader")
+        CommunityNavigationTest.captureScreen("$race-gap-to-leader")
+        ui.onNodeWithText("Timeline").performClick()
+        waitText("Penalties and track limits")
+        CommunityNavigationTest.captureScreen("$race-penalty-digest")
     }
 
     @Test fun archiveRoundUsesSharedTelemetryParser() {

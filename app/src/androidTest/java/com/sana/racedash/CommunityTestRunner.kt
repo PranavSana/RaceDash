@@ -23,10 +23,7 @@ open class CommunityTestRunner : AndroidJUnitRunner() {
 
     override fun onStart() {
         if (options.getString("persistentRtdb") == "true") {
-            FirebaseDatabase.getInstance().apply {
-                setPersistenceEnabled(true)
-                if (options.getString("offlineRtdb") == "true") goOffline()
-            }
+            FirebaseDatabase.getInstance().setPersistenceEnabled(true)
         }
         val automation = if (options.getString("native") == "true")
             getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) else uiAutomation

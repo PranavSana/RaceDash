@@ -78,7 +78,9 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() -> Uni
         Row(Modifier.weight(1f).heightIn(min = 48.dp)
             .then(if (onTitleClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Choose season", onClick = rememberHapticClick(RDHaptic.Tick, onTitleClick)) else Modifier)
             .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f, fill = false), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+            Text(title, Modifier.weight(1f, fill = false), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                color = RD.ink, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
             if (onTitleClick != null) Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 6.dp).size(16.dp), tint = RD.secondary)
         }
         if (onShare != null) {

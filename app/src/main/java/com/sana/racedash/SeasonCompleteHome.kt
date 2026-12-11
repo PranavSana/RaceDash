@@ -61,7 +61,7 @@ internal fun SeasonCompleteHome(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 wins?.let { PillButton("Most wins · ${it.key}", onAwards, primary = false) }
                 poles?.let { PillButton("Most poles · ${it.key}", onAwards, primary = false) }
-                mover?.let { PillButton("Biggest mover · ${it.driverName}", onAwards, primary = false) }
+                mover?.let { PillButton("Biggest mover · ${it.driverName}", onAwards, primary = false, wrapText = true) }
             }
             if (share != null) PillButton("Share the season", { sharing = true }, accent = true)
         } else RDState("Championship pending", "The champions appear when final standings are published.")
