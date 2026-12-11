@@ -44,11 +44,13 @@ open class CollectionWidget(val kind: WidgetKind) : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = WidgetData.read(context)
         val settings = SettingsPreferences(context).settings.first()
+        val previous = WidgetData.readPrior(context)
         val systemDark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val colors = WidgetColors(settings.themeMode.resolve(systemDark), system = settings.themeMode == ThemeMode.SYSTEM)
         val fontScale = context.resources.configuration.fontScale
         provideContent {
-            CollectionContent(context, kind, snapshot, selectionForWidget(currentState<Preferences>(), kind), colors, fontScale)
+            CollectionContent(context, kind, snapshot, selectionForWidget(currentState<Preferences>(), kind), colors, fontScale,
+                resultsHeld = settings.heldRace() != null, previous = previous)
         }
     }
 }
@@ -90,7 +92,7 @@ private fun WidgetSnapshot.driver(selected: String?) = drivers.find { it.id == s
 private fun WidgetSnapshot.team(selected: String?) = teams.find { it.id == selected || mapConstructorId(it.name) == selected }
 
 @Composable
-internal fun CollectionContent(context: Context, kind: WidgetKind, data: WidgetSnapshot, selected: String?, c: WidgetColors, fontScale: Float, preview: Boolean = false) {
+internal fun CollectionContent(context: Context, kind: WidgetKind, data: WidgetSnapshot, selected: String?, c: WidgetColors, fontScale: Float, preview: Boolean = false, resultsHeld: Boolean = false, previous: WidgetSnapshot? = null) {
     val size = LocalSize.current
     val now = System.currentTimeMillis()
     val small = size.height.value < 155 * fontScale
@@ -103,7 +105,12 @@ internal fun CollectionContent(context: Context, kind: WidgetKind, data: WidgetS
     CompositionLocalProvider(LocalWidgetColors provides c) {
     Column(GlanceModifier.fillMaxSize().background(c.provider(c.surface)).cornerRadius(22.dp)
         .clickable(action).padding(if (small) 10.dp else if (narrow) 12.dp else 15.dp)) {
-        if (data.races.isEmpty() && kind in listOf(WidgetKind.NEXT_RACE, WidgetKind.COUNTDOWN, WidgetKind.WEEKEND_SCHEDULE)) {
+        val resultWidgets = setOf(WidgetKind.LAST_SESSION, WidgetKind.WDC_COMPACT, WidgetKind.WCC_COMPACT,
+            WidgetKind.DRIVERS_STANDINGS, WidgetKind.TEAMS_STANDINGS, WidgetKind.FAVOURITE_DRIVER,
+            WidgetKind.FAVOURITE_TEAM, WidgetKind.DRIVER_TIMELINE, WidgetKind.TEAM_MINI)
+        if (resultsHeld && kind in resultWidgets) {
+            Empty("Results held", "Open RaceDash to reveal", c)
+        } else if (data.races.isEmpty() && kind in listOf(WidgetKind.NEXT_RACE, WidgetKind.COUNTDOWN, WidgetKind.WEEKEND_SCHEDULE)) {
             if (!small) Heading(kind.title, data.season.toString(), c)
             Empty("Calendar unavailable", "Open RaceDash to refresh the published calendar.", c)
         } else when (kind) {
@@ -113,15 +120,21 @@ internal fun CollectionContent(context: Context, kind: WidgetKind, data: WidgetS
             WidgetKind.NEXT_RACE -> NextRace(context, race, data.season, now, c, size.height.value < 95 * fontScale)
             WidgetKind.COUNTDOWN -> RaceCountdown(context, race, selected, data.season, now, c, small, fontScale)
             WidgetKind.WEEKEND_SCHEDULE -> Weekend(context, race, data.season, now, c, fontScale)
-            WidgetKind.FAVOURITE_DRIVER, WidgetKind.FAVOURITE_TEAM ->
-                Favourite(context, if (kind == WidgetKind.FAVOURITE_DRIVER) driver else team, kind, selected, data.season, c, small)
+            WidgetKind.FAVOURITE_DRIVER, WidgetKind.FAVOURITE_TEAM -> {
+                val isDriver = kind == WidgetKind.FAVOURITE_DRIVER
+                val current = if (isDriver) driver else team
+                val retired = if (current == null) {
+                    if (isDriver) previous?.driver(selected) else previous?.team(selected)
+                } else null
+                Favourite(context, current ?: retired, kind, selected, data.season, c, small,
+                    priorSeason = previous?.season?.takeIf { retired != null })
+            }
             WidgetKind.CHAMPION -> Champion(champion, c, small)
             WidgetKind.DRIVER_TIMELINE -> Timeline(driver, data, c, small)
             WidgetKind.LAST_SESSION -> LastSession(data, c, fontScale)
             WidgetKind.SEASON_PROGRESS -> SeasonProgress(data, c, small)
-            WidgetKind.NEWS -> News(c)
         }
-        if (!small && data.updatedAt > 0 && kind !in listOf(WidgetKind.CHAMPION, WidgetKind.NEWS)) {
+        if (!small && data.updatedAt > 0 && kind != WidgetKind.CHAMPION) {
             if (kind in listOf(WidgetKind.WCC_COMPACT, WidgetKind.WDC_COMPACT, WidgetKind.DRIVERS_STANDINGS,
                     WidgetKind.TEAMS_STANDINGS, WidgetKind.LAST_SESSION, WidgetKind.SEASON_PROGRESS)) {
                 Spacer(GlanceModifier.defaultWeight())
@@ -322,10 +335,10 @@ private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapsho
     Image(ImageProvider(logo), name + " logo", backing.padding(padding.dp), contentScale = ContentScale.Fit)
 }
 
-@Composable private fun ColumnScope.Favourite(context: Context, row: WidgetStanding?, kind: WidgetKind, selected: String?, season: Int, c: WidgetColors, small: Boolean) {
+@Composable private fun ColumnScope.Favourite(context: Context, row: WidgetStanding?, kind: WidgetKind, selected: String?, season: Int, c: WidgetColors, small: Boolean, priorSeason: Int? = null) {
     val isDriver = kind == WidgetKind.FAVOURITE_DRIVER
     Heading(if (isDriver) "Favourite driver" else "Favourite team", season.toString(), c)
-    if (row == null) { Empty(if (selected == null) "Choose your ${if (isDriver) "driver" else "team"}" else "Selection unavailable this season", "Hold widget → Configure to choose a current competitor.", c); return }
+    if (row == null) { Empty(if (selected == null) "Choose your ${if (isDriver) "driver" else "team"}" else "Not on the $season grid", "Hold widget → Configure to choose again.", c); return }
     Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
         if (LocalSize.current.width.value >= 300 && !small) {
             val artwork = if (isDriver) WidgetArtwork.portrait(context, row.id) else WidgetArtwork.logo(context, row.id)
@@ -335,11 +348,12 @@ private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapsho
                 val color = getTeamColorById(mapConstructorId(row.team))
                 val initials = row.code.ifBlank { row.name }.take(3).uppercase()
                 Box(GlanceModifier.width(100.dp).fillMaxHeight().cornerRadius(14.dp), contentAlignment = Alignment.Center) {
-                    Image(ImageProvider(TeamCarbonPlate), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    if (!c.light) Image(ImageProvider(TeamCarbonPlate), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    else Box(GlanceModifier.fillMaxSize().background(c.provider(c.panel))) {}
                     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         Box(GlanceModifier.width(4.dp).fillMaxHeight().background(color)) {}
                         Text(initials, GlanceModifier.defaultWeight(), style = TextStyle(
-                            color = ColorProvider(Color.White), fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            color = c.provider(if (c.light) c.ink else Color.White), fontSize = 22.sp, fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center), maxLines = 1)
                     }
                 }
@@ -355,7 +369,10 @@ private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapsho
         }
         Column(GlanceModifier.defaultWeight()) {
             Label(row.name, c.ink, if (small) 18 else 22, true, lines = if (small) 1 else 2)
-            Label(if (isDriver) row.team else row.drivers.joinToString(" / ").let { if (it.isBlank()) "Roster unavailable" else "Season · $it" }, c.secondary, 11)
+            if (priorSeason != null) Label("Not on the $season grid · $priorSeason stats", c.secondary, 11, lines = 2)
+            else Label(if (isDriver) row.team else row.drivers.joinToString(" / ").let {
+                if (it.isBlank()) "Roster unavailable" else "Season · $it"
+            }, c.secondary, 11)
             Spacer(GlanceModifier.height(if (small) 4.dp else 10.dp))
             if (small) Label("${row.rank?.let { "P$it" } ?: "—"} · ${widgetPoints(row.points)} pts", c.ink, 18, true)
             else Row(GlanceModifier.fillMaxWidth()) {
@@ -444,13 +461,4 @@ private fun widgetAction(context: Context, kind: WidgetKind, data: WidgetSnapsho
     Image(ImageProvider(WidgetArtwork.progress(races.map { it.status == SessionStatus.COMPLETED }, c.accent, c.light)),
         "$done of ${races.size} non-cancelled championship rounds completed", GlanceModifier.fillMaxWidth().height(if (small) 16.dp else 34.dp), contentScale = ContentScale.FillBounds)
     if (!small) Label("Published completed status · cancelled rounds excluded", c.secondary, 10, lines = 2)
-}
-
-@Composable private fun ColumnScope.News(c: WidgetColors) {
-    Heading("F1 News", "RACEDASH", c)
-    Column(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-        Label("Feed unavailable", c.ink, 18, true)
-        Spacer(GlanceModifier.height(6.dp))
-        Label("No licensed headline feed is connected.", c.secondary, 12, lines = 2)
-    }
 }

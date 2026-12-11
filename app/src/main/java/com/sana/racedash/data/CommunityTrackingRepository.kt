@@ -49,6 +49,19 @@ internal class CommunityTrackingRepository(
         )
     }
 
+    suspend fun queuedForNotification(uid: String, raceId: String): Boolean {
+        check(signedInUid() == uid)
+        val reference = account(uid).collection("watchLater").document(raceId)
+        val local = try {
+            reference.get(Source.CACHE).await()
+        } catch (_: com.google.firebase.firestore.FirebaseFirestoreException) {
+            null
+        }
+        if (local?.exists() == true || local?.metadata?.hasPendingWrites() == true) return true
+        val queued = reference.get(Source.SERVER).await().exists()
+        return signedInUid() != uid || queued
+    }
+
     fun observe(uid: String) = combine(
         track(account(uid).collection("viewings"), ::viewing),
         track(account(uid).collection("watchLater"), ::queued)

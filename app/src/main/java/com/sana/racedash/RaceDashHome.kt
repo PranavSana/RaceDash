@@ -35,13 +35,22 @@ internal fun nextHomeRace(races: List<Race>, now: LocalDateTime): Race? =
     races.sortedBy { it.raceDateTime }.firstOrNull { it.status != SessionStatus.CANCELLED && it.status != SessionStatus.COMPLETED && it.raceDateTime.plusHours(3).isAfter(now) }
         ?: races.filter { it.status != SessionStatus.CANCELLED }.maxByOrNull { it.raceDateTime }
 
+internal fun inSpoilerOfferWindow(race: Race, now: LocalDateTime): Boolean {
+    val friday = race.raceDateTime.toLocalDate()
+        .with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY)).atStartOfDay()
+    val session = race.sessions.firstOrNull { it.name == "Race" }
+    val end = session?.dateTime?.plusMinutes(session.durationMinutes) ?: race.raceDateTime.plusHours(2)
+    return race.status != SessionStatus.CANCELLED && !now.isBefore(friday) && now.isBefore(end.plusHours(72))
+}
+
 internal fun nextHomeSession(race: Race, now: LocalDateTime): Session? =
     race.sessions.sortedBy { it.dateTime }.firstOrNull { it.statusAt(now) != SessionStatus.CANCELLED && it.statusAt(now) != SessionStatus.COMPLETED }
 
 @Composable
 fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers: () -> Unit, onTeams: () -> Unit,
                  onDriver: (String) -> Unit, onTeam: (String) -> Unit, onCompare: () -> Unit, onAwards: () -> Unit,
-                 discovery: HistoricalDiscoveryViewModel? = null, onHistoricRace: (String) -> Unit = {}) {
+                 discovery: HistoricalDiscoveryViewModel? = null, onHistoricRace: (String) -> Unit = {},
+                 onRecap: (() -> Unit)? = null, onRate: ((String) -> Unit)? = null) {
     val online = rememberRDOnline()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val calendar by viewModel.calendarResult.collectAsStateWithLifecycle()
@@ -57,9 +66,21 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
         (driverState as? Result.Success)?.data?.associate { it.driverCode to it.points }.orEmpty()
     }
     val tracking = LocalTracking.current
+    val settings by viewModel.userSettings.collectAsStateWithLifecycle()
+    val testing by viewModel.testing.collectAsStateWithLifecycle()
+    val nextCalendarYear by viewModel.nextSeasonCalendarYear.collectAsStateWithLifecycle()
+    val year = viewModel.raceCatalog.activeSeason
+    val eligible = races.filter { it.status != SessionStatus.CANCELLED }
+    val seasonComplete = eligible.isNotEmpty() && eligible.all { it.status == SessionStatus.COMPLETED }
     val race = nextHomeRace(races, LocalDateTime.now())
     Column(Modifier.fillMaxSize()) {
-        RDTopBar(race?.let { "${it.name} ${it.raceDateTime.year}" } ?: "RaceDash")
+        RDTopBar("RaceDash")
+        if (race == null && testing.isNotEmpty()) {
+            LazyColumn(contentPadding = PaddingValues(16.dp)) {
+                item { TestingHome(testing, null) }
+            }
+            return@Column
+        }
         if (race == null) {
             Column(Modifier.padding(horizontal = ScreenPadding)) {
                 when (val state = calendar) {
@@ -78,21 +99,47 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             if (!online) item(key = "offline", contentType = "state") {
                 Text("Offline · showing saved data", Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp), color = RD.secondary, style = MaterialTheme.typography.bodyMedium)
             }
-            item(key = "hero") { HomeHero(race) }
-            item(key = "countdown") { HomeCountdown(race, local, onRace) }
-            item(key = "weekend") {
+            val raceIdentity = RaceIdentity(viewModel.raceCatalog.activeSeason, race.round).id
+            val held = tracking?.heldRaceId
+            val now = LocalDateTime.now()
+            val holdTarget = eligible.filter { inSpoilerOfferWindow(it, now) }.maxByOrNull { it.raceDateTime }
+            if (seasonComplete) item(key = "season-complete") {
+                SeasonCompleteHome(year, held != null || tracking?.obscured(raceIdentity, protectUnknown = false) == true,
+                    drivers, constructors, profiles, results, eligible, nextCalendarYear,
+                    onAwards, onRecap?.takeIf { tracking?.account?.uid != null })
+            } else {
+                if (testing.isNotEmpty() && eligible.none { it.status == SessionStatus.COMPLETED }) item(key = "testing") {
+                    TestingHome(testing, race)
+                }
+                item(key = "hero") { HomeHero(race, resultsHeld = held != null) }
+                item(key = "countdown") { HomeCountdown(race, local, onRace) }
+            }
+            if (held != null || holdTarget != null && settings?.offerSpoilerHold == true) item(key = "spoiler-hold") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    val active = held != null
+                    Text(if (active) "Results held" else "Hold results until I’ve watched",
+                        Modifier.weight(1f), color = RD.ink)
+                    Switch(checked = active, onCheckedChange = {
+                        if (active) held?.let(viewModel::revealResults) else holdTarget?.let(viewModel::holdResults)
+                    }, modifier = Modifier.semantics { contentDescription = "Hold results until I’ve watched" })
+                }
+            }
+            if (!seasonComplete) item(key = "weekend") {
                 SectionHeader("Weekend schedule", onClick = { onRace(race.id) })
                 RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     HomeSchedule(race, local) { onRace(race.id) }
                 }
             }
-            item(key = "leaders") {
+            if (!seasonComplete) item(key = "leaders") {
                 SectionHeader("Championship", onClick = onDrivers)
-                if (drivers.isEmpty() && constructors.isEmpty()) Column(Modifier.padding(horizontal = ScreenPadding)) {
+                if (held != null) Column(Modifier.padding(horizontal = ScreenPadding)) {
+                    CalendarState("Results held", "Reveal race results to see championship standings.")
+                } else if (drivers.isEmpty() && constructors.isEmpty()) Column(Modifier.padding(horizontal = ScreenPadding)) {
                     when {
                         driverState is Result.Error || constructorState is Result.Error -> CalendarState("Championship unavailable", "Updates reconnect automatically.")
                         driverState is Result.Loading || constructorState is Result.Loading -> CalendarState("Loading championship", "Waiting for the latest standings.", loading = true)
-                        else -> CalendarState("Standings not published", "Championship leaders appear after standings are published.")
+                        else -> CalendarState("Standings start after round 1", "Championship leaders appear once results are published.")
                     }
                 } else HomeChampionship(drivers, constructors, profiles, onDriver, onTeams, publishedDriverPoints)
             }
@@ -110,12 +157,22 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
                             Caption(if (hidden) last.circuitName else last.name, maxLines = 2)
                         }
                     }
-                    RDFooter("${last.shortName} · Full results  →")
+                    if (!hidden && tracking?.account?.uid != null && onRate != null) {
+                        HomeRaceActions(last, year, onRate)
+                    }
+                    RDFooter(if (hidden) "Results held" else "${last.shortName} · Full results  →")
                 }
             }
+            if (seasonComplete && discovery != null) item(key = "random-classic-season") {
+                PillButton("Pick a random classic", { discovery.randomClassic()?.let(onHistoricRace) },
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), primary = false)
+            }
             item(key = "explore") {
-                SectionHeader("Explore")
-                HomeExploreRow(onCompare, onAwards)
+                if (seasonComplete) SectionHeader("Relive the archive")
+                else {
+                    SectionHeader("Explore")
+                    HomeExploreRow(onCompare, onAwards)
+                }
                 if (discovery != null) {
                     val day by discovery.day.collectAsStateWithLifecycle()
                     day?.takeIf { it.items.isNotEmpty() }?.let { HistoryEntryRow(it, { discovery.open(DiscoverySheet.Moment) }, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) }
@@ -127,7 +184,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     if (discovery != null) HistoricalDiscoveryHost(discovery, onHistoricRace)
 }
 
-@Composable internal fun HomeHero(race: Race) {
+@Composable internal fun HomeHero(race: Race, resultsHeld: Boolean = false) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(race.id) { while (true) { now = LocalDateTime.now(); delay(30_000) } }
     val next = nextHomeSession(race, now)
@@ -137,7 +194,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).background(RD.Red, RoundedCornerShape(50)))
             Spacer(Modifier.width(7.dp))
-            Text((next?.let { "${if (it.statusAt(now) == SessionStatus.LIVE) "Live" else "Up next"} — ${it.name}" } ?: "Weekend complete") + if (race.isSprintWeekend) " · Sprint weekend" else "", color = RD.secondary, fontSize = 12.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
+            Text(if (resultsHeld) "Results held" else (next?.let { "${if (it.statusAt(now) == SessionStatus.LIVE) "Live" else "Up next"} — ${it.name}" } ?: "Weekend complete") + if (race.isSprintWeekend) " · Sprint weekend" else "", color = RD.secondary, fontSize = 12.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
         }
         RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(176.dp).clearAndSetSemantics {}, hero = true)
     }

@@ -22,7 +22,7 @@ internal suspend fun loadModernCareerSeason(
     fetch: suspend (String) -> JSONArray
 ): ModernCareerSeason {
     val year = season.season
-    require(year in OPENF1_FIRST_SEASON until FirebaseRepository.ACTIVE_SEASON && standings.season == year && standings.completed &&
+    require(year >= OPENF1_FIRST_SEASON && standings.season == year && standings.completed &&
         season.races.isNotEmpty() && season.races.all { it.completed && it.season == year }) { "Career season must be completed" }
     val driverIdentities = standings.drivers.map { resolver.driver(it.name) }.associateBy { it.id }
     val constructorIdentities = standings.constructors.map { resolver.constructor(it.name) }.associateBy { it.id }

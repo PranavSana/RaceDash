@@ -5,7 +5,7 @@ import com.sana.racedash.DashboardStanding
 
 /** BFF fetch_championship_swing copies OpenF1 points_current; pointsGained includes sprint context and is never added here. */
 internal fun currentDriverProgression(season: CatalogSeason, results: Map<Int, RoundResults>, championship: SeasonChampionship?, resolver: ProfileIdentityResolver): ChampionshipProgression {
-    require(season.season == FirebaseRepository.ACTIVE_SEASON)
+    require(season.races.all { it.source == RaceCatalogSource.BFF || it.source == RaceCatalogSource.RTDB_ARCHIVE })
     val completed = season.races.filter { it.completed }.sortedBy { it.round }
     val identities = linkedMapOf<String,ProfileIdentity>()
     val points = linkedMapOf<String,MutableList<ProgressionPoint>>()

@@ -12,7 +12,16 @@ import com.sana.racedash.data.ConstructorStanding
 import com.sana.racedash.data.DriverStanding
 import com.sana.racedash.data.RaceResult
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.callbackFlow
@@ -21,6 +30,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+
+data class TestingResult(val code: String, val time: String, val laps: Int?)
+internal data class FrozenSeason(val races: List<Race>, val results: Map<Int, RoundResults>, val championship: SeasonChampionship?)
+data class TestingSession(val name: String, val start: LocalDateTime, val results: List<TestingResult>)
 
 /** One row of a practice classification: best lap and gap to the fastest car. */
 data class PracticeResult(
@@ -36,7 +49,10 @@ data class RoundResults(
     val telemetry:          TelemetryData     = TelemetryData(),
     val championshipSwing:  ChampionshipSwingData? = null,
     /** Keys "fp1" / "fp2" / "fp3". */
-    val practiceResults:    Map<String, List<PracticeResult>> = emptyMap()
+    val practiceResults:    Map<String, List<PracticeResult>> = emptyMap(),
+    val awardStats: RoundAwardStats? = null,
+    val substituteDrivers: Set<String> = emptySet(),
+    val sourceSeason: Int? = null
 )
 
 data class QualiResult(
@@ -104,7 +120,8 @@ data class TopOvertaker(
 
 data class OvertakesSummary(
     val totalOvertakes: Int = 0,
-    val topOvertakers:  List<TopOvertaker> = emptyList()
+    val topOvertakers:  List<TopOvertaker> = emptyList(),
+    val breakdown: List<DriverOvertakes> = emptyList()
 )
 
 /** One sample of the session weather; [t] is minutes since the first sample. */
@@ -157,7 +174,12 @@ data class TelemetryData(
     val lapTimes:     List<DriverLapTimes> = emptyList(),
     val sectorBests:  List<SectorBest>     = emptyList(),
     val topSpeeds:    List<TopSpeed>       = emptyList(),
-    val positions:    List<DriverPositions> = emptyList()
+    val positions:    List<DriverPositions> = emptyList(),
+    val gapToLeader: List<RaceGapSeries> = emptyList(),
+    val lapsLed: List<DriverLapLead> = emptyList(),
+    val penaltyDigest: PenaltyDigest? = null,
+    val qualifying: QualifyingAnalysis? = null,
+    val practicePace: PracticePace? = null
 )
 
 /** OpenF1 `gmt_offset` ("08:00:00", "-05:00:00") to seconds; null when missing or malformed. */
@@ -184,24 +206,132 @@ data class DriverProfile(
     val code: String,
     val number: Int?,
     val teamName: String,
-    val headshotUrl: String
+    val headshotUrl: String,
+    val fullName: String = "",
+    val teamColour: String = ""
 ) {
     /** Image candidates, best first; see [HeadshotUrls]. */
     val headshots: List<String> get() = HeadshotUrls.candidates(teamName, headshotUrl)
 }
 
-class FirebaseRepository(
-    private val database: DatabaseReference = FirebaseDatabase.getInstance()
-        // Disk cache so the last known data still shows offline. Throws if the DB was already used; the first call wins.
-        .also { runCatching { it.setPersistenceEnabled(true) } }
-        .getReference("season_${ACTIVE_SEASON}/live_data")
+@OptIn(ExperimentalCoroutinesApi::class)
+class FirebaseRepository private constructor(
+    private val fixedDatabase: DatabaseReference?,
+    private val firebase: FirebaseDatabase?,
+    initialSeason: Int?
 ) {
-    companion object { const val ACTIVE_SEASON = 2026 }
+    constructor(database: DatabaseReference) : this(database, null, FALLBACK_SEASON)
+
+    internal constructor(
+        firebase: FirebaseDatabase,
+        preferences: com.sana.racedash.SettingsPreferences,
+        scope: CoroutineScope,
+        onSeasonChanged: () -> Unit
+    ) : this(null, firebase, null) {
+        scope.launch {
+            val cached = try {
+                preferences.cachedSeason.first()
+            } catch (_: java.io.IOException) {
+                null
+            }
+            selectSeason(resolveActiveSeason(null, cached))
+            firebase.getReference("meta/activeSeason").addValueEventListener(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val previous = selectedSeason.value
+                    val next = resolveActiveSeason(snapshot.value, previous)
+                    if (next == previous) return
+                    selectSeason(next)
+                    scope.launch {
+                        try {
+                            preferences.cacheSeason(next)
+                        } catch (error: java.io.IOException) {
+                            android.util.Log.w("RaceDash", "Could not retain the season for offline use", error)
+                        }
+                        onSeasonChanged()
+                    }
+                }
+
+                override fun onCancelled(error: DatabaseError) {
+                    CrashReporting.logBreadcrumb("Active season unavailable: code=${error.code}")
+                }
+            })
+        }
+    }
+
+    companion object {
+        const val FALLBACK_SEASON = 2026
+        const val ACTIVE_SEASON = FALLBACK_SEASON
+        private val syncedChildren = listOf("calendar", "driverStandings", "constructorStandings",
+            "driverProfiles", "resultsByRound", "lastUpdated", "testing", "nextSeasonCalendarYear")
+    }
+
+    private val selectedSeason = MutableStateFlow(initialSeason)
+    val season = selectedSeason.asStateFlow()
+    val activeYear: Int get() = selectedSeason.value ?: FALLBACK_SEASON
 
     init {
-        // Keep the existing offline warm cache without syncing the live_data parent.
-        listOf("calendar", "driverStandings", "constructorStandings", "driverProfiles", "resultsByRound", "lastUpdated")
-            .forEach { database.child(it).keepSynced(true) }
+        fixedDatabase?.let { root -> syncedChildren.forEach { root.child(it).keepSynced(true) } }
+    }
+
+    private fun seasonRoot(year: Int): DatabaseReference =
+        fixedDatabase ?: checkNotNull(firebase).getReference("season_${year}/live_data")
+
+    internal fun selectSeason(year: Int) {
+        val previous = selectedSeason.value
+        if (previous == year) return
+        if (previous != null) syncedChildren.forEach { seasonRoot(previous).child(it).keepSynced(false) }
+        syncedChildren.forEach { seasonRoot(year).child(it).keepSynced(true) }
+        selectedSeason.value = year
+    }
+
+    private suspend fun activeRoot(): DatabaseReference = seasonRoot(season.filterNotNull().first())
+
+    private fun <T> seasonFlow(block: suspend ProducerScope<Result<T>>.(DatabaseReference) -> Unit): Flow<Result<T>> =
+        seasonFlowWithYear { database, _ -> block(database) }
+
+    private fun <T> seasonFlowWithYear(block: suspend ProducerScope<Result<T>>.(DatabaseReference, Int) -> Unit): Flow<Result<T>> =
+        season.filterNotNull().flatMapLatest { year -> firebaseFlow { block(seasonRoot(year), year) } }
+
+    fun getTestingFlow(): Flow<Result<List<TestingSession>>> = childFlow("testing") { snapshot ->
+        snapshot.children.mapNotNull { child ->
+            val start = (child.child("dateTime").value as? String)?.let {
+                runCatching { parseUtcToLocalDateTime(it) }.getOrNull()
+            } ?: return@mapNotNull null
+            TestingSession((child.child("name").value as? String).orEmpty(), start,
+                child.child("results").children.map { row ->
+                    TestingResult((row.child("driverCode").value as? String).orEmpty(),
+                        (row.child("time").value as? String).orEmpty(),
+                        (row.child("laps").value as? Number)?.toInt())
+                })
+        }
+    }
+
+    fun getNextSeasonCalendarFlow(): Flow<Result<Int?>> =
+        childFlow("nextSeasonCalendarYear") { (it.value as? Number)?.toInt() }
+
+    private fun <T> childFlow(path: String, parse: (DataSnapshot) -> T): Flow<Result<T>> = seasonFlow { root ->
+        val ref = root.child(path)
+        trySend(Result.Loading)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                trySend(Result.Success(parse(snapshot)))
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                trySend(Result.Error(error.message))
+                close(error.toException())
+            }
+        }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
+    }
+
+    internal suspend fun wetRounds(year: Int): Set<Int> {
+        val root = if (year < FALLBACK_SEASON) firebase?.getReference("archive/$year/wetRaces")
+            else seasonRoot(year).child("wetRaces")
+        return root?.get()?.await()?.children?.mapNotNull { row ->
+            row.key?.toIntOrNull()?.takeIf { row.value == true }
+        }?.toSet().orEmpty()
     }
 
     private fun parseUtcToLocalDateTime(dateTimeStr: String): LocalDateTime {
@@ -216,47 +346,53 @@ class FirebaseRepository(
             .toLocalDateTime()
     }
 
-    suspend fun getNextRaceOnce(): Race? = suspendCancellableCoroutine { cont ->
-        val ref = database.child("calendar")
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val races = snapshot.children.mapNotNull { parseRace(it) }
-                val next = races.filter { it.status != SessionStatus.COMPLETED }
-                    .minByOrNull { it.raceDateTime }
-                    ?: races.maxByOrNull { it.raceDateTime }
-                if (cont.isActive) cont.resume(next)
+    suspend fun getNextRaceOnce(): Race? {
+        val database = activeRoot()
+        return suspendCancellableCoroutine { cont ->
+            val ref = database.child("calendar")
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val races = snapshot.children.mapNotNull { parseRace(it) }
+                    val next = races.filter { it.status != SessionStatus.COMPLETED }
+                        .minByOrNull { it.raceDateTime }
+                        ?: races.maxByOrNull { it.raceDateTime }
+                    if (cont.isActive) cont.resume(next)
+                }
+                override fun onCancelled(error: DatabaseError) {
+                    if (cont.isActive) cont.resume(null)
+                }
             }
-            override fun onCancelled(error: DatabaseError) {
-                if (cont.isActive) cont.resume(null)
-            }
+            ref.addListenerForSingleValueEvent(listener)
+            cont.invokeOnCancellation { ref.removeEventListener(listener) }
         }
-        ref.addListenerForSingleValueEvent(listener)
-        cont.invokeOnCancellation { ref.removeEventListener(listener) }
     }
 
-    suspend fun getStandingsOnce(): List<DriverStanding> = suspendCancellableCoroutine { cont ->
-        val ref = database.child("driverStandings")
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val standings = snapshot.children.mapNotNull { parseDriverStanding(it) }
-                if (cont.isActive) cont.resume(standings)
+    suspend fun getStandingsOnce(): List<DriverStanding> {
+        val database = activeRoot()
+        return suspendCancellableCoroutine { cont ->
+            val ref = database.child("driverStandings")
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val standings = snapshot.children.mapNotNull { parseDriverStanding(it) }
+                    if (cont.isActive) cont.resume(standings)
+                }
+                override fun onCancelled(error: DatabaseError) {
+                    if (cont.isActive) cont.resume(emptyList())
+                }
             }
-            override fun onCancelled(error: DatabaseError) {
-                if (cont.isActive) cont.resume(emptyList())
-            }
+            ref.addListenerForSingleValueEvent(listener)
+            cont.invokeOnCancellation { ref.removeEventListener(listener) }
         }
-        ref.addListenerForSingleValueEvent(listener)
-        cont.invokeOnCancellation { ref.removeEventListener(listener) }
     }
 
-    fun getCalendarFlow(): Flow<Result<List<Race>>> = firebaseFlow {
+    fun getCalendarFlow(): Flow<Result<List<Race>>> = seasonFlowWithYear { database, year ->
         val ref = database.child("calendar")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 try {
                     val races = snapshot.children.mapNotNull { child ->
-                        parseRace(child)
+                        parseRace(child)?.copy(sourceSeason = year)
                     }
                     trySend(Result.Success(races))
                 } catch (e: Exception) {
@@ -276,7 +412,7 @@ class FirebaseRepository(
         awaitClose { ref.removeEventListener(listener) }
     }
 
-    fun getStandingsFlow(): Flow<Result<List<DriverStanding>>> = firebaseFlow {
+    fun getStandingsFlow(): Flow<Result<List<DriverStanding>>> = seasonFlow { database ->
         val ref = database.child("driverStandings")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
@@ -302,7 +438,7 @@ class FirebaseRepository(
         awaitClose { ref.removeEventListener(listener) }
     }
 
-    fun getDriverProfilesFlow(): Flow<Result<Map<String, DriverProfile>>> = firebaseFlow {
+    fun getDriverProfilesFlow(): Flow<Result<Map<String, DriverProfile>>> = seasonFlow { database ->
         trySend(Result.Loading)
         val ref = database.child("driverProfiles")
         val listener = object : ValueEventListener {
@@ -313,7 +449,9 @@ class FirebaseRepository(
                         code = code,
                         number = c.child("driverNumber").value?.toString()?.toIntOrNull(),
                         teamName = c.child("teamName").getValue(String::class.java) ?: "",
-                        headshotUrl = c.child("headshotUrl").getValue(String::class.java) ?: ""
+                        headshotUrl = c.child("headshotUrl").getValue(String::class.java) ?: "",
+                        fullName = c.child("fullName").getValue(String::class.java) ?: "",
+                        teamColour = c.child("teamColour").getValue(String::class.java) ?: ""
                     )
                 }.toMap()
                 trySend(Result.Success(profiles))
@@ -327,7 +465,7 @@ class FirebaseRepository(
         awaitClose { ref.removeEventListener(listener) }
     }
 
-    fun getResultsByRoundFlow(): Flow<Result<Map<Int, RoundResults>>> = firebaseFlow {
+    fun getResultsByRoundFlow(): Flow<Result<Map<Int, RoundResults>>> = seasonFlowWithYear { database, year ->
         val ref = database.child("resultsByRound")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
@@ -337,229 +475,7 @@ class FirebaseRepository(
                     snapshot.children.forEach { roundSnap ->
                         val roundNum = roundSnap.key?.toIntOrNull() ?: return@forEach
 
-                        val raceResults = roundSnap.child("raceResults").children.mapNotNull { parseRaceResult(it) }
-
-                        val qualiResults = roundSnap.child("qualiResults").children.mapNotNull { r ->
-                            try {
-                                QualiResult(
-                                    position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
-                                    driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
-                                    driverName = r.child("driverName").getValue(String::class.java) ?: "",
-                                    team       = r.child("team").getValue(String::class.java) ?: "",
-                                    q1         = r.child("q1").getValue(String::class.java) ?: "—",
-                                    q2         = r.child("q2").getValue(String::class.java) ?: "—",
-                                    q3         = r.child("q3").getValue(String::class.java) ?: "—",
-                                    gapToPole    = r.child("gapToPole").getValue(Double::class.java),
-                                    eliminatedIn = r.child("eliminatedIn").getValue(String::class.java) ?: ""
-                                )
-                            } catch (e: Exception) { null }
-                        }
-
-                        val sprintResults = roundSnap.child("sprintResults").children.mapNotNull { parseRaceResult(it) }
-
-                        val sprintQualiResults = roundSnap.child("sprintQualiResults").children.mapNotNull { r ->
-                            try {
-                                QualiResult(
-                                    position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
-                                    driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
-                                    driverName = r.child("driverName").getValue(String::class.java) ?: "",
-                                    team       = r.child("team").getValue(String::class.java) ?: "",
-                                    q1         = r.child("q1").getValue(String::class.java) ?: "—",
-                                    q2         = r.child("q2").getValue(String::class.java) ?: "—",
-                                    q3         = r.child("q3").getValue(String::class.java) ?: "—",
-                                    gapToPole    = r.child("gapToPole").getValue(Double::class.java),
-                                    eliminatedIn = r.child("eliminatedIn").getValue(String::class.java) ?: ""
-                                )
-                            } catch (e: Exception) { null }
-                        }
-
-                        val telSnap = roundSnap.child("telemetry")
-
-                        val stints = telSnap.child("stints").children.mapNotNull { s ->
-                            try {
-                                StintData(
-                                    driverCode  = s.child("driverCode").getValue(String::class.java) ?: "",
-                                    driverName  = s.child("driverName").getValue(String::class.java) ?: "",
-                                    team        = s.child("team").getValue(String::class.java) ?: "",
-                                    compound    = s.child("compound").getValue(String::class.java) ?: "UNKNOWN",
-                                    lapStart    = s.child("lapStart").getValue(Long::class.java)?.toInt() ?: 0,
-                                    lapEnd      = s.child("lapEnd").getValue(Long::class.java)?.toInt() ?: 0,
-                                    tyreAge     = s.child("tyreAge").getValue(Long::class.java)?.toInt() ?: 0,
-                                    stintNumber = s.child("stintNumber").getValue(Long::class.java)?.toInt() ?: 1,
-                                    driverNumber = s.child("driverNumber").getValue(String::class.java) ?: ""
-                                )
-                            } catch (e: Exception) { null }
-                        }
-
-                        val pitStops = telSnap.child("pitStops").children.mapNotNull { p ->
-                            try {
-                                PitStopData(
-                                    driverCode   = p.child("driverCode").getValue(String::class.java) ?: "",
-                                    driverName   = p.child("driverName").getValue(String::class.java) ?: "",
-                                    team         = p.child("team").getValue(String::class.java) ?: "",
-                                    lap          = p.child("lap").getValue(Long::class.java)?.toInt() ?: 0,
-                                    stopDuration = p.child("stopDuration").getValue(Double::class.java) ?: 0.0,
-                                    laneDuration = p.child("laneDuration").getValue(Double::class.java) ?: 0.0,
-                                    driverNumber = p.child("driverNumber").getValue(String::class.java) ?: ""
-                                )
-                            } catch (e: Exception) { null }
-                        }
-
-                        val fastestLaps = telSnap.child("fastestLaps").children.mapNotNull { f ->
-                            try {
-                                FastestLapData(
-                                    rank       = f.child("rank").getValue(Long::class.java)?.toInt() ?: 0,
-                                    driverCode = f.child("driverCode").getValue(String::class.java) ?: "",
-                                    driverName = f.child("driverName").getValue(String::class.java) ?: "",
-                                    team       = f.child("team").getValue(String::class.java) ?: "",
-                                    lapTime    = f.child("lapTime").getValue(String::class.java) ?: "",
-                                    lapNumber  = f.child("lapNumber").getValue(Long::class.java)?.toInt() ?: 0,
-                                    sector1    = f.child("sector1").getValue(String::class.java) ?: "",
-                                    sector2    = f.child("sector2").getValue(String::class.java) ?: "",
-                                    sector3    = f.child("sector3").getValue(String::class.java) ?: "",
-                                    speedTrap  = f.child("speedTrap").getValue(Long::class.java)?.toInt() ?: 0
-                                )
-                            } catch (e: Exception) { null }
-                        }
-
-                        val raceControl = telSnap.child("raceControl").children.mapNotNull { rc ->
-                            try {
-                                RaceControlIncident(
-                                    lap      = rc.child("lap").getValue(Long::class.java)?.toInt() ?: 0,
-                                    category = rc.child("category").getValue(String::class.java) ?: "",
-                                    flag     = rc.child("flag").getValue(String::class.java) ?: "",
-                                    message  = rc.child("message").getValue(String::class.java) ?: ""
-                                )
-                            } catch (e: Exception) { null }
-                        }
-
-                        val overtakesSnap = telSnap.child("overtakes")
-                        val overtakes = if (overtakesSnap.child("totalOvertakes").exists()) {
-                            try {
-                                val topOvertakers = overtakesSnap.child("topOvertakers").children.mapNotNull { t ->
-                                    try {
-                                        TopOvertaker(
-                                            driverCode = t.child("driverCode").getValue(String::class.java) ?: "",
-                                            driverName = t.child("driverName").getValue(String::class.java) ?: "",
-                                            team       = t.child("team").getValue(String::class.java) ?: "",
-                                            count      = t.child("count").getValue(Long::class.java)?.toInt() ?: 0
-                                        )
-                                    } catch (e: Exception) { null }
-                                }
-                                OvertakesSummary(
-                                    totalOvertakes = overtakesSnap.child("totalOvertakes").getValue(Long::class.java)?.toInt() ?: 0,
-                                    topOvertakers  = topOvertakers
-                                )
-                            } catch (e: Exception) { null }
-                        } else null
-
-                        val weatherSnap = telSnap.child("weather")
-                        val weather = if (weatherSnap.exists()) {
-                            try {
-                                WeatherSummary(
-                                    maxTrackTemp = weatherSnap.child("maxTrackTemp").getValue(Double::class.java) ?: 0.0,
-                                    avgAirTemp   = weatherSnap.child("avgAirTemp").getValue(Double::class.java) ?: 0.0,
-                                    avgWindSpeed = weatherSnap.child("avgWindSpeed").getValue(Double::class.java) ?: 0.0,
-                                    wasWetRace   = weatherSnap.child("wasWetRace").getValue(Boolean::class.java) ?: false,
-                                    hasWetRace   = weatherSnap.child("wasWetRace").getValue(Boolean::class.java) != null,
-                                    avgHumidity  = weatherSnap.child("avgHumidity").getValue(Double::class.java) ?: 0.0,
-                                    timeline     = weatherSnap.child("timeline").children.map { w ->
-                                        WeatherPoint(
-                                            t        = w.child("t").getValue(Long::class.java)?.toInt() ?: 0,
-                                            air      = w.child("air").getValue(Double::class.java) ?: 0.0,
-                                            track    = w.child("track").getValue(Double::class.java) ?: 0.0,
-                                            rain     = (w.child("rain").getValue(Long::class.java) ?: 0L) > 0L,
-                                            wind     = w.child("wind").getValue(Double::class.java) ?: 0.0,
-                                            humidity = w.child("humidity").getValue(Double::class.java) ?: 0.0
-                                        )
-                                    }
-                                )
-                            } catch (e: Exception) { null }
-                        } else null
-
-                        val championshipSwingSnap = roundSnap.child("championshipSwing")
-                        val championshipSwing = if (championshipSwingSnap.exists()) {
-                            try {
-                                val drivers = championshipSwingSnap.child("drivers").children.mapNotNull { d ->
-                                    try {
-                                        ChampionshipSwingEntry(
-                                            driverCode    = d.child("driverCode").getValue(String::class.java) ?: "",
-                                            driverName    = d.child("driverName").getValue(String::class.java) ?: "",
-                                            team          = d.child("team").getValue(String::class.java) ?: "",
-                                            pointsStart   = d.child("pointsStart").getValue(Double::class.java) ?: 0.0,
-                                            pointsCurrent = d.child("pointsCurrent").getValue(Double::class.java) ?: 0.0,
-                                            pointsGained  = d.child("pointsGained").getValue(Double::class.java) ?: 0.0,
-                                            hasSnapshot = d.child("pointsCurrent").getValue(Double::class.java)?.isFinite() == true,
-                                            hasPointsGain = d.child("pointsStart").getValue(Double::class.java)?.isFinite() == true &&
-                                                d.child("pointsGained").getValue(Double::class.java)?.isFinite() == true
-                                        )
-                                    } catch (e: Exception) { null }
-                                }
-                                ChampionshipSwingData(drivers = drivers)
-                            } catch (e: Exception) { null }
-                        } else null
-
-                        map[roundNum] = RoundResults(
-                            raceResults        = raceResults,
-                            qualiResults       = qualiResults,
-                            sprintResults      = sprintResults,
-                            sprintQualiResults = sprintQualiResults,
-                            practiceResults    = roundSnap.child("practiceResults").children.associate { fp ->
-                                (fp.key ?: "") to fp.children.map { r ->
-                                    PracticeResult(
-                                        position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
-                                        driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
-                                        driverName = r.child("driverName").getValue(String::class.java) ?: "",
-                                        team       = r.child("team").getValue(String::class.java) ?: "",
-                                        time       = r.child("time").getValue(String::class.java) ?: "",
-                                        gap        = r.child("gap").getValue(String::class.java) ?: "",
-                                        laps       = r.child("laps").getValue(Long::class.java)?.toInt() ?: 0
-                                    )
-                                }
-                            },
-                            telemetry          = TelemetryData(
-                                stints      = stints,
-                                pitStops    = pitStops,
-                                fastestLaps = fastestLaps,
-                                raceControl = raceControl,
-                                overtakes   = overtakes,
-                                weather     = weather,
-                                lapTimes    = telSnap.child("lapTimes").children.map { d ->
-                                    DriverLapTimes(
-                                        driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
-                                        team       = d.child("team").getValue(String::class.java) ?: "",
-                                        laps       = d.child("laps").children.map { (it.value as? Number)?.toDouble() ?: 0.0 }
-                                    )
-                                },
-                                sectorBests = telSnap.child("sectorBests").children.map { d ->
-                                    SectorBest(
-                                        driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
-                                        team       = d.child("team").getValue(String::class.java) ?: "",
-                                        s1    = d.child("s1").getValue(Double::class.java) ?: 0.0,
-                                        s2    = d.child("s2").getValue(Double::class.java) ?: 0.0,
-                                        s3    = d.child("s3").getValue(Double::class.java) ?: 0.0,
-                                        ideal = d.child("ideal").getValue(Double::class.java) ?: 0.0
-                                    )
-                                },
-                                topSpeeds   = telSnap.child("topSpeeds").children.map { d ->
-                                    TopSpeed(
-                                        driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
-                                        team       = d.child("team").getValue(String::class.java) ?: "",
-                                        speedTrap  = d.child("speedTrap").getValue(Long::class.java)?.toInt() ?: 0,
-                                        i1         = d.child("i1").getValue(Long::class.java)?.toInt() ?: 0,
-                                        i2         = d.child("i2").getValue(Long::class.java)?.toInt() ?: 0
-                                    )
-                                },
-                                positions   = telSnap.child("positions").children.map { d ->
-                                    DriverPositions(
-                                        driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
-                                        team       = d.child("team").getValue(String::class.java) ?: "",
-                                        positions  = d.child("positions").children.map { (it.value as? Number)?.toInt() ?: 0 }
-                                    )
-                                }
-                            ),
-                            championshipSwing = championshipSwing
-                        )
+                        map[roundNum] = parseRound(roundSnap).copy(sourceSeason = year)
                     }
                     trySend(Result.Success(map))
                 } catch (e: Exception) {
@@ -578,7 +494,299 @@ class FirebaseRepository(
         awaitClose { ref.removeEventListener(listener) }
     }
 
-    fun getLastUpdatedFlow(): Flow<Result<String>> = firebaseFlow {
+    private fun parseRound(roundSnap: DataSnapshot): RoundResults {
+        val raceResults = roundSnap.child("raceResults").children.mapNotNull { parseRaceResult(it) }
+
+        val qualiResults = roundSnap.child("qualiResults").children.mapNotNull { r ->
+            try {
+                QualiResult(
+                    position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
+                    driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
+                    driverName = r.child("driverName").getValue(String::class.java) ?: "",
+                    team       = r.child("team").getValue(String::class.java) ?: "",
+                    q1         = r.child("q1").getValue(String::class.java) ?: "—",
+                    q2         = r.child("q2").getValue(String::class.java) ?: "—",
+                    q3         = r.child("q3").getValue(String::class.java) ?: "—",
+                    gapToPole    = r.child("gapToPole").getValue(Double::class.java),
+                    eliminatedIn = r.child("eliminatedIn").getValue(String::class.java) ?: ""
+                )
+            } catch (e: Exception) { null }
+        }
+
+        val sprintResults = roundSnap.child("sprintResults").children.mapNotNull { parseRaceResult(it) }
+
+        val sprintQualiResults = roundSnap.child("sprintQualiResults").children.mapNotNull { r ->
+            try {
+                QualiResult(
+                    position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
+                    driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
+                    driverName = r.child("driverName").getValue(String::class.java) ?: "",
+                    team       = r.child("team").getValue(String::class.java) ?: "",
+                    q1         = r.child("q1").getValue(String::class.java) ?: "—",
+                    q2         = r.child("q2").getValue(String::class.java) ?: "—",
+                    q3         = r.child("q3").getValue(String::class.java) ?: "—",
+                    gapToPole    = r.child("gapToPole").getValue(Double::class.java),
+                    eliminatedIn = r.child("eliminatedIn").getValue(String::class.java) ?: ""
+                )
+            } catch (e: Exception) { null }
+        }
+
+        val championshipSwingSnap = roundSnap.child("championshipSwing")
+        val championshipSwing = if (championshipSwingSnap.exists()) {
+            try {
+                val drivers = championshipSwingSnap.child("drivers").children.mapNotNull { d ->
+                    try {
+                        ChampionshipSwingEntry(
+                            driverCode    = d.child("driverCode").getValue(String::class.java) ?: "",
+                            driverName    = d.child("driverName").getValue(String::class.java) ?: "",
+                            team          = d.child("team").getValue(String::class.java) ?: "",
+                            pointsStart   = d.child("pointsStart").getValue(Double::class.java) ?: 0.0,
+                            pointsCurrent = d.child("pointsCurrent").getValue(Double::class.java) ?: 0.0,
+                            pointsGained  = d.child("pointsGained").getValue(Double::class.java) ?: 0.0,
+                            hasSnapshot = d.child("pointsCurrent").getValue(Double::class.java)?.isFinite() == true,
+                            hasPointsGain = d.child("pointsStart").getValue(Double::class.java)?.isFinite() == true &&
+                                d.child("pointsGained").getValue(Double::class.java)?.isFinite() == true
+                        )
+                    } catch (e: Exception) { null }
+                }
+                ChampionshipSwingData(drivers = drivers)
+            } catch (e: Exception) { null }
+        } else null
+
+        return RoundResults(
+            raceResults        = raceResults,
+            qualiResults       = qualiResults,
+            sprintResults      = sprintResults,
+            sprintQualiResults = sprintQualiResults,
+            practiceResults    = roundSnap.child("practiceResults").children.associate { fp ->
+                (fp.key ?: "") to fp.children.map { r ->
+                    PracticeResult(
+                        position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
+                        driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
+                        driverName = r.child("driverName").getValue(String::class.java) ?: "",
+                        team       = r.child("team").getValue(String::class.java) ?: "",
+                        time       = r.child("time").getValue(String::class.java) ?: "",
+                        gap        = r.child("gap").getValue(String::class.java) ?: "",
+                        laps       = r.child("laps").getValue(Long::class.java)?.toInt() ?: 0
+                    )
+                }
+            },
+            telemetry = parseTelemetry(roundSnap.child("telemetry")),
+            awardStats = roundSnap.child("awardStats").takeIf { it.exists() }?.let { stats ->
+                RoundAwardStats(parseTelemetry(stats), stats.child("pitCrews").children.map { crew ->
+                    TeamStopSamples((crew.child("team").value as? String).orEmpty(),
+                        crew.child("seconds").children.mapNotNull { (it.value as? Number)?.toDouble()?.takeIf { seconds -> seconds > 0 } })
+                })
+            },
+            substituteDrivers = roundSnap.child("substituteDrivers").children.mapNotNull { it.value as? String }.toSet(),
+            championshipSwing = championshipSwing
+        )
+    }
+
+    internal suspend fun archive(year: Int): FrozenSeason? {
+        val root = firebase ?: return null
+        if (year !in FALLBACK_SEASON until activeYear) return null
+        val frozen = root.getReference("season_$year/bff_meta/final").get().await()
+        if (frozen.value != true && year != activeYear - 1) return null
+        val calendar = seasonRoot(year).child("calendar").get().await().children.mapNotNull { parseRace(it) }
+        if (calendar.isEmpty()) return null
+        val results = seasonRoot(year).child("resultsByRound").get().await().children.mapNotNull { snap ->
+            snap.key?.toIntOrNull()?.let { it to parseRound(snap) }
+        }.toMap()
+        val drivers = seasonRoot(year).child("driverStandings").get().await().children.mapNotNull { parseDriverStanding(it) }
+        val teams = seasonRoot(year).child("constructorStandings").get().await().children.mapNotNull { parseConstructorStanding(it) }
+        val championship = if (drivers.isEmpty() || teams.isEmpty()) null else SeasonChampionship(
+            year, true,
+            drivers.map { ChampionshipStanding(it.driverCode, it.position, it.driverName, it.driverCode, it.team, it.points, it.wins.toIntOrNull()) },
+            teams.map { ChampionshipStanding(it.teamName, it.position, it.teamName, points = it.points, wins = it.wins.toIntOrNull()) },
+            snapshotRound = calendar.filter { it.status == SessionStatus.COMPLETED }.maxOfOrNull { it.round }
+        )
+        return FrozenSeason(calendar, results, championship)
+    }
+
+    fun telemetry(year: Int, round: Int, meetingKey: Int? = null): Flow<Result<TelemetryData>> {
+        require(round > 0 && year in 2023..9999)
+        val ref = if (year < FALLBACK_SEASON) {
+            checkNotNull(firebase).getReference("archive/$year/telemetryByRound/$round")
+        } else {
+            seasonRoot(year).child("telemetryByRound").child(round.toString())
+        }
+        return firebaseFlow {
+            trySend(Result.Loading)
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val actualMeeting = (snapshot.child("meetingKey").value as? Number)?.toInt()
+                    if (year < FALLBACK_SEASON && meetingKey != null && actualMeeting != meetingKey) {
+                        trySend(Result.Success(TelemetryData()))
+                    } else {
+                        trySend(Result.Success(parseTelemetry(snapshot)))
+                    }
+                }
+
+                override fun onCancelled(error: DatabaseError) {
+                    trySend(Result.Error(error.message))
+                    close(error.toException())
+                }
+            }
+            ref.addValueEventListener(listener)
+            awaitClose { ref.removeEventListener(listener) }
+        }
+    }
+
+    private fun parseTelemetry(telSnap: DataSnapshot): TelemetryData {
+
+        val stints = telSnap.child("stints").children.mapNotNull { s ->
+            try {
+                StintData(
+                    driverCode  = s.child("driverCode").getValue(String::class.java) ?: "",
+                    driverName  = s.child("driverName").getValue(String::class.java) ?: "",
+                    team        = s.child("team").getValue(String::class.java) ?: "",
+                    compound    = s.child("compound").getValue(String::class.java) ?: "UNKNOWN",
+                    lapStart    = s.child("lapStart").getValue(Long::class.java)?.toInt() ?: 0,
+                    lapEnd      = s.child("lapEnd").getValue(Long::class.java)?.toInt() ?: 0,
+                    tyreAge     = s.child("tyreAge").getValue(Long::class.java)?.toInt() ?: 0,
+                    stintNumber = s.child("stintNumber").getValue(Long::class.java)?.toInt() ?: 1,
+                    driverNumber = s.child("driverNumber").getValue(String::class.java) ?: ""
+                )
+            } catch (e: Exception) { null }
+        }
+
+        val pitStops = telSnap.child("pitStops").children.mapNotNull { p ->
+            try {
+                PitStopData(
+                    driverCode   = p.child("driverCode").getValue(String::class.java) ?: "",
+                    driverName   = p.child("driverName").getValue(String::class.java) ?: "",
+                    team         = p.child("team").getValue(String::class.java) ?: "",
+                    lap          = p.child("lap").getValue(Long::class.java)?.toInt() ?: 0,
+                    stopDuration = p.child("stopDuration").getValue(Double::class.java) ?: 0.0,
+                    laneDuration = p.child("laneDuration").getValue(Double::class.java) ?: 0.0,
+                    driverNumber = p.child("driverNumber").getValue(String::class.java) ?: ""
+                )
+            } catch (e: Exception) { null }
+        }
+
+        val fastestLaps = telSnap.child("fastestLaps").children.mapNotNull { f ->
+            try {
+                FastestLapData(
+                    rank       = f.child("rank").getValue(Long::class.java)?.toInt() ?: 0,
+                    driverCode = f.child("driverCode").getValue(String::class.java) ?: "",
+                    driverName = f.child("driverName").getValue(String::class.java) ?: "",
+                    team       = f.child("team").getValue(String::class.java) ?: "",
+                    lapTime    = f.child("lapTime").getValue(String::class.java) ?: "",
+                    lapNumber  = f.child("lapNumber").getValue(Long::class.java)?.toInt() ?: 0,
+                    sector1    = f.child("sector1").getValue(String::class.java) ?: "",
+                    sector2    = f.child("sector2").getValue(String::class.java) ?: "",
+                    sector3    = f.child("sector3").getValue(String::class.java) ?: "",
+                    speedTrap  = f.child("speedTrap").getValue(Long::class.java)?.toInt() ?: 0
+                )
+            } catch (e: Exception) { null }
+        }
+
+        val raceControl = telSnap.child("raceControl").children.mapNotNull { rc ->
+            try {
+                RaceControlIncident(
+                    lap      = rc.child("lap").getValue(Long::class.java)?.toInt() ?: 0,
+                    category = rc.child("category").getValue(String::class.java) ?: "",
+                    flag     = rc.child("flag").getValue(String::class.java) ?: "",
+                    message  = rc.child("message").getValue(String::class.java) ?: ""
+                )
+            } catch (e: Exception) { null }
+        }
+
+        val overtakesSnap = telSnap.child("overtakes")
+        val overtakes = if (overtakesSnap.child("totalOvertakes").exists()) {
+            try {
+                val topOvertakers = overtakesSnap.child("topOvertakers").children.mapNotNull { t ->
+                    try {
+                        TopOvertaker(
+                            driverCode = t.child("driverCode").getValue(String::class.java) ?: "",
+                            driverName = t.child("driverName").getValue(String::class.java) ?: "",
+                            team       = t.child("team").getValue(String::class.java) ?: "",
+                            count      = t.child("count").getValue(Long::class.java)?.toInt() ?: 0
+                        )
+                    } catch (e: Exception) { null }
+                }
+                OvertakesSummary(
+                    totalOvertakes = overtakesSnap.child("totalOvertakes").getValue(Long::class.java)?.toInt() ?: 0,
+                    topOvertakers  = topOvertakers,
+                    breakdown = parseOvertakeBreakdown(overtakesSnap.child("breakdown"))
+                )
+            } catch (e: Exception) { null }
+        } else null
+
+        val weatherSnap = telSnap.child("weather")
+        val weather = if (weatherSnap.exists()) {
+            try {
+                WeatherSummary(
+                    maxTrackTemp = weatherSnap.child("maxTrackTemp").getValue(Double::class.java) ?: 0.0,
+                    avgAirTemp   = weatherSnap.child("avgAirTemp").getValue(Double::class.java) ?: 0.0,
+                    avgWindSpeed = weatherSnap.child("avgWindSpeed").getValue(Double::class.java) ?: 0.0,
+                    wasWetRace   = weatherSnap.child("wasWetRace").getValue(Boolean::class.java) ?: false,
+                    hasWetRace   = weatherSnap.child("wasWetRace").getValue(Boolean::class.java) != null,
+                    avgHumidity  = weatherSnap.child("avgHumidity").getValue(Double::class.java) ?: 0.0,
+                    timeline     = weatherSnap.child("timeline").children.map { w ->
+                        WeatherPoint(
+                            t        = w.child("t").getValue(Long::class.java)?.toInt() ?: 0,
+                            air      = w.child("air").getValue(Double::class.java) ?: 0.0,
+                            track    = w.child("track").getValue(Double::class.java) ?: 0.0,
+                            rain     = (w.child("rain").getValue(Long::class.java) ?: 0L) > 0L,
+                            wind     = w.child("wind").getValue(Double::class.java) ?: 0.0,
+                            humidity = w.child("humidity").getValue(Double::class.java) ?: 0.0
+                        )
+                    }
+                )
+            } catch (e: Exception) { null }
+        } else null
+
+        return TelemetryData(
+            stints      = stints,
+            pitStops    = pitStops,
+            fastestLaps = fastestLaps,
+            raceControl = raceControl,
+            overtakes   = overtakes,
+            weather     = weather,
+            lapTimes    = telSnap.child("lapTimes").children.map { d ->
+                DriverLapTimes(
+                    driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
+                    team       = d.child("team").getValue(String::class.java) ?: "",
+                    laps       = d.child("laps").children.map { (it.value as? Number)?.toDouble() ?: 0.0 }
+                )
+            },
+            sectorBests = telSnap.child("sectorBests").children.map { d ->
+                SectorBest(
+                    driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
+                    team       = d.child("team").getValue(String::class.java) ?: "",
+                    s1    = d.child("s1").getValue(Double::class.java) ?: 0.0,
+                    s2    = d.child("s2").getValue(Double::class.java) ?: 0.0,
+                    s3    = d.child("s3").getValue(Double::class.java) ?: 0.0,
+                    ideal = d.child("ideal").getValue(Double::class.java) ?: 0.0
+                )
+            },
+            topSpeeds   = telSnap.child("topSpeeds").children.map { d ->
+                TopSpeed(
+                    driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
+                    team       = d.child("team").getValue(String::class.java) ?: "",
+                    speedTrap  = d.child("speedTrap").getValue(Long::class.java)?.toInt() ?: 0,
+                    i1         = d.child("i1").getValue(Long::class.java)?.toInt() ?: 0,
+                    i2         = d.child("i2").getValue(Long::class.java)?.toInt() ?: 0
+                )
+            },
+            gapToLeader = parseRaceGaps(telSnap.child("gapToLeader")),
+            lapsLed = parseLapsLed(telSnap.child("lapsLed")),
+            penaltyDigest = parsePenaltyDigest(telSnap.child("penaltyDigest")),
+            qualifying = parseQualifying(telSnap.child("qualifying")),
+            practicePace = parsePracticePace(telSnap.child("practicePace")),
+            positions   = telSnap.child("positions").children.map { d ->
+                DriverPositions(
+                    driverCode = d.child("driverCode").getValue(String::class.java) ?: "",
+                    team       = d.child("team").getValue(String::class.java) ?: "",
+                    positions  = d.child("positions").children.map { (it.value as? Number)?.toInt() ?: 0 }
+                )
+            }
+        )
+    }
+
+    fun getLastUpdatedFlow(): Flow<Result<String>> = seasonFlow { database ->
         val ref = database.child("lastUpdated")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
@@ -602,7 +810,7 @@ class FirebaseRepository(
         awaitClose { ref.removeEventListener(listener) }
     }
 
-    fun getConstructorStandingsFlow(): Flow<Result<List<ConstructorStanding>>> = firebaseFlow {
+    fun getConstructorStandingsFlow(): Flow<Result<List<ConstructorStanding>>> = seasonFlow { database ->
         val ref = database.child("constructorStandings")
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
@@ -626,34 +834,40 @@ class FirebaseRepository(
         awaitClose { ref.removeEventListener(listener) }
     }
 
-    suspend fun getConstructorStandingsOnce(): List<ConstructorStanding> = suspendCancellableCoroutine { cont ->
-        val ref = database.child("constructorStandings")
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val standings = snapshot.children.mapNotNull { parseConstructorStanding(it) }
-                if (cont.isActive) cont.resume(standings)
+    suspend fun getConstructorStandingsOnce(): List<ConstructorStanding> {
+        val database = activeRoot()
+        return suspendCancellableCoroutine { cont ->
+            val ref = database.child("constructorStandings")
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val standings = snapshot.children.mapNotNull { parseConstructorStanding(it) }
+                    if (cont.isActive) cont.resume(standings)
+                }
+                override fun onCancelled(error: DatabaseError) {
+                    if (cont.isActive) cont.resume(emptyList())
+                }
             }
-            override fun onCancelled(error: DatabaseError) {
-                if (cont.isActive) cont.resume(emptyList())
-            }
+            ref.addListenerForSingleValueEvent(listener)
+            cont.invokeOnCancellation { ref.removeEventListener(listener) }
         }
-        ref.addListenerForSingleValueEvent(listener)
-        cont.invokeOnCancellation { ref.removeEventListener(listener) }
     }
 
-    suspend fun getCalendarOnce(): List<Race> = suspendCancellableCoroutine { cont ->
-        val ref = database.child("calendar")
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val races = snapshot.children.mapNotNull { parseRace(it) }
-                if (cont.isActive) cont.resume(races)
+    suspend fun getCalendarOnce(): List<Race> {
+        val database = activeRoot()
+        return suspendCancellableCoroutine { cont ->
+            val ref = database.child("calendar")
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val races = snapshot.children.mapNotNull { parseRace(it) }
+                    if (cont.isActive) cont.resume(races)
+                }
+                override fun onCancelled(error: DatabaseError) {
+                    if (cont.isActive) cont.resume(emptyList())
+                }
             }
-            override fun onCancelled(error: DatabaseError) {
-                if (cont.isActive) cont.resume(emptyList())
-            }
+            ref.addListenerForSingleValueEvent(listener)
+            cont.invokeOnCancellation { ref.removeEventListener(listener) }
         }
-        ref.addListenerForSingleValueEvent(listener)
-        cont.invokeOnCancellation { ref.removeEventListener(listener) }
     }
 
     /**
@@ -679,7 +893,8 @@ class FirebaseRepository(
             points     = "0",
             grid       = r.child("grid").getValue(Long::class.java)?.toInt() ?: 0,
             status     = status,
-            officialPoints = r.child("points").getValue(Double::class.java)?.toInt()
+            officialPoints = r.child("points").getValue(Double::class.java)?.toInt(),
+            laps = (r.child("laps").value as? Number)?.toInt()
         )
     } catch (e: Exception) { null }
 
@@ -730,7 +945,8 @@ class FirebaseRepository(
                             name = name,
                             dateTime = start,
                             durationMinutes = minutes ?: 60,
-                            status = sessionStatus
+                            status = sessionStatus,
+                            sessionKey = (child.child("sessionKey").value as? Number)?.toInt() ?: 0
                         )
                     } else null
                 } catch (e: Exception) { null }
@@ -771,6 +987,7 @@ class FirebaseRepository(
                 status = status,
                 sessions = sessions,
                 meetingKey = meetingKey,
+                circuitKey = (snapshot.child("circuitKey").value as? Number)?.toInt() ?: 0,
                 circuitType = snapshot.child("circuitType").getValue(String::class.java) ?: "",
                 circuitImageUrl = snapshot.child("circuitImage").getValue(String::class.java) ?: "",
                 officialName = snapshot.child("officialName").getValue(String::class.java) ?: "",

@@ -170,7 +170,7 @@ internal fun NavGraphBuilder.communityDestinations(
     }
     composable("community_season/{year}", arguments = listOf(navArgument("year") { type = NavType.IntType })) { back ->
         val year = back.arguments?.getInt("year") ?: return@composable
-        CommunitySeasonScreen(year, onBack = { navController.popBackStack() }) { id ->
+        CommunitySeasonScreen(year, onBack = { navController.popBackStack() }, dashboard = dashboard) { id ->
             navController.navigate("community_race/$id") { launchSingleTop = true }
         }
     }

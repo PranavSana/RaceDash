@@ -30,7 +30,7 @@ internal fun CommunityCollectionScreen(
     val tracking = LocalTracking.current
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     Column(Modifier.fillMaxSize()) {
-        RDTopBar(editorial?.title ?: "Collections", onBack)
+        RDTopBar("", onBack)
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = 720.dp).fillMaxSize().testTag("community-collection-list"),

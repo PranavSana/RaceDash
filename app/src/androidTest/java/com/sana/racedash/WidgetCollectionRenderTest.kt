@@ -24,9 +24,9 @@ class WidgetCollectionRenderTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
-    @Test fun installedProvidersExposeAllFifteenSpans() {
+    @Test fun installedProvidersExposeAllFourteenSpans() {
         val providers = AppWidgetManager.getInstance(context).installedProviders.filter { it.provider.packageName == context.packageName }
-        assertEquals(15, providers.size)
+        assertEquals(14, providers.size)
         WidgetKind.entries.forEach { kind ->
             val provider = providers.single { it.provider.className.endsWith(".${kind.providerName}") }
             assertEquals(kind.title, provider.loadLabel(context.packageManager))

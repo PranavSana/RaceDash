@@ -6,7 +6,9 @@ import kotlin.random.Random
 /** One bundled archive race reduced to what discovery needs. [winners] are canonical (driverRef, name); a shared drive has two. */
 data class ArchiveRace(
     val identity: RaceIdentity, val name: String, val date: LocalDate, val circuit: String, val location: String,
-    val completed: Boolean, val winners: List<Pair<String, String>>, val outlineKey: String? = null
+    val completed: Boolean, val winners: List<Pair<String, String>>, val outlineKey: String? = null,
+    val circuitRef: String? = null, val country: String = "", val circuitType: String = "",
+    val winningConstructors: List<String> = emptyList()
 ) { val id get() = identity.id }
 
 enum class DiscoveryCategory(val label: String) {
@@ -26,7 +28,11 @@ data class DiscoveryDay(val today: LocalDate, val items: List<DiscoveryItem>, va
 
 internal fun archiveRaces(season: CatalogSeason): List<ArchiveRace> = season.races.map { race ->
     val winners = season.classification[race.id].orEmpty().filter { it.position == 1 }.map { it.driverRef to it.driverName }
-    ArchiveRace(race.identity, race.name, race.date, race.circuit.name, race.circuit.location, race.completed, winners, race.circuit.outlineKey)
+    val published = season.roundResults[race.round]?.raceResults.orEmpty().filter { it.position == 1 }
+    val constructors = season.classification[race.id].orEmpty().filter { it.position == 1 }.map { it.constructorName }
+    ArchiveRace(race.identity, race.name, race.date, race.circuit.name, race.circuit.location, race.completed,
+        winners.ifEmpty { published.map { it.driverCode to it.driverName } }, race.circuit.outlineKey,
+        race.circuit.ref, race.circuit.country, race.circuit.type, constructors.ifEmpty { published.map { it.team } })
 }
 
 internal fun ArchiveRace.toItem(category: DiscoveryCategory, note: String? = null, id: String = this.id): DiscoveryItem {

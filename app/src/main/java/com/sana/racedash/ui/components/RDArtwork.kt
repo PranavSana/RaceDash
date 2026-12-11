@@ -38,10 +38,10 @@ enum class EraPlate(@DrawableRes val res: Int, val focus: Alignment) {
     E1950S(R.drawable.era_plate_1950s, BiasAbsoluteAlignment(0.15f, 0.25f)),
     E1960S(R.drawable.era_plate_1960s, Alignment.Center),
     E1970S(R.drawable.era_plate_1970s, BiasAbsoluteAlignment(0f, 0.55f)),
-    E1980S(R.drawable.era_plate_1980s, BiasAbsoluteAlignment(-0.25f, 0.45f)),
+    E1980S(R.drawable.era_plate_1980s, BiasAbsoluteAlignment(-0.35f, 0.75f)),
     E1990S(R.drawable.era_plate_1990s, BiasAbsoluteAlignment(0.35f, 0.2f)),
     E2000S(R.drawable.era_plate_2000s, BiasAbsoluteAlignment(0f, 0.1f)),
-    E2010S(R.drawable.era_plate_2010s, BiasAbsoluteAlignment(-0.2f, 0.6f)),
+    E2010S(R.drawable.era_plate_2010s, BiasAbsoluteAlignment(-0.2f, 0.75f)),
     E2020S(R.drawable.era_plate_2020s, BiasAbsoluteAlignment(0.25f, 0.45f));
 
     companion object {
@@ -167,7 +167,7 @@ internal fun RDDriverFallback(
                 val helmet = Modifier.fillMaxSize(0.95f).clearAndSetSemantics {}
                 ArtworkLayer(fill, helmet, teamColor)
                 ArtworkLayer(line, helmet, helmetLineColor(teamColor, RD.ink))
-                if (code.isNotBlank()) {
+                if (code.isNotBlank() && !(size < 64.dp && fontScale > 1.3f)) {
                     val style = MaterialTheme.typography.labelSmall
                     Text(
                         code,

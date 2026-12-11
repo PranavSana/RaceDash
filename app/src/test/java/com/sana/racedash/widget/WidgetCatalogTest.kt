@@ -7,10 +7,10 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 class WidgetCatalogTest {
-    @Test fun fifteenDistinctPickerTypesHaveRequestedDefaultSpans() {
-        assertEquals(15, WidgetKind.entries.size)
-        assertEquals(15, WidgetKind.entries.map { it.providerName }.toSet().size)
-        assertEquals(15, WidgetKind.entries.map { it.key }.toSet().size)
+    @Test fun fourteenDistinctPickerTypesHaveRequestedDefaultSpans() {
+        assertEquals(14, WidgetKind.entries.size)
+        assertEquals(14, WidgetKind.entries.map { it.providerName }.toSet().size)
+        assertEquals(14, WidgetKind.entries.map { it.key }.toSet().size)
         assertEquals(2 to 1, WidgetKind.TEAM_MINI.let { it.spanX to it.spanY })
         listOf(WidgetKind.WCC_COMPACT, WidgetKind.WDC_COMPACT).forEach { assertEquals(2 to 2, it.spanX to it.spanY) }
         assertEquals(4 to 1, WidgetKind.NEXT_RACE.let { it.spanX to it.spanY })
@@ -48,7 +48,7 @@ class WidgetCatalogTest {
         val receivers = manifest.getElementsByTagName("receiver")
         val widgets = (0 until receivers.length).map { receivers.item(it) as org.w3c.dom.Element }
             .filter { it.getElementsByTagName("meta-data").let { nodes -> (0 until nodes.length).any { (nodes.item(it) as org.w3c.dom.Element).getAttributeNS(android,"name") == "android.appwidget.provider" } } }
-        assertEquals(15, widgets.size)
+        assertEquals(14, widgets.size)
         WidgetKind.entries.forEach { kind ->
             val receiver = widgets.single { it.getAttributeNS(android,"name") == ".widget." + kind.providerName }
             assertEquals("false", receiver.getAttributeNS(android,"exported"))

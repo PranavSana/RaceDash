@@ -129,7 +129,7 @@ internal suspend fun loadOpenF1HeadToHead(
     fetch: suspend (String) -> JSONArray
 ): H2HSeason {
     val year = season.season
-    require(year in OPENF1_FIRST_SEASON until FirebaseRepository.ACTIVE_SEASON && season.races.all { it.season == year }) { "Head to head season unavailable" }
+    require(year >= OPENF1_FIRST_SEASON && season.races.all { it.season == year }) { "Head to head season unavailable" }
     val races = season.races.filter { it.completed }.sortedBy { it.round }
     require(races.isNotEmpty() && races.all { it.raceSessionKey != null && it.meetingKey != null }) { "Race sessions unavailable" }
     val bySession = races.associateBy { requireNotNull(it.raceSessionKey) }

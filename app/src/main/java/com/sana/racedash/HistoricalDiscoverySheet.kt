@@ -65,6 +65,12 @@ class HistoricalDiscoveryViewModel(private val repository: RaceCatalogRepository
         }
     }
 
+    fun randomClassic(): String? {
+        val archive = (archiveState.value as? Result.Success)?.data ?: return null
+        val classics = com.sana.racedash.data.discoveryCollection(archive, DiscoveryCategory.CLASSIC).map { it.raceId }.toSet()
+        return com.sana.racedash.data.randomRace(archive.filter { it.id in classics }, clock())
+    }
+
     fun open(sheet: DiscoverySheet) {
         val races = (archiveState.value as? Result.Success)?.data ?: return
         if (sheet == DiscoverySheet.Moment) {

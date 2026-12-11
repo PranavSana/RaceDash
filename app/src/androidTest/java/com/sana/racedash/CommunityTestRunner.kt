@@ -48,7 +48,7 @@ open class CommunityTestRunner : AndroidJUnitRunner() {
     }
 }
 
-class CommunityTestApplication : Application() {
+class CommunityTestApplication : RaceDashApplication() {
     // SDK eager components need this before LoadedApk publishes its Application instance.
     override fun getApplicationContext(): Context = this
 }

@@ -7,7 +7,8 @@ data class CareerSeason(
     val year: Int, val position: Int? = null, val points: String? = null,
     val wins: Int? = null, val podiums: Int? = null, val qualifyingFirsts: Int? = null, val entries: Int? = null,
     val teams: List<ProfileIdentity> = emptyList(), val drivers: List<ProfileIdentity> = emptyList(),
-    val completed: Boolean = true, val source: String = "legacy"
+    val completed: Boolean = true, val source: String = "legacy",
+    val lapsLed: Int? = null, val substituteEntries: Int = 0
 )
 data class FactSource(val title: String, val url: String)
 data class ProfileFact(val id: String, val title: String, val text: String, val detail: String? = null, val sources: List<FactSource>)

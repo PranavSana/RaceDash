@@ -19,7 +19,7 @@ const val OPENF1_FIRST_SEASON = 2023
 data class HistMeeting(
     val key: Int, val round: Int, val name: String, val circuit: String, val country: String,
     val date: String, val circuitImage: String,
-    val location: String = "", val circuitKey: Int? = null, val raceSessionKey: Int? = null, val completed: Boolean = false
+    val location: String = "", val circuitKey: Int? = null, val raceSessionKey: Int? = null, val completed: Boolean = false, val circuitType: String = ""
 )
 data class HistSession(val key: Int, val name: String, val start: String)
 data class HistRow(
@@ -31,12 +31,24 @@ data class HistRow(
  * Historical seasons straight from OpenF1 (free for 2023+), fetched on demand with bounded RAM and app-private persistent responses.
  * The live season keeps coming from Firebase; nothing here runs on the hourly workflow.
  */
-class HistoricalRepository internal constructor(private val client: OpenF1Client) {
-    constructor(context: Context) : this(OpenF1Client(disk = OpenF1DiskCache(File(context.applicationContext.filesDir, "openf1/v1"))))
+class HistoricalRepository internal constructor(
+    private val client: OpenF1Client,
+    private val seasonYear: () -> Int = { FirebaseRepository.FALLBACK_SEASON }
+) {
+    constructor(context: Context, seasonYear: () -> Int = { FirebaseRepository.FALLBACK_SEASON }) :
+        this(OpenF1Client(disk = OpenF1DiskCache(File(context.applicationContext.filesDir, "openf1/v1"))), seasonYear)
+
+    internal suspend fun cachedWinner(session: Int): String? {
+        val result = client.cached("session_result?session_key=$session")
+            ?.objects()?.firstOrNull { it.optInt("position") == 1 } ?: return null
+        val driver = client.cached("drivers?session_key=$session")?.objects()
+            ?.firstOrNull { it.optInt("driver_number") == result.optInt("driver_number") } ?: return null
+        return driver.optString("name_acronym").takeIf { it.isNotBlank() }
+    }
 
     /** The same GP-session join/date/key ordering is used by the trusted community backfill. */
     suspend fun meetings(year: Int, refresh: Boolean = false): List<HistMeeting> {
-        val durable = year < FirebaseRepository.ACTIVE_SEASON
+        val durable = year < seasonYear()
         return client.validatedBatch(durable) { fetch ->
             val gpSessions = fetch("sessions?year=$year&session_name=Race", refresh).objects()
                 .filter { it.optString("session_name") == "Race" && !it.optBoolean("is_cancelled", false) }
@@ -47,20 +59,20 @@ class HistoricalRepository internal constructor(private val client: OpenF1Client
                 .sortedWith(compareBy<JSONObject> { it.getString("date_start") }.thenBy { it.getInt("meeting_key") })
                 .mapIndexed { index, meeting ->
                     val race = gpSessions.getValue(meeting.getInt("meeting_key")).single()
-                    if (year < FirebaseRepository.ACTIVE_SEASON) {
+                    if (year < seasonYear()) {
                         require(java.time.OffsetDateTime.parse(race.getString("date_end")).year == year) { "Missing historical GP completion metadata" }
                     }
                     val start = race.optString("date_start").takeIf { it.length >= 10 } ?: meeting.getString("date_start")
                     HistMeeting(meeting.getInt("meeting_key"), index + 1, meeting.getString("meeting_name"), meeting.optString("circuit_short_name"),
-                        meeting.optString("country_name"), utcRaceDate(start).toString(), CircuitRepository.imageUrl(meeting.optString("circuit_image")),
+                        meeting.optString("country_name"), utcRaceDate(start).toString(), "",
                         location = meeting.optString("location"), circuitKey = meeting.optInt("circuit_key").takeIf { it > 0 },
-                        raceSessionKey = race.getInt("session_key"), completed = year < FirebaseRepository.ACTIVE_SEASON)
+                        raceSessionKey = race.getInt("session_key"), completed = year < seasonYear(), circuitType = meeting.optString("circuit_type"))
                 }
         }
     }
 
     suspend fun sessions(meetingKey: Int, refresh: Boolean = false, year: Int? = null): List<HistSession> =
-        client.validatedBatch(year != FirebaseRepository.ACTIVE_SEASON) { fetch ->
+        client.validatedBatch(year != seasonYear()) { fetch ->
             fetch("sessions?meeting_key=$meetingKey", refresh).objects()
                 .filter { !it.optBoolean("is_cancelled", false) }
                 .sortedBy { it.optString("date_start") }
@@ -75,7 +87,7 @@ class HistoricalRepository internal constructor(private val client: OpenF1Client
 
     /** Classification for any session type: race/sprint (gap, laps down), qualifying (best time, gap to pole), practice (best lap, gap). */
     suspend fun results(session: HistSession, refresh: Boolean = false): List<HistRow> {
-        val durable = session.start.take(4).toIntOrNull()?.let { it < FirebaseRepository.ACTIVE_SEASON } == true
+        val durable = session.start.take(4).toIntOrNull()?.let { it < seasonYear() } == true
         return client.validatedBatch(durable) { fetch ->
             val d = drivers(fetch("drivers?session_key=${session.key}", refresh))
             val rows = fetch("session_result?session_key=${session.key}", refresh).objects()
@@ -111,15 +123,15 @@ class HistoricalRepository internal constructor(private val client: OpenF1Client
     }
 
     suspend fun championship(year: Int, races: List<CatalogRace>, refresh: Boolean = false): SeasonChampionship {
-        return client.validatedBatch(year < FirebaseRepository.ACTIVE_SEASON) { fetch ->
+        return client.validatedBatch(year < seasonYear()) { fetch ->
             loadOpenF1Championship(year, races) { path ->
-                fetch(path, refresh || (year == FirebaseRepository.ACTIVE_SEASON && path.startsWith("sessions?")))
+                fetch(path, refresh || (year == seasonYear() && path.startsWith("sessions?")))
             }
         }
     }
 
     suspend fun careerSeason(season: CatalogSeason, resolver: ProfileIdentityResolver, refresh: Boolean = false): ModernCareerSeason {
-        require(season.season in OPENF1_FIRST_SEASON until FirebaseRepository.ACTIVE_SEASON)
+        require(season.season in OPENF1_FIRST_SEASON until seasonYear())
         val standings = championship(season.season, season.races, refresh)
         return client.validatedBatch(true, publishIf = { result, path -> path in result.validatedPaths }) { fetch ->
             loadModernCareerSeason(season, standings, resolver) { path -> fetch(path, refresh) }
@@ -130,8 +142,8 @@ class HistoricalRepository internal constructor(private val client: OpenF1Client
         client.validatedBatch(true) { fetch -> loadOpenF1HeadToHead(season, standings, resolver) { path -> fetch(path, refresh) } }
 
     suspend fun progression(season: CatalogSeason, category: ProgressionCategory, resolver: ProfileIdentityResolver, refresh: Boolean = false): ChampionshipProgression =
-        client.validatedBatch(season.season < FirebaseRepository.ACTIVE_SEASON) { fetch ->
-            loadOpenF1Progression(season, category, resolver) { path -> fetch(path, refresh || (season.season == FirebaseRepository.ACTIVE_SEASON && path.startsWith("sessions?"))) }
+        client.validatedBatch(season.season < seasonYear()) { fetch ->
+            loadOpenF1Progression(season, category, resolver) { path -> fetch(path, refresh || (season.season == seasonYear() && path.startsWith("sessions?"))) }
         }
 
     private fun lastNumber(v: Any?): Double? = when (v) {
@@ -168,6 +180,10 @@ internal class OpenF1Client(
     private val requests = Array(16) { Mutex() }
 
     suspend fun get(path: String, refresh: Boolean = false, durable: Boolean = true): JSONArray = load(path, refresh, durable, null)
+
+    suspend fun cached(path: String): JSONArray? = withContext(Dispatchers.IO) {
+        synchronized(cache) { cache[path] } ?: disk?.read(path)
+    }
 
     /** Championship responses are published only after cross-endpoint normalization succeeds. */
     suspend fun <T> validatedBatch(durable: Boolean, publishIf: (T, String) -> Boolean = { _, _ -> true }, block: suspend (suspend (String, Boolean) -> JSONArray) -> T): T {

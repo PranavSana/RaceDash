@@ -17,6 +17,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sana.racedash.data.QualiResult
+import com.sana.racedash.data.computeDisplayPoints
+import com.sana.racedash.data.computeSprintDisplayPoints
 import com.sana.racedash.data.RaceResult
 import com.sana.racedash.data.RoundResults
 
@@ -26,8 +28,12 @@ fun SessionResultScreen(
     race: Race,
     sessionName: String,
     roundResults: RoundResults?,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    telemetry: kotlinx.coroutines.flow.Flow<com.sana.racedash.data.Result<com.sana.racedash.data.TelemetryData>>? = null
 ) {
+    val analysisState = telemetry?.collectAsState(initial = com.sana.racedash.data.Result.Loading)?.value
+    val analysis = (analysisState as? com.sana.racedash.data.Result.Success)?.data?.qualifying
+        ?: roundResults?.telemetry?.qualifying
     val raceResults        = roundResults?.raceResults ?: emptyList()
     val qualiResults       = roundResults?.qualiResults ?: emptyList()
     val sprintResults      = roundResults?.sprintResults ?: emptyList()
@@ -86,8 +92,11 @@ fun SessionResultScreen(
                     if (qualiResults.isEmpty()) {
                         item { SessionEmptyState(raceIsCompleted) }
                     } else {
+                        analysis?.let { item { QualifyingDeepDive(it) } }
                         itemsIndexed(qualiResults) { index, result ->
                             QualiResultRow(result = result, index = index)
+                            val deleted = analysis?.events.orEmpty().count { it.kind == "lapDeletion" && it.driverCode == result.driverCode }
+                            if (deleted > 0) Caption(plural(deleted, "lap deleted", "laps deleted"), Modifier.padding(start = 12.dp))
                         }
                     }
                 }

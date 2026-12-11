@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -73,7 +74,8 @@ internal fun CommunityHome(
     onBrowseLists: () -> Unit,
     onFollowing: () -> Unit,
     onRecap: () -> Unit,
-    onDiscussion: (String, String) -> Unit
+    onDiscussion: (String, String) -> Unit,
+    onCircuits: (() -> Unit)? = null
 ) {
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Community")
@@ -133,7 +135,7 @@ internal fun CommunityHome(
                         moreReviews = moreReviews, onAuthor = onProfile, onDiscussion = onDiscussion,
                         fanLists = shelf?.lists.orEmpty().filterNot { it.authorUid in account.blocked }.take(3),
                         moreFanLists = shelf?.cursor != null,
-                        onFanList = onList, onBrowseFanLists = onBrowseLists, onFollowing = onFollowing
+                        onFanList = onList, onBrowseFanLists = onBrowseLists, onFollowing = onFollowing, onCircuits = onCircuits
                     )
                 }
                 CommunityTab.RATINGS -> {
@@ -170,7 +172,8 @@ internal fun CommunityDiscover(
     moreFanLists: Boolean = false,
     onFanList: (String) -> Unit = {},
     onBrowseFanLists: (() -> Unit)? = null,
-    onFollowing: (() -> Unit)? = null
+    onFollowing: (() -> Unit)? = null,
+    onCircuits: (() -> Unit)? = null
 ) {
     val tracking = LocalTracking.current
     val snapshot = tracking?.snapshot
@@ -250,6 +253,9 @@ internal fun CommunityDiscover(
                 }
             }
 
+            if (onCircuits != null) item("circuits") {
+                PillButton("Circuits", onCircuits, Modifier.fillMaxWidth(), primary = false)
+            }
             val collections = (archive as? Result.Success)?.data?.collections.orEmpty()
             if (collections.isNotEmpty()) {
                 item("collections-heading") { DiscoverHeading("Collections") }
@@ -323,7 +329,7 @@ internal fun CommunityDiscover(
 
 @Composable
 private fun DiscoverHeading(title: String) {
-    CommunityHeading(title, Modifier.padding(top = 26.dp, bottom = 12.dp), MaterialTheme.typography.headlineMedium)
+    CommunityHeading(title, Modifier.padding(top = 26.dp, bottom = 12.dp), MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp))
 }
 
 @Composable

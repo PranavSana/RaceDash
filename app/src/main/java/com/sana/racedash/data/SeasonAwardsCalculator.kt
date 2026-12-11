@@ -11,13 +11,20 @@ data class SeasonAward(
     val statLine: String
 )
 
+data class TeamStopSamples(val team: String, val seconds: List<Double>)
+data class RoundAwardStats(val telemetry: TelemetryData, val pitCrews: List<TeamStopSamples>)
+
 data class SeasonAwardsData(
     val closestFinish: SeasonAward?,
     val bestSingleWeekend: SeasonAward?,
     val bestSingleRaceClimb: SeasonAward?,
     val biggestPointsSwing: SeasonAward?,
     val mostOvertakes: SeasonAward?,
-    val speedKing: SeasonAward?
+    val speedKing: SeasonAward?,
+    val mostRecordedOvertakes: SeasonAward? = null,
+    val fastestPitCrew: SeasonAward? = null,
+    val mostLapsLed: SeasonAward? = null,
+    val mostLapsDriven: SeasonAward? = null
 )
 
 /**
@@ -74,16 +81,16 @@ fun computeSeasonAwards(
         val pointsByDriver = mutableMapOf<String, Int>()
         val nameByDriver = mutableMapOf<String, String>()
         val teamByDriver = mutableMapOf<String, String>()
-        val fastestLap = results.telemetry.fastestLaps.firstOrNull()?.driverCode ?: ""
+        val fastestLap = (results.awardStats?.telemetry ?: results.telemetry).fastestLaps.firstOrNull()?.driverCode ?: ""
 
         results.raceResults.forEach { r ->
-            val (pts, _) = com.sana.racedash.computeDisplayPoints(r, fastestLap, null)
+            val (pts, _) = computeDisplayPoints(r, fastestLap, null)
             pointsByDriver[r.driverCode] = (pointsByDriver[r.driverCode] ?: 0) + pts
             nameByDriver[r.driverCode] = r.driverName
             teamByDriver[r.driverCode] = r.team
         }
         results.sprintResults.forEach { r ->
-            val sprintPts = com.sana.racedash.computeSprintDisplayPoints(r)
+            val sprintPts = computeSprintDisplayPoints(r)
             pointsByDriver[r.driverCode] = (pointsByDriver[r.driverCode] ?: 0) + sprintPts
             nameByDriver[r.driverCode] = r.driverName
             teamByDriver[r.driverCode] = r.team
@@ -150,7 +157,7 @@ fun computeSeasonAwards(
     var mostOvertakes: SeasonAward? = null
     var highestOvertakeCount = 0
     resultsByRound.forEach { (round, results) ->
-        val overtakes = results.telemetry.overtakes
+        val overtakes = (results.awardStats?.telemetry ?: results.telemetry).overtakes
         if (overtakes != null && overtakes.totalOvertakes > highestOvertakeCount) {
             highestOvertakeCount = overtakes.totalOvertakes
             val topOvertaker = overtakes.topOvertakers.firstOrNull()
@@ -171,7 +178,7 @@ fun computeSeasonAwards(
     var speedKing: SeasonAward? = null
     var topSpeed = 0
     resultsByRound.forEach { (round, results) ->
-        results.telemetry.fastestLaps.forEach { lap ->
+        (results.awardStats?.telemetry ?: results.telemetry).fastestLaps.forEach { lap ->
             if (lap.speedTrap > topSpeed) {
                 topSpeed = lap.speedTrap
                 val race = raceByRound[round]
@@ -187,8 +194,39 @@ fun computeSeasonAwards(
         }
     }
 
+    val roster = resultsByRound.values.flatMap { it.raceResults }.associateBy { it.driverCode }
+    fun driverAward(title: String, values: List<Pair<String, Int>>, suffix: String): SeasonAward? {
+        val leader = values.filter { it.first in roster && it.first != "UNK" }.groupingBy { it.first }
+            .fold(0) { count, row -> count + row.second }.maxByOrNull { it.value } ?: return null
+        val driver = roster.getValue(leader.key)
+        return SeasonAward(title, driver.driverName, driver.team, "", "", "${leader.value} $suffix")
+    }
+    val analytics = resultsByRound.values.map { it.awardStats?.telemetry ?: it.telemetry }
+    val overtakes = driverAward("Most recorded overtakes",
+        analytics.flatMap { it.overtakes?.breakdown.orEmpty() }.map { it.driverCode to it.gained },
+        "position gains · data may be incomplete")
+    val lapsLed = driverAward("Most laps led", analytics.flatMap { it.lapsLed }.map { it.driverCode to it.laps },
+        "laps led in the published timing data")
+    val lapsDriven = driverAward("Most laps driven", resultsByRound.values.flatMap { data ->
+        (data.raceResults + data.sprintResults).mapNotNull { row -> row.laps?.let { row.driverCode to it } } +
+            data.practiceResults.values.flatten().map { it.driverCode to it.laps }
+    }, "laps in published practice, sprint and Grand Prix results")
+    val crewMedians = resultsByRound.values.flatMap { data ->
+        data.awardStats?.pitCrews ?: data.telemetry.pitStops.groupBy { it.team }.map { (team, stops) ->
+            TeamStopSamples(team, stops.map { it.stopDuration }.filter { it > 0 })
+        }
+    }.groupBy { it.team }.mapNotNull { (team, rows) ->
+        val stops = rows.flatMap { it.seconds }.filter { it.isFinite() && it > 0 }.sorted()
+        if (team.isBlank() || team == "Unknown" || stops.size < 3) null
+        else Triple(team, (stops[stops.size / 2] + stops[(stops.size - 1) / 2]) / 2, stops.size)
+    }
+    val fastestCrew = crewMedians.minByOrNull { it.second }?.let { (team, seconds, size) ->
+        SeasonAward("Fastest pit crew", team, "", "", "",
+            String.format(java.util.Locale.ROOT, "%.2fs median over %d measured stationary stops", seconds, size))
+    }
+
     return SeasonAwardsData(
         closestFinish, bestSingleWeekend, bestClimb,
-        biggestPointsSwing, mostOvertakes, speedKing
+        biggestPointsSwing, mostOvertakes, speedKing, overtakes, fastestCrew, lapsLed, lapsDriven
     )
 }

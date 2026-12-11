@@ -31,14 +31,14 @@ data class RaceIdentity(val season: Int, val round: Int) {
 }
 
 enum class RaceCatalogSource(val marker: String) {
-    KAGGLE_LEGACY("kaggle_legacy"), OPENF1("openf1"), BFF("bff");
+    KAGGLE_LEGACY("kaggle_legacy"), OPENF1("openf1"), BFF("bff"), RTDB_ARCHIVE("rtdb_archive");
     companion object {
         fun fromMarker(marker: String) = entries.firstOrNull { it.marker == marker }
             ?: throw IllegalArgumentException("Unknown race source")
     }
 }
 
-data class CatalogCircuit(val ref: String?, val name: String, val location: String, val country: String, val outlineKey: String? = null)
+data class CatalogCircuit(val ref: String?, val name: String, val location: String, val country: String, val outlineKey: String? = null, val type: String = "")
 
 data class CatalogRace(
     val identity: RaceIdentity, val name: String, val date: LocalDate,
@@ -62,5 +62,5 @@ data class CatalogClassification(
     val fastestLap: Int?, val fastestLapTime: String?, val fastestLapSpeed: String?
 )
 
-data class CatalogSeason(val season: Int, val races: List<CatalogRace>, val classification: Map<String, List<CatalogClassification>> = emptyMap(), val championship: SeasonChampionship? = null, val progressions: Map<ProgressionCategory, ChampionshipProgression> = emptyMap())
-data class CatalogRaceDetail(val race: CatalogRace, val classification: List<CatalogClassification>)
+data class CatalogSeason(val season: Int, val races: List<CatalogRace>, val classification: Map<String, List<CatalogClassification>> = emptyMap(), val championship: SeasonChampionship? = null, val progressions: Map<ProgressionCategory, ChampionshipProgression> = emptyMap(), val roundResults: Map<Int, RoundResults> = emptyMap())
+data class CatalogRaceDetail(val race: CatalogRace, val classification: List<CatalogClassification>, val bffResults: RoundResults? = null)

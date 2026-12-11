@@ -164,8 +164,17 @@ private fun WatchLater(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot, 
                     TrackingRaceRow(queued.raceId, race, if (snapshot.shielded(queued.raceId)) "Spoiler shield on" else "Watched",
                         onClick = { onRace(queued.raceId) })
                 }
-                IconButton(onClick = rememberHapticClick { ui.model.setQueued(uid, queued.raceId, false, accountReady = ui.account.trackingReady) }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Outlined.BookmarkRemove, "Remove ${race?.name ?: raceFallback(queued.raceId)} from Watch later")
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Outlined.MoreVert, "Watch later options for ${race?.name ?: raceFallback(queued.raceId)}")
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Remove from Watch later") }, onClick = {
+                            menu = false
+                            ui.model.setQueued(uid, queued.raceId, false, accountReady = ui.account.trackingReady)
+                        })
+                    }
                 }
             }
         }
@@ -202,18 +211,45 @@ private fun SeasonDirectory(ui: TrackingUi, snapshot: TrackingSnapshot, onSeason
 }
 
 @Composable
-internal fun CommunitySeasonScreen(year: Int, onBack: () -> Unit, onRace: (String) -> Unit) {
+internal fun CommunitySeasonScreen(year: Int, onBack: () -> Unit,
+                                  dashboard: com.sana.racedash.DashboardViewModel? = null, onRace: (String) -> Unit) {
     val ui = LocalTracking.current ?: return
     val seasons by ui.model.seasons.collectAsStateWithLifecycle()
     val years by ui.model.years.collectAsStateWithLifecycle()
     LaunchedEffect(year) { ui.model.loadSeason(year) }
     val snapshot = ui.snapshot
+    var rewind by rememberSaveable(year, ui.account.uid) { mutableStateOf(false) }
+    var category by rememberSaveable(year) { mutableStateOf(com.sana.racedash.data.ProgressionCategory.DRIVERS) }
+    var expanded by rememberSaveable(year) { mutableStateOf(false) }
+    var retries by remember { mutableIntStateOf(0) }
+    val held = snapshot?.queued.orEmpty().filter { ui.obscured(it, protectUnknown = false) } + listOfNotNull(ui.heldRaceId)
+    val through = rewindThroughRound(year, snapshot?.byRace?.keys.orEmpty(), held)
+    val data by produceState<com.sana.racedash.data.Result<RewindData>>(com.sana.racedash.data.Result.Loading, year, through, retries, rewind) {
+        value = com.sana.racedash.data.Result.Loading
+        if (dashboard == null || !rewind || through <= 0) return@produceState
+        value = try {
+            val resolver = dashboard.careerProfiles.identityResolver()
+            val catalog = dashboard.raceCatalog
+            com.sana.racedash.data.Result.Success(RewindData(
+                catalog.rewind(year, through, com.sana.racedash.data.ProgressionCategory.DRIVERS, resolver),
+                catalog.rewind(year, through, com.sana.racedash.data.ProgressionCategory.CONSTRUCTORS, resolver)
+            ))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            com.sana.racedash.data.Result.Error("The official snapshot after round $through is unavailable.")
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Season completion", onBack)
         BoxWithConstraints(Modifier.weight(1f)) {
             val wide = maxWidth >= 700.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f
             TrackingList {
                 item { TrackingIntro(year.toString(), "Completed Grands Prix") }
+                if (dashboard != null) item("rewind-toggle") { RewindToggle(rewind, snapshot != null) { rewind = it } }
+                if (rewind && snapshot != null) rewindItems(year, through, data, category, expanded,
+                    { category = it; expanded = false }, { expanded = it }, { retries++ })
                 if (snapshot == null) item { TrackingAccess(ui) }
                 if (years.isNotEmpty() && year !in years) {
                     item { RDState("Season unavailable", "Choose a season from the checklist.") }

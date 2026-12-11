@@ -36,6 +36,8 @@ internal class TrackingUi(
     val account: AccountState,
     val state: TrackingState,
     val model: CommunityTrackingViewModel,
+    val heldRaceId: String? = null,
+    val clearHold: (String) -> Unit = {},
     val signIn: () -> Unit
 ) {
     // Ignore the previous user's snapshot immediately after the auth listener emits.
@@ -44,6 +46,7 @@ internal class TrackingUi(
         (account.uid != state.uid || (state.snapshot == null && !state.showUnconfirmed))
     fun obscured(id: String, allowReveal: Boolean = false, protectUnknown: Boolean = true): Boolean =
         when {
+            id == heldRaceId -> true
             account.uid == null -> protectUnknown && account.loading
             account.uid != state.uid -> protectUnknown
             else -> state.obscured(id, allowReveal, protectUnknown)
@@ -226,7 +229,8 @@ private fun LogViewingSheet(
                 }
             }
             Button(onClick = { date?.let { onSave(it, mode, note.trim(), alsoRate) } }, enabled = canSave && dateError == null,
-                shape = RD.Shape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                shape = RD.Shape, colors = ButtonDefaults.buttonColors(containerColor = RD.Red, contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(if (existing == null) "Save viewing" else "Save changes")
             }
         }
@@ -299,7 +303,10 @@ internal fun TrackingRacePageGate(
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 race?.let { FeaturedRaceTicket(it.ticket(), onClick = null); RaceTrackingActions(it, onRate) }
-                SpoilerNotice("Reveal race results", { revealed = true }, large = true)
+                SpoilerNotice("Reveal race results", {
+                    if (ui?.heldRaceId == raceId) ui.clearHold(raceId)
+                    revealed = true
+                }, large = true)
             }
         }
     }

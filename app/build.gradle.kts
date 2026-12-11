@@ -18,6 +18,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+        resValue("bool", "results_ready_enabled", (providers.gradleProperty("resultsReadyMessaging").orNull == "true").toString())
 
         testInstrumentationRunner = "com.sana.racedash.CommunityTestRunner"
     }
@@ -74,6 +75,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation("androidx.compose.material3:material3-adaptive-navigation-suite")
     implementation(libs.androidx.compose.material.icons)
     implementation("androidx.navigation:navigation-compose:2.7.7")
     implementation("io.coil-kt:coil-compose:2.6.0")
@@ -87,6 +89,7 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.functions)
+    implementation("com.google.firebase:firebase-messaging")
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
     releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation(libs.androidx.credentials)

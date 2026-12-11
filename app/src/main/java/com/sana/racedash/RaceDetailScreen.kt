@@ -37,10 +37,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
-import com.sana.racedash.data.ErgastRepository
 import com.sana.racedash.data.QualiResult
 import com.sana.racedash.data.RaceResult
-import com.sana.racedash.data.QualifyingResult
 import com.sana.racedash.data.RoundResults
 import com.sana.racedash.data.TelemetryData
 import com.sana.racedash.data.StintData
@@ -49,6 +47,7 @@ import com.sana.racedash.data.FastestLapData
 import com.sana.racedash.data.RaceControlIncident
 import com.sana.racedash.data.WeatherSummary
 import com.sana.racedash.data.computeRaceRecap
+import com.sana.racedash.data.computeDisplayPoints
 import com.sana.racedash.ui.share.RaceRecapShareCard
 import com.sana.racedash.ui.share.RaceResultShareCard
 import com.sana.racedash.ui.share.SharePreviewDialog
@@ -60,73 +59,11 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-fun calculateF1Points(position: Int, isDnf: Boolean, totalDrivers: Int): Int {
-    if (isDnf) return 0
-    return when (position) {
-        1  -> 25
-        2  -> 18
-        3  -> 15
-        4  -> 12
-        5  -> 10
-        6  -> 8
-        7  -> 6
-        8  -> 4
-        9  -> 2
-        10 -> 1
-        else -> 0
-    }
-}
-
-fun calculateSprintPoints(position: Int, isDnf: Boolean): Int {
-    if (isDnf) return 0
-    return when (position) {
-        1  -> 8
-        2  -> 7
-        3  -> 6
-        4  -> 5
-        5  -> 4
-        6  -> 3
-        7  -> 2
-        8  -> 1
-        else -> 0
-    }
-}
-
-/**
- * Points for a Grand Prix classification row. Uses the official points reported by
- * OpenF1 when available; otherwise falls back to the standard table. There is no
- * fastest-lap bonus point — the FIA abolished it from 2025 — so the second value
- * is always false (kept so existing call sites keep their shape).
- */
-fun computeDisplayPoints(
-    result: RaceResult,
-    @Suppress("UNUSED_PARAMETER") fastestLapDriverCode: String,
-    pointsOverride: Int?
-): Pair<Int, Boolean> {
-    val points = pointsOverride
-        ?: result.officialPoints
-        ?: calculateF1Points(
-            position = result.position,
-            isDnf = !result.isClassifiedFinish,
-            totalDrivers = 20
-        )
-    return Pair(points, false)
-}
-
-/** Points for a sprint classification row (official points first, then the sprint table). */
-fun computeSprintDisplayPoints(result: RaceResult): Int =
-    result.officialPoints ?: calculateSprintPoints(result.position, !result.isClassifiedFinish)
-
 private enum class RaceDetailTab(val label: String) {
     Results("Results"),
     Schedule("Schedule"),
     Telemetry("Telemetry"),
     Timeline("Timeline")
-}
-
-/** Timeline sub-sections: each kind of event gets its own view instead of one mixed list. */
-private enum class TimelineSection(val label: String) {
-    RaceControl("Race control"), PitStops("Pit stops"), Overtakes("Overtakes"), Weather("Weather"), Strategy("Strategy")
 }
 
 /* ─────────────────────────────────────────────
@@ -146,7 +83,9 @@ fun RaceDetailScreen(
     onShareSchedule: (() -> Unit)? = null,
     onCopySchedule: (() -> Unit)? = null,
     onBack: () -> Unit,
-    trackingActions: (@Composable () -> Unit)? = null
+    trackingActions: (@Composable () -> Unit)? = null,
+    loadTelemetry: ((Int) -> kotlinx.coroutines.flow.Flow<com.sana.racedash.data.Result<TelemetryData>>)? = null,
+    onCircuit: (() -> Unit)? = null
 ) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     var selectedTab by remember { mutableStateOf(if (race.status == SessionStatus.COMPLETED) RaceDetailTab.Results else RaceDetailTab.Schedule) }
@@ -159,8 +98,18 @@ fun RaceDetailScreen(
         race.sessions.map { it.copy(status = it.statusAt(now)) }
     }
 
-    val telemetry       = roundResults?.telemetry ?: TelemetryData()
-    val recap = remember(race, roundResults) { roundResults?.let { computeRaceRecap(race, it) } }
+    val telemetryRequested = selectedTab == RaceDetailTab.Telemetry ||
+        selectedTab == RaceDetailTab.Timeline || selectedTab == RaceDetailTab.Schedule
+    val telemetryFlow = remember(race.round, telemetryRequested) {
+        if (telemetryRequested) loadTelemetry?.invoke(race.round) else null
+    }
+    val lazyData by telemetryFlow?.collectAsState(initial = com.sana.racedash.data.Result.Loading)
+        ?: remember { mutableStateOf(com.sana.racedash.data.Result.Loading) }
+    val embedded = roundResults?.telemetry?.takeIf { it != TelemetryData() }
+        ?: roundResults?.awardStats?.telemetry ?: TelemetryData()
+    val telemetry = (lazyData as? com.sana.racedash.data.Result.Success<TelemetryData>)?.data
+        ?.takeUnless { it == TelemetryData() } ?: embedded
+    val recap = remember(race, roundResults, telemetry) { roundResults?.copy(telemetry = telemetry)?.let { computeRaceRecap(race, it) } }
     val raceIsCompleted = race.status == SessionStatus.COMPLETED ||
         (sessions.isNotEmpty() && sessions.all { it.status == SessionStatus.COMPLETED })
 
@@ -219,11 +168,10 @@ fun RaceDetailScreen(
             item {
                 RDLabel("Round ${race.round} · ${race.flagEmoji} ${race.name}", Modifier.padding(top = 16.dp))
                 if (!raceIsCompleted) RDDisplay(race.shortName, Modifier.padding(top = 12.dp))
-                RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 220.dp else 236.dp),
+                RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 220.dp else 236.dp)
+                    .then(if (onCircuit == null) Modifier else Modifier.clickable(onClickLabel = "Open circuit archive", onClick = onCircuit)),
                     hero = !raceIsCompleted, results = true, unavailable = {
-                        RDEraPlateOrPlaceholder(race.raceDateTime.year) {
-                            Icon(Icons.Outlined.Flag, "Circuit layout unavailable", Modifier.size(24.dp), tint = RD.tertiary)
-                        }
+                        Icon(Icons.Outlined.Flag, "Circuit layout unavailable", Modifier.size(24.dp), tint = RD.tertiary)
                     })
             }
 
@@ -261,11 +209,7 @@ fun RaceDetailScreen(
             }
 
             when (selectedTab) {
-                RaceDetailTab.Results -> {
-                    item { ScrollablePills(listOf("Race", "Qualifying") + if (race.isSprintWeekend) listOf("Sprint", "Sprint Qualifying") else emptyList(), 0, { index -> onSessionClick(listOf("Race", "Qualifying", "Sprint", "Sprint Qualifying")[index]) }, navigates = true) }
-                    if (roundResults?.raceResults.isNullOrEmpty()) item { RDState(if (raceIsCompleted) "Results not published" else "Race yet to start", "Classification will appear when the session results are available.") }
-                    else items(roundResults!!.raceResults.size) { index -> RaceResultRow(roundResults.raceResults[index], index, fastestLapDriverCode = telemetry.fastestLaps.firstOrNull()?.driverCode.orEmpty()) }
-                }
+                RaceDetailTab.Results -> raceResultsTab(race, raceIsCompleted, roundResults, telemetry, onSessionClick)
                 RaceDetailTab.Schedule -> {
                     // ════════════════════════════════════════
                     // SCHEDULE VIEW
@@ -382,10 +326,13 @@ fun RaceDetailScreen(
                         }
                     }
 
+                    telemetry.practicePace?.let { pace ->
+                        item(key = "practice-long-run") { PracticePaceCard(pace) }
+                    }
                     // Circuit Info
                     item { Spacer(Modifier.height(16.dp)) }
                     item { DetailSectionHeader("Circuit Info") }
-                    item { AboutRaceCard(race, weather = roundResults?.telemetry?.weather) }
+                    item { AboutRaceCard(race, weather = telemetry.weather) }
 
                     // Previous Winner / Then vs Now
                     item { Spacer(Modifier.height(8.dp)) }
@@ -402,89 +349,15 @@ fun RaceDetailScreen(
                     // Circuit Facts
                     item { Spacer(Modifier.height(8.dp)) }
                     item { DetailSectionHeader("Circuit Facts") }
-                    item { TrackFactsCard(race) }
-                }
-
-                RaceDetailTab.Telemetry -> {
-                    // Performance data: who was fastest, how the pace evolved, sectors and top speed.
-                    if (telemetry.fastestLaps.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "⚡ FASTEST LAPS") }
-                        items(telemetry.fastestLaps) { lap -> FastestLapCard(lap = lap) }
-                    }
-                    if (telemetry.lapTimes.isNotEmpty()) {
-                        item { RaceAnalysisSection(lapTimes = telemetry.lapTimes, results = roundResults?.raceResults.orEmpty()) }
-                    }
-                    if (telemetry.sectorBests.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "⏱ SECTOR BESTS & IDEAL LAP") }
-                        item { SectorBestsCard(telemetry.sectorBests) }
-                    }
-                    if (telemetry.topSpeeds.isNotEmpty()) {
-                        item { TelemetrySectionHeader(title = "💨 TOP SPEEDS") }
-                        item { TopSpeedsCard(telemetry.topSpeeds) }
-                    }
-                    if (telemetry.fastestLaps.isEmpty() && telemetry.lapTimes.isEmpty() &&
-                        telemetry.sectorBests.isEmpty() && telemetry.topSpeeds.isEmpty()) {
-                        item { EmptyHint(if (!raceIsCompleted) "Telemetry available after the race" else "Telemetry data not available for this race") }
+                    item {
+                        TrackFactsCard(race)
+                        onCircuit?.let { PillButton("Circuit history", it, Modifier.padding(vertical = 8.dp), primary = false) }
                     }
                 }
 
-                RaceDetailTab.Timeline -> {
-                    val sections = TimelineSection.values().filter { sec ->
-                        when (sec) {
-                            TimelineSection.RaceControl -> telemetry.raceControl.isNotEmpty()
-                            TimelineSection.PitStops -> telemetry.pitStops.isNotEmpty()
-                            TimelineSection.Overtakes -> telemetry.overtakes != null || telemetry.positions.isNotEmpty()
-                            TimelineSection.Weather -> telemetry.weather != null
-                            TimelineSection.Strategy -> telemetry.stints.isNotEmpty()
-                        }
-                    }
-                    if (sections.isEmpty()) {
-                        item { EmptyHint(if (!raceIsCompleted) "Timeline available after the race" else "Timeline data not available for this race") }
-                    } else {
-                        val active = if (timelineSection in sections) timelineSection else sections.first()
-                        item {
-                            RDTabs(
-                                labels = sections.map { it.label },
-                                selected = sections.indexOf(active),
-                                onSelect = { timelineSection = sections[it] }
-                            )
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        when (active) {
-                            TimelineSection.RaceControl -> {
-                                item { Caption("${telemetry.raceControl.size} key events, in race order", modifier = Modifier.padding(vertical = 4.dp)) }
-                                items(telemetry.raceControl.sortedBy { it.lap }, key = { "${it.lap}-${it.category}-${it.message}" }) { RaceIncidentRow(it) }
-                            }
-                            TimelineSection.PitStops -> {
-                                item { PitStopLeaderboard(pitStops = telemetry.pitStops) }
-                                item { TelemetrySectionHeader(title = "ALL STOPS BY LAP") }
-                                items(
-                                    telemetry.pitStops.sortedWith(compareBy<PitStopData> { it.lap }.thenBy { it.driverCode }),
-                                    key = { "${it.driverCode}-${it.lap}-${it.stopDuration}" }
-                                ) { TimelinePitStopRow(it) }
-                            }
-                            TimelineSection.Overtakes -> {
-                                telemetry.overtakes?.let { o ->
-                                    item { OvertakesCard(o) }
-                                }
-                                item { PositionSection(telemetry.positions, roundResults?.raceResults.orEmpty()) }
-                            }
-                            TimelineSection.Weather -> item { telemetry.weather?.let { WeatherTimelineCard(it) } }
-                            TimelineSection.Strategy -> {
-                                item { TelemetrySectionHeader(title = "TYRE STRATEGY") }
-                                item { TyreStrategyChart(stints = telemetry.stints, totalLaps = race.laps) }
-                                item {
-                                    TelemetrySectionHeader(title = "RACE REPLAY")
-                                    RaceReplayStintChart(stints = telemetry.stints, raceResults = roundResults?.raceResults.orEmpty(), totalLaps = race.laps)
-                                }
-                                if (telemetry.lapTimes.isNotEmpty()) {
-                                    item { TelemetrySectionHeader(title = "TYRE PACE TREND") }
-                                    item { TyreDegradationCard(telemetry.stints, telemetry.lapTimes) }
-                                }
-                            }
-                        }
-                    }
-                }
+                RaceDetailTab.Telemetry -> raceTelemetryTab(telemetry, roundResults?.raceResults.orEmpty(), raceIsCompleted)
+
+                RaceDetailTab.Timeline -> raceTimelineTab(telemetry, roundResults?.raceResults.orEmpty(), raceIsCompleted, race.laps, timelineSection) { timelineSection = it }
             }
         }
 
@@ -570,7 +443,7 @@ fun LiveSessionCard(session: Session) {
                 Text("${session.name}  ·  $label", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (session.status == SessionStatus.DELAYED) Color(0xFFFF9800) else Color(0xFFE10600))
                 Text(
                     if (session.status == SessionStatus.DELAYED) "Session start time has been moved back" 
-                    else "Session is currently in progress",
+                    else "Results usually arrive about 75 min after the chequered flag",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
             }
@@ -581,87 +454,6 @@ fun LiveSessionCard(session: Session) {
 /* ─────────────────────────────────────────────
    SESSION ROW
 ───────────────────────────────────────────── */
-
-@Composable
-fun SessionRow(
-    session: Session,
-    now: LocalDateTime,
-    isNext: Boolean,
-    isLive: Boolean
-) {
-    val accentColor = getSessionColor(session.name)
-    val icon        = getSessionIcon(session.name)
-    val isDone      = session.status == SessionStatus.COMPLETED
-    val isCancelled = session.status == SessionStatus.CANCELLED
-    val isDelayed   = session.status == SessionStatus.DELAYED
-
-    val bgColor = when {
-        isLive -> Color(0xFFE10600).copy(alpha = 0.10f)
-        isDelayed -> Color(0xFFFF9800).copy(alpha = 0.10f)
-        isNext -> accentColor.copy(alpha = 0.10f)
-        else   -> MaterialTheme.colorScheme.surface
-    }
-
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = bgColor,
-        modifier = Modifier.fillMaxWidth().then(if (isCancelled) Modifier.alpha(0.5f) else Modifier)
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Accent bar
-            if (isNext || isLive || isDelayed) {
-                Box(
-                    Modifier.width(3.dp).height(38.dp).clip(RoundedCornerShape(2.dp))
-                        .background(
-                            when {
-                                isLive -> Color(0xFFE10600)
-                                isDelayed -> Color(0xFFFF9800)
-                                else -> accentColor
-                            }
-                        )
-                )
-                Spacer(Modifier.width(10.dp))
-            } else {
-                Spacer(Modifier.width(13.dp))
-            }
-
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (isDone || isCancelled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
-                       else if (isLive) Color(0xFFE10600)
-                       else if (isDelayed) Color(0xFFFF9800)
-                       else accentColor,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(14.dp))
-
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        session.name,
-                        fontSize = 15.sp,
-                        fontWeight = if (isNext || isLive || isDelayed) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isDone || isCancelled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                else MaterialTheme.colorScheme.onSurface
-                    )
-                    if (isNext && !isCancelled) { Spacer(Modifier.width(6.dp)); NextPill() }
-                }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    formatSessionTime(session.dateTime),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                )
-            }
-
-            StatusChip(status = session.status, isLive = isLive)
-        }
-    }
-}
 
 /* ─────────────────────────────────────────────
    RACE RESULT ROW
@@ -1112,7 +904,7 @@ fun RaceIncidentRow(incident: RaceControlIncident) {
 }
 
 @Composable
-private fun EmptyHint(text: String) {
+internal fun EmptyHint(text: String) {
     Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
         Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -1124,7 +916,10 @@ fun OvertakesCard(o: OvertakesSummary) {
     Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("${o.totalOvertakes}", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            Caption("overtakes in the race")
+            Caption("Recorded position changes. Data may be incomplete.", maxLines = 2)
+            o.breakdown.forEach { row ->
+                Caption("${row.driverCode} · +${row.gained} / −${row.lost}", Modifier.padding(top = 4.dp))
+            }
             if (o.topOvertakers.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 o.topOvertakers.forEach { t ->
@@ -1280,34 +1075,6 @@ fun PitStopLeaderboard(pitStops: List<PitStopData>) {
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun PitStopCard(pit: PitStopData) {
-    val teamColor = getTeamColor(pit.team)
-    val isQuick = pit.stopDuration in 2.0..2.5
-    val isUltraQuick = pit.stopDuration > 0 && pit.stopDuration < 2.0
-    val stopColor = when { isUltraQuick -> Color(0xFFFFD700); isQuick -> Color(0xFF4CAF50); else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f) }
-    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
-                Text(text = "LAP", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), fontWeight = FontWeight.Bold)
-                Text(text = "${pit.lap}", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            }
-            Box(modifier = Modifier.width(2.dp).height(36.dp).background(teamColor.copy(alpha = 0.5f)))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                ResultDriverIdentity(pit.driverCode, pit.driverName, teamColor)
-                Text(text = pit.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(text = if (pit.stopDuration > 0) "${"%.3f".format(pit.stopDuration)}s" else "—", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = stopColor)
-                if (isUltraQuick) Text(text = "⚡ ULTRA", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD700))
-                else if (isQuick) Text(text = "✓ FAST", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4CAF50))
-                else Text(text = "total ${"%.1f".format(pit.laneDuration)}s", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
             }
         }
     }
@@ -1506,46 +1273,8 @@ fun TrackFactsCard(race: Race) {
 }
 
 @Composable
-fun NextPill() {
-    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)) {
-        Text("NEXT", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, letterSpacing = 0.8.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-    }
-}
-
-@Composable
-fun StatusChip(status: SessionStatus, isLive: Boolean) {
-    val (bg, fg, label) = when {
-        isLive || status == SessionStatus.LIVE -> Triple(Color(0xFFE10600).copy(alpha = 0.16f), Color(0xFFE10600), "Live")
-        status == SessionStatus.COMPLETED      -> Triple(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f), "Done")
-        status == SessionStatus.DELAYED        -> Triple(Color(0xFFFF9800).copy(alpha = 0.16f), Color(0xFFFF9800), "Delayed")
-        status == SessionStatus.CANCELLED      -> Triple(Color(0xFFE10600).copy(alpha = 0.16f), Color(0xFFE10600), "Canceled")
-        else                                   -> Triple(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), "Upcoming")
-    }
-    Surface(shape = RoundedCornerShape(8.dp), color = bg) {
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = fg, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-    }
-}
-
-@Composable
 fun DetailSectionHeader(text: String) {
     Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
-}
-
-@Composable
-fun EmptyState(message: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-        Text(message, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-    }
-}
-
-@Composable
-fun ResultsLoadingShimmer() {
-    val alpha = if (rememberMotionEnabled()) rememberInfiniteTransition(label = "shimmer").animateFloat(0.08f, 0.22f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "a") else rememberUpdatedState(.15f)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        repeat(6) {
-            Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = alpha.value)))
-        }
-    }
 }
 
 fun getSessionColor(name: String): Color = when {

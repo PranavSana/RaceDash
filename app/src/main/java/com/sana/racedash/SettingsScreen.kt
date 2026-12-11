@@ -26,6 +26,7 @@ import com.sana.racedash.ui.components.*
 @Composable
 fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountViewModel: com.sana.racedash.community.AccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
     val onLegal = LocalRDLegal.current
+    val settings by viewModel.userSettings.collectAsStateWithLifecycle()
     val local by viewModel.useLocalTime.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val updated by viewModel.lastUpdated.collectAsStateWithLifecycle()
@@ -84,6 +85,11 @@ fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountVie
                 // Turning Haptics back on confirms itself; the Android touch-feedback setting still decides the result.
                 SettingToggle("Haptics", if (haptics) "Subtle feedback on taps and switches" else "Off", haptics, confirmsWhenEnabled = true) { viewModel.toggleHaptics() }
             }
+            SectionHeader("Spoilers")
+            RDCard(Modifier.padding(horizontal = 16.dp)) {
+                SettingToggle("Offer to hold results on race weekends", "Applies on this device without an account.",
+                    settings?.offerSpoilerHold ?: true, onChange = viewModel::offerSpoilerHold)
+            }
             SectionHeader("Notifications")
             RDCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -107,6 +113,10 @@ fun SettingsScreen(viewModel: DashboardViewModel, onBack: () -> Unit, accountVie
                         }
                     }
                     RDLabel("SESSIONS", Modifier.padding(top = 8.dp))
+                }
+                if (context.resources.getBoolean(R.bool.results_ready_enabled)) {
+                    SettingToggle("Results ready", "A Grand Prix notification with no results or driver names.",
+                        prefs.resultsReady, onChange = viewModel::setResultsReady)
                 }
                 SettingToggle("Race", "Grand Prix reminder", prefs.notifyRace, onChange = viewModel::setNotifyRace)
                 SettingToggle("Qualifying", "Qualifying reminder", prefs.notifyQualifying, onChange = viewModel::setNotifyQualifying)

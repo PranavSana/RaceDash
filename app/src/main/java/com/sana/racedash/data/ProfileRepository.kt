@@ -24,7 +24,11 @@ class ProfileRepository internal constructor(
     constructor(context: Context, catalog: RaceCatalogRepository) : this(
         { path -> context.applicationContext.assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() } },
         { year, refresh, resolver -> catalog.historical.careerSeason(catalog.season(year, refresh = refresh), resolver, refresh) }
-    )
+    ) {
+        activeSeason = { catalog.activeSeason }
+    }
+
+    private var activeSeason: () -> Int = { FirebaseRepository.FALLBACK_SEASON }
     private val lock = Mutex()
     private var indexes: Map<ProfileKind, JSONObject>? = null
     private var metadata: JSONObject? = null
@@ -68,13 +72,15 @@ class ProfileRepository internal constructor(
         return canonicalId?.let { indexes!!.getValue(ProfileKind.CONSTRUCTOR).optJSONObject(it)?.identity() } ?: resolver!!.constructor(name)
     }
 
-    fun profile(kind: ProfileKind, id: String, refresh: Boolean = false): Flow<CareerProfile> = flow {
+    fun profile(kind: ProfileKind, id: String, refresh: Boolean = false, liveIdentity: ProfileIdentity? = null): Flow<CareerProfile> = flow {
         initialize()
         val legacy = indexes!!.getValue(kind).optJSONObject(id)
         val registry = metadata!!.getJSONArray(if (kind == ProfileKind.DRIVER) "drivers" else "constructors").objects().singleOrNull { it.getString("id") == id }
-        val identity = requireNotNull(legacy ?: registry) { "Profile not found" }.identity()
+        val identity = (legacy ?: registry)?.identity() ?: requireNotNull(liveIdentity?.takeIf { it.id == id }) {
+            "Profile not found"
+        }
         val years = registry?.getJSONArray("modernYears")?.let { array -> (0 until array.length()).map { array.getInt(it) } }.orEmpty()
-            .filter { it in OPENF1_FIRST_SEASON until FirebaseRepository.ACTIVE_SEASON }.sorted()
+            .filter { it in OPENF1_FIRST_SEASON until activeSeason() }.sorted()
         val seasons = legacy?.getJSONArray("seasons")?.objects()?.map { it.season() }.orEmpty().toMutableList()
         val matchedFacts = facts!!.filter { row -> row.getJSONArray(if (kind == ProfileKind.DRIVER) "driverIds" else "constructorIds").strings().contains(id) }.map { row ->
             ProfileFact(row.getString("id"), row.getString("title"), row.getString("text"), row.text("detail"),
@@ -122,7 +128,7 @@ class ProfileRepository internal constructor(
         val driver = if (profile.kind == ProfileKind.DRIVER) drivers.firstOrNull { resolver!!.driver("${it.firstName} ${it.lastName}").id == profile.identity.id } else null
         val constructor = if (profile.kind == ProfileKind.CONSTRUCTOR) constructors.firstOrNull { resolver!!.constructor(it.teamName).id == profile.identity.id } else null
         val isDriver = profile.kind == ProfileKind.DRIVER
-        val knownCurrent = metadata!!.optInt("currentSeason") == FirebaseRepository.ACTIVE_SEASON &&
+        val knownCurrent = metadata!!.optInt("currentSeason") == activeSeason() &&
             metadata!!.getJSONArray(if (isDriver) "currentDrivers" else "currentConstructors").strings().contains(profile.identity.id)
         if (driver == null && constructor == null && !knownCurrent) return@withContext profile
         val code = driver?.driverCode ?: profile.identity.code
@@ -137,10 +143,18 @@ class ProfileRepository internal constructor(
         val qualifyingFirsts = if (qualifying.size == completed.size && covered) qualifying.count { rows -> rows.any { it.position == 1 && (if (isDriver) it.driverCode == code else resolver!!.constructor(it.team).id == profile.identity.id) } } else null
         val teams = if (isDriver) (subject.map { resolver!!.constructor(it.team) } + listOfNotNull(driver?.let { resolver!!.constructor(it.constructorName) })).distinctBy { it.id } else emptyList()
         val roster = if (!isDriver) (subject.filter { it.driverName.isNotBlank() }.map { resolver!!.driver(it.driverName) } + drivers.filter { resolver!!.constructor(it.constructorName).id == profile.identity.id }.map { resolver!!.driver("${it.firstName} ${it.lastName}") }).distinctBy { it.id } else emptyList()
-        val season = CareerSeason(FirebaseRepository.ACTIVE_SEASON, driver?.position ?: constructor?.position,
+        val lapsLed = if (isDriver && code != null) results.values.mapNotNull { row ->
+            (row.awardStats?.telemetry ?: row.telemetry).lapsLed.takeIf { it.isNotEmpty() }?.sumOf {
+                if (it.driverCode == code) it.laps else 0
+            }
+        }.takeIf { it.isNotEmpty() }?.sum() else null
+        val substituteEntries = if (isDriver && code != null) results.values.count { code in it.substituteDrivers } else 0
+        val season = CareerSeason(activeSeason(), driver?.position ?: constructor?.position,
             driver?.points?.let { BigDecimal(it.toString()).stripTrailingZeros().toPlainString() } ?: constructor?.points,
             wins, podiums, qualifyingFirsts, if (covered) classified.count { rows -> rows.any(::relevant) } else null,
-            teams, roster, completed = races.isNotEmpty() && races.all { it.status == SessionStatus.COMPLETED }, source = "bff")
+            teams, roster, completed = races.any { it.status == SessionStatus.COMPLETED } &&
+                races.all { it.status == SessionStatus.COMPLETED || it.status == SessionStatus.CANCELLED }, source = "bff",
+            lapsLed = lapsLed, substituteEntries = substituteEntries)
         profile.copy(seasons = profile.seasons.filter { it.year != season.year } + season, active = true,
             identity = if (driver != null) profile.identity.copy(code = driver.driverCode) else profile.identity,
             coverageLabel = profile.coverageLabel + " · ${season.year} current season",

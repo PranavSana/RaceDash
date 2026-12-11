@@ -32,6 +32,7 @@ class HistoricalCatalogViewModel(
     private val checkCommunity: Boolean = true
 ) : ViewModel() {
     val historical = repository.historical
+    fun telemetry(race: CatalogRace) = repository.telemetry(race)
     private val mutable = MutableStateFlow<Result<CatalogRaceDetail>>(Result.Loading)
     val state = mutable.asStateFlow()
     private val available = MutableStateFlow(false)
@@ -54,7 +55,7 @@ class HistoricalCatalogViewModel(
 }
 
 @Composable
-fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () -> Unit, onCommunity: ((String) -> Unit)?, onRate: ((String) -> Unit)? = null) {
+fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () -> Unit, onCommunity: ((String) -> Unit)?, onRate: ((String) -> Unit)? = null, onCircuit: ((String) -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val communityAvailable by viewModel.communityAvailable.collectAsStateWithLifecycle()
     when (val result = state) {
@@ -70,16 +71,25 @@ fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () ->
                 { RaceTrackingActions(metadata, rate) }
             } else null
             TrackingRacePageGate(metadata.takeIf { actions != null }, race.id, onBack, rate) {
-                if (race.meetingKey != null) {
-                    HistoricalRaceScreen(viewModel.historical, race.meetingKey, "${race.name} ${race.season}", onBack, community, race, actions)
-                } else LegacyRaceDetail(detail, onBack, community, actions)
+                val circuit = race.circuit.ref?.let { ref -> onCircuit?.let { open -> { open(ref) } } }
+                val telemetry = viewModel.telemetry(race)
+                if (race.source == RaceCatalogSource.RTDB_ARCHIVE && race.currentRace != null) {
+                    var session by remember { mutableStateOf<String?>(null) }
+                    val selected = session
+                    if (selected != null) SessionResultScreen(race.currentRace, selected, detail.bffResults, { session = null }, telemetry)
+                    else RaceDetailScreen(race.currentRace, detail.bffResults, onSessionClick = { session = it }, onCommunity = community,
+                        onBack = onBack, trackingActions = actions, loadTelemetry = telemetry?.let { flow -> { _ -> flow } }, onCircuit = circuit)
+                } else if (race.meetingKey != null) {
+                    HistoricalRaceScreen(viewModel.historical, race.meetingKey, "${race.name} ${race.season}", onBack, community, race, actions,
+                        loadTelemetry = telemetry?.let { { it } }, onCircuit = circuit)
+                } else LegacyRaceDetail(detail, onBack, community, actions, circuit)
             }
         }
     }
 }
 
 @Composable
-private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCommunity: (() -> Unit)?, trackingActions: (@Composable () -> Unit)?) {
+private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCommunity: (() -> Unit)?, trackingActions: (@Composable () -> Unit)?, onCircuit: (() -> Unit)?) {
     val race = detail.race
     val podium = remember(detail) { detail.classification.filter { it.position?.let { position -> position in 1..3 } == true } }
     Column(Modifier.fillMaxSize()) {
@@ -92,23 +102,13 @@ private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCo
                     RDDisplay(race.name, Modifier.padding(vertical = 12.dp), size = 32)
                     Caption(race.date.format(DateTimeFormatter.ofPattern("d MMM yyyy")), maxLines = 2)
                     RDCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        BoxWithConstraints(Modifier.padding(14.dp)) {
-                            val usePlate = race.circuit.outlineKey == null &&
-                                LocalEraPlatesEnabled.current && maxWidth >= EraPlateMinWidth
-                            val venue: @Composable () -> Unit = {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CatalogCircuitThumbnail(race, Modifier.size(56.dp), allowEraPlate = false)
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(race.circuit.name, color = RD.ink, fontWeight = FontWeight.Medium)
-                                Caption(listOf(race.circuit.location, race.circuit.country).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 3)
-                            }
-                            if (usePlate) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    CatalogCircuitThumbnail(race, Modifier.fillMaxWidth().aspectRatio(2.6f))
-                                    Column { venue() }
-                                }
-                            } else {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CatalogCircuitThumbnail(race, Modifier.size(56.dp))
-                                    Column(Modifier.weight(1f).padding(start = 12.dp)) { venue() }
-                                }
+                                Caption(listOf(race.circuit.location, race.circuit.country)
+                                    .filter { it.isNotBlank() }.joinToString(" · "), maxLines = 3)
+                                onCircuit?.let { TextButton(onClick = it) { Text("Circuit history") } }
                             }
                         }
                     }

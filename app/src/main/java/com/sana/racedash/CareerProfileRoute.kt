@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.emitAll
 
 internal object ProfileRoutes {
     const val DRIVER = "profile_driver/{id}"
@@ -38,15 +39,34 @@ internal fun CareerProfileRoute(
     onConstructor: (String) -> Unit,
     onCurrentDriver: (String) -> Unit
 ) {
+    if (com.sana.racedash.community.LocalTracking.current?.heldRaceId != null) {
+        ProfileRouteStatus(kind, onBack, "Results held", "Reveal race results to open championship and career statistics.")
+        return
+    }
     val repository = viewModel.careerProfiles
+    val activeYear = viewModel.raceCatalog.activeSeason
+    val grid by viewModel.driverProfiles.collectAsStateWithLifecycle()
+    val publishedTeams by viewModel.constructorStandings.collectAsStateWithLifecycle()
     var retry by remember(id, kind) { mutableIntStateOf(0) }
-    val profiles = remember(repository, id, kind, retry) {
-        combine(repository.profile(kind, id, refresh = retry > 0), viewModel.driverStandings,
+    val profiles = remember(repository, id, kind, retry, activeYear, grid, publishedTeams) {
+        val records = kotlinx.coroutines.flow.flow {
+            val liveIdentity = if (kind == ProfileKind.DRIVER) grid.values.filter { it.fullName.isNotBlank() }
+                .map { repository.resolveDriver(it.fullName).copy(code = it.code) }.firstOrNull { it.id == id }
+            else (publishedTeams.map { it.teamName } + grid.values.map { it.teamName }).filter { it.isNotBlank() }
+                .distinct().map { repository.resolveConstructor(it) }.firstOrNull { it.id == id }
+            emitAll(repository.profile(kind, id, retry > 0, liveIdentity))
+        }
+        combine(records, viewModel.driverStandings,
             viewModel.constructorStandings, viewModel.enrichedRaces, viewModel.resultsByRound
         ) { profile, drivers, constructors, races, results ->
             val current = repository.withCurrent(profile, drivers, constructors, races, results)
-            val team = if (kind == ProfileKind.CONSTRUCTOR && current.active) get2026Teams().firstOrNull {
-                repository.resolveConstructor(it.id).id == current.identity.id
+            val team = if (kind == ProfileKind.CONSTRUCTOR && current.active) {
+                val name = current.identity.name
+                val brand = ConstructorBrand.resolve(name)
+                val roster = grid.values.filter { ConstructorBrand.resolve(it.teamName).id == brand.id }.map { it.fullName }
+                val fallback = get2026Teams().firstOrNull { activeYear == 2026 && it.id == brand.id }
+                fallback?.copy(drivers = roster.ifEmpty { fallback.drivers })
+                    ?: Team(brand.id, name, name, "", "", brand.color, brand.color, "", "", roster, "")
             } else null
             Result.Success(CareerRouteData(current, team)) as Result<CareerRouteData>
         }.catch { error ->
@@ -66,7 +86,7 @@ internal fun CareerProfileRoute(
                 val target = if (kind == ProfileKind.DRIVER) DeepLinkTarget.Driver(career.identity.id) else DeepLinkTarget.Team(career.identity.id)
                 shareText(context, DeepLink.shareText(target, career.identity.name))
             }
-            val code = career.identity.code?.takeIf { candidate -> get2026Drivers().any { it.code.equals(candidate, true) } }
+            val code = career.identity.code
             when {
                 kind == ProfileKind.DRIVER && career.active && code != null -> DriverProfileScreen(
                     driverCode = code, viewModel = viewModel, onBack = onBack, onCompareClick = onCompare,

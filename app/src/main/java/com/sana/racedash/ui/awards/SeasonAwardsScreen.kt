@@ -41,7 +41,8 @@ import com.sana.racedash.getTeamColor
 fun SeasonAwardsScreen(awards: SeasonAwardsData, onBack: () -> Unit) {
     val allAwards = listOfNotNull(
         awards.closestFinish, awards.bestSingleWeekend, awards.bestSingleRaceClimb,
-        awards.biggestPointsSwing, awards.mostOvertakes, awards.speedKing
+        awards.biggestPointsSwing, awards.mostOvertakes, awards.speedKing,
+        awards.mostRecordedOvertakes, awards.fastestPitCrew, awards.mostLapsLed, awards.mostLapsDriven
     )
 
     Scaffold(

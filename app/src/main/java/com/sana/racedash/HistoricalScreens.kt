@@ -50,7 +50,10 @@ private fun <T> Loaded(key: Any, load: suspend (Boolean) -> T, content: @Composa
 
 /** A past race weekend: session pills (practice, qualifying, sprint, race) and the classification for the chosen one. */
 @Composable
-fun HistoricalRaceScreen(repository: HistoricalRepository, meetingKey: Int, title: String, onBack: () -> Unit, onCommunity: (() -> Unit)? = null, catalogRace: CatalogRace? = null, trackingActions: (@Composable () -> Unit)? = null) {
+fun HistoricalRaceScreen(repository: HistoricalRepository, meetingKey: Int, title: String, onBack: () -> Unit, onCommunity: (() -> Unit)? = null, catalogRace: CatalogRace? = null, trackingActions: (@Composable () -> Unit)? = null,
+    loadTelemetry: (() -> kotlinx.coroutines.flow.Flow<Result<TelemetryData>>)? = null,
+    onCircuit: (() -> Unit)? = null
+) {
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Historical results", onBack)
         RDDisplay(title, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), size = 28)
@@ -58,8 +61,31 @@ fun HistoricalRaceScreen(repository: HistoricalRepository, meetingKey: Int, titl
             RDLabel("Round ${catalogRace.round} · ${catalogRace.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))}", Modifier.padding(horizontal = 16.dp))
             Caption(listOf(catalogRace.circuit.name, catalogRace.circuit.location, catalogRace.circuit.country).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = 3)
         }
+        if (onCircuit != null) PillButton("Circuit history", onCircuit, Modifier.padding(horizontal = 16.dp), primary = false)
         if (trackingActions != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { trackingActions() }
         if (onCommunity != null) PillButton(if (trackingActions != null) "Race discussion" else "Community rating", onCommunity, Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), primary = false)
+        var raceTab by rememberSaveable(meetingKey) { mutableIntStateOf(0) }
+        if (loadTelemetry != null) {
+            RDTabs(listOf("Results", "Telemetry", "Timeline"), raceTab, { raceTab = it }, Modifier.padding(horizontal = 16.dp))
+            if (raceTab != 0) {
+                val flow = remember(meetingKey) { loadTelemetry() }
+                val data by flow.collectAsState(initial = Result.Loading)
+                var section by remember { mutableStateOf(TimelineSection.RaceControl) }
+                LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+                    when (val state = data) {
+                        Result.Loading -> item { RDState("Loading race analytics", "Checking archived telemetry.") }
+                        is Result.Error -> item { RDState("Race analytics unavailable", "Reconnect to load the archived telemetry.") }
+                        is Result.Success -> {
+                            val telemetry = state.data
+                            val laps = telemetry.stints.maxOfOrNull { it.lapEnd } ?: 0
+                            if (raceTab == 1) raceTelemetryTab(telemetry, emptyList(), true)
+                            else raceTimelineTab(telemetry, emptyList(), true, laps, section) { section = it }
+                        }
+                    }
+                }
+                return@Column
+            }
+        }
         Loaded(meetingKey, { refresh -> repository.sessions(meetingKey, refresh, catalogRace?.season) }) { sessions ->
             if (sessions.isEmpty()) { Caption("No sessions found", modifier = Modifier.padding(ScreenPadding)); return@Loaded }
             var selectedKey by rememberSaveable(meetingKey) { mutableIntStateOf((sessions.firstOrNull { it.name == "Race" } ?: sessions.last()).key) }
@@ -68,7 +94,13 @@ fun HistoricalRaceScreen(repository: HistoricalRepository, meetingKey: Int, titl
             Spacer(Modifier.height(8.dp))
             Loaded(selected.key, { refresh -> repository.results(selected, refresh) }) { rows ->
                 RDCard(Modifier.padding(horizontal = ScreenPadding).fillMaxWidth()) {
+                    val qualifying = if (selected.name == "Qualifying" && loadTelemetry != null) {
+                        val flow = remember(meetingKey) { loadTelemetry() }
+                        val state by flow.collectAsState(initial = Result.Loading)
+                        (state as? Result.Success)?.data?.qualifying
+                    } else null
                     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                        qualifying?.let { analysis -> item { QualifyingDeepDive(analysis) } }
                         if (rows.isEmpty()) item { Caption("No results for this session", modifier = Modifier.padding(ScreenPadding)) }
                         items(rows, key = { "${selected.key}-${it.position}-${it.code}" }) { r ->
                             Column {
