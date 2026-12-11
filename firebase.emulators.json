@@ -11,7 +11,7 @@
     "indexes": "firestore.indexes.json"
   },
   "database": {
-    "rules": "tests/backend/database.rules.json"
+    "rules": "database.rules.json"
   },
   "emulators": {
     "auth": {
