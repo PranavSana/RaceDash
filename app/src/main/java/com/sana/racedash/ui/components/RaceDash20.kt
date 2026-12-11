@@ -78,7 +78,9 @@ fun RDTopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() -> Uni
         Row(Modifier.weight(1f).heightIn(min = 48.dp)
             .then(if (onTitleClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Choose season", onClick = rememberHapticClick(RDHaptic.Tick, onTitleClick)) else Modifier)
             .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f, fill = false), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+            Text(title, Modifier.weight(1f, fill = false), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                color = RD.ink, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
             if (onTitleClick != null) Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 6.dp).size(16.dp), tint = RD.secondary)
         }
         if (onShare != null) {
@@ -151,7 +153,8 @@ fun RDCircuit(
         Box(modifier, Alignment.Center) {
             if (points != null && unavailable != null) unavailable()
             else if (placeholder != null) placeholder()
-            else Text(if (points == null) "Loading layout…" else "Layout unavailable", color = RD.secondary, fontSize = 10.sp)
+            else if (points == null) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
+            else Text("Layout unavailable", color = RD.secondary, fontSize = 10.sp)
         }
         return
     }
@@ -176,7 +179,7 @@ fun RDCircuit(
             // Fit after perspective, keeping the established width where the full glow still fits.
             val glowPadding = 18.dp.toPx()
             val width = minOf(maxOf(w, bounds.width * scale), size.width - glowPadding)
-            val height = minOf(size.height * .9f, size.height - glowPadding)
+            val height = minOf(size.height * .86f, size.height - 24.dp.toPx())
             val fit = minOf(width / bounds.width.coerceAtLeast(.01f), height / bounds.height.coerceAtLeast(.01f))
                 .coerceAtLeast(0f)
             projected.forEachIndexed { i, point ->
@@ -223,17 +226,6 @@ fun RDCircuit(
         }
     }
     })
-}
-
-@Composable
-fun RDDriverHero(urls: List<String>, name: String, code: String, number: String, color: Color) {
-    val base = MaterialTheme.colorScheme.background
-    Box(Modifier.fillMaxWidth().height(340.dp).background(Brush.radialGradient(listOf(color.copy(alpha = .48f), Color.Transparent))), Alignment.BottomCenter) {
-        Text(number, color = RD.ink.copy(alpha = .20f), fontSize = 210.sp, letterSpacing = (-12).sp,
-            style = LocalTextStyle.current.copy(drawStyle = Stroke(1.5f)), modifier = Modifier.align(Alignment.TopCenter))
-        HeadshotImage(urls, name, Modifier.fillMaxHeight().fillMaxWidth(.9f), fallback = { Box(Modifier.fillMaxSize(), Alignment.Center) { RDDisplay(code) } })
-        Box(Modifier.fillMaxWidth().height(100.dp).background(Brush.verticalGradient(listOf(Color.Transparent, base))))
-    }
 }
 
 @Composable

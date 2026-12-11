@@ -21,6 +21,8 @@ import com.sana.racedash.data.ProfileIdentity
 import com.sana.racedash.data.ProfileKind
 import com.sana.racedash.data.ConstructorStanding
 import com.sana.racedash.data.RoundResults
+import com.sana.racedash.data.calculateF1Points
+import com.sana.racedash.data.calculateSprintPoints
 import com.sana.racedash.ui.components.*
 
 /* ─────────────────────────────────────────────
@@ -85,20 +87,36 @@ fun get2026Teams(): List<Team> = listOf(
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
-    val teams = remember { get2026Teams() }
+    val activeYear = viewModel.raceCatalog.activeSeason
     val state by viewModel.constructorStandingsResult.collectAsStateWithLifecycle()
     val standings by viewModel.constructorStandings.collectAsStateWithLifecycle()
     val drivers by viewModel.driverStandings.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
+    val teams = remember(profiles, standings, activeYear) {
+        val fallback = get2026Teams().takeIf { activeYear == 2026 }.orEmpty().associateBy { it.id }
+        val names = (profiles.values.map { it.teamName } + standings.map { it.teamName }).filter { it.isNotBlank() }.distinct()
+        if (names.isEmpty()) fallback.values.toList() else names.map { name ->
+            val brand = ConstructorBrand.resolve(name)
+            val roster = profiles.values.filter { ConstructorBrand.resolve(it.teamName).id == brand.id }
+                .map { it.fullName }.filter { it.isNotBlank() }
+            fallback[brand.id]?.let { team -> team.copy(drivers = roster.ifEmpty { team.drivers }) }
+                ?: Team(brand.id, name, name, "", "", brand.color, brand.color, "", "", roster, "")
+        }
+    }
+    val resultsHeld = com.sana.racedash.community.LocalTracking.current?.heldRaceId != null
     var sharing by remember { mutableStateOf<Team?>(null) }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Constructors' championship")
+        if (resultsHeld) {
+            RDState("Results held", "Reveal race results to see constructor standings.")
+            return@Column
+        }
         LazyColumn(contentPadding = PaddingValues(16.dp), modifier = Modifier.fillMaxSize()) {
-            item { RDLabel("${standings.size} teams · ${java.time.LocalDate.now().year}"); RDDisplay("Teams", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
+            item { RDLabel("${standings.size} teams · $activeYear"); RDDisplay("Teams", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
             if (standings.isEmpty()) item {
                 when (val result = state) {
                     is com.sana.racedash.data.Result.Error -> RDState("Constructors unavailable", result.message, viewModel::refresh)
-                    is com.sana.racedash.data.Result.Success -> RDState("Standings not published", "Constructor standings will appear after publication.")
+                    is com.sana.racedash.data.Result.Success -> RDState("Standings start after round 1", "Constructor standings will appear after publication.")
                     else -> RDState("Loading constructors", "Waiting for championship data.")
                 }
             }
@@ -120,7 +138,7 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
                         Column(Modifier.padding(end = 14.dp).widthIn(min = 72.dp), horizontalAlignment = Alignment.End) {
                             TeamLogo(ConstructorBrand.resolve(team.id), Modifier.padding(bottom = 6.dp).size(width = 72.dp, height = 48.dp))
                             Text(s.points, color = RD.ink, fontSize = 20.sp)
-                            Caption("${s.wins} wins")
+                            s.wins.toIntOrNull()?.let { Caption(plural(it, "win")) }
                         }
                     }
                 } else RDCard(Modifier.fillMaxWidth()) {
@@ -144,15 +162,6 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
 ───────────────────────────────────────────── */
 
 data class TeamRacePoints(val round: Int, val raceShort: String, val flag: String, val points: Double, val bestPosition: Int?)
-
-fun calculateF1PointsForPosition(position: Int, isDnf: Boolean): Int {
-    if (isDnf) return 0
-    return when (position) {
-        1 -> 25; 2 -> 18; 3 -> 15; 4 -> 12; 5 -> 10
-        6 -> 8;  7 -> 6;  8 -> 4;  9 -> 2;  10 -> 1
-        else -> 0
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -188,7 +197,7 @@ fun TeamDetailScreen(
                 if (teamResults.isEmpty()) return@mapNotNull null
                 val pts = teamResults.sumOf { r ->
                     (r.officialPoints
-                        ?: calculateF1PointsForPosition(r.position, !r.isClassifiedFinish)).toDouble()
+                        ?: calculateF1Points(r.position, !r.isClassifiedFinish, roundData.raceResults.size)).toDouble()
                 }
                 // Sprint points count towards the constructors' championship too.
                 val sprintPts = roundData.sprintResults
@@ -286,20 +295,6 @@ fun TeamRacePointsRow(rp: TeamRacePoints, teamColor: Color) {
    HELPERS
 ───────────────────────────────────────────── */
 
-@Composable fun TeamStatBox(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
-    }
-}
-
 fun formatTeamPoints(points: Float): String {
     return if (points % 1 == 0f) points.toInt().toString() else points.toString()
-}
-
-@Composable fun TeamDetailSectionHeader(text: String) {
-    Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-        letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
 }

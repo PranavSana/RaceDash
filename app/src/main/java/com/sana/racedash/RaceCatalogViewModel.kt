@@ -21,6 +21,7 @@ class RaceCatalogViewModel(
     private val profiles: ProfileRepository,
     currentDriverStandings: StateFlow<List<DashboardStanding>>
 ) : ViewModel() {
+    private val activeFlow = repository.seasonUpdates?.filterNotNull() ?: flowOf(repository.activeSeason)
     private val selected = MutableStateFlow(repository.activeSeason)
     val selectedSeason = selected.asStateFlow()
     private val available = MutableStateFlow(listOf(repository.activeSeason))
@@ -34,8 +35,8 @@ class RaceCatalogViewModel(
     private val progressionCategoryState = MutableStateFlow(ProgressionCategory.DRIVERS)
     val progressionCategory = progressionCategoryState.asStateFlow()
 
-    val calendar: StateFlow<Result<CatalogSeason>> = combine(selected, currentRaces, currentResults, currentCalendar) { year, races, results, calendar ->
-        if (year == repository.activeSeason) CatalogRequest(year, races, results, calendar) else CatalogRequest(year)
+    val calendar: StateFlow<Result<CatalogSeason>> = combine(selected, currentRaces, currentResults, currentCalendar, activeFlow) { year, races, results, calendar, active ->
+        if (year == active) CatalogRequest(year, races, results, calendar) else CatalogRequest(year)
     }.distinctUntilChanged().combine(retryVersion) { request, version ->
         request.copy(refresh = version != handledCalendarRetry).also { handledCalendarRetry = version }
     }
@@ -52,6 +53,13 @@ class RaceCatalogViewModel(
                     emit(Result.Success(repository.season(request.season, request.refresh)))
                 }
             }.catch { emit(Result.Error("Couldn’t load this season. Check your connection and try again.")) }
+        }.combine(repository.historical.loadedWinners) { state, winners ->
+            if (state is Result.Success && winners.isNotEmpty()) {
+                Result.Success(state.data.copy(races = state.data.races.map { race ->
+                    val winner = winners[race.raceSessionKey]
+                    if (race.source == RaceCatalogSource.OPENF1 && winner != null) race.copy(winnerCode = winner) else race
+                }))
+            } else state
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     val championship: StateFlow<Result<SeasonChampionship>> = championshipStates(calendar, selected, championshipRetry, repository::championship)
@@ -66,11 +74,11 @@ class RaceCatalogViewModel(
         }
     }
 
-    val progression = progressionStates(activeCalendar, flowOf(repository.activeSeason), progressionCategoryState, progressionRetry,
+    val progression = progressionStates(activeCalendar, activeFlow, progressionCategoryState, progressionRetry,
         combine(currentResults, currentDriverStandings, currentRaces) { results, standings, races ->
             results to Result.Success(bffProgressionOrder(repository.activeSeason, standings,
                 races.isNotEmpty() && races.all { it.status == SessionStatus.COMPLETED }))
-        }, repository.activeSeason
+        }, repository.activeSeason, activeYear = { repository.activeSeason }
     ) { season, category, results, standings, refresh ->
         if (season.season == repository.activeSeason && category == ProgressionCategory.DRIVERS) {
             currentDriverProgression(season, results, standings, profiles.identityResolver())
@@ -83,7 +91,17 @@ class RaceCatalogViewModel(
 
     // A season requested (e.g. by a deep link) before the season list has loaded is applied once it does.
     private var requested: Int? = null
-    init { loadSeasons() }
+    init {
+        viewModelScope.launch {
+            var previous = selected.value
+            activeFlow.collect { year ->
+                val following = selected.value == previous
+                previous = year
+                if (following) selected.value = year
+                loadSeasons()
+            }
+        }
+    }
     fun loadSeasons() {
         viewModelScope.launch {
             try {
@@ -131,11 +149,12 @@ private data class ProgressionRequest(
 internal fun progressionStates(
     calendar: Flow<Result<CatalogSeason>>, selected: Flow<Int>, category: Flow<ProgressionCategory>, retry: Flow<Int>,
     current: Flow<Pair<Map<Int, RoundResults>, Result<SeasonChampionship>>>, activeSeason: Int,
+    activeYear: () -> Int = { activeSeason },
     load: suspend (CatalogSeason, ProgressionCategory, Map<Int, RoundResults>, SeasonChampionship?, Boolean) -> ChampionshipProgression
 ): Flow<Result<ChampionshipProgression>> = flow {
     var handledRetry = 0
     emitAll(combine(calendar, selected, category, retry, current) { state, year, kind, version, live ->
-        val driverCurrent = year == activeSeason && kind == ProgressionCategory.DRIVERS
+        val driverCurrent = year == activeYear() && kind == ProgressionCategory.DRIVERS
         ProgressionRequest((state as? Result.Success)?.data?.takeIf { it.season == year }, year, kind, version,
             if (driverCurrent) live.first.mapValues { RoundResults(championshipSwing = it.value.championshipSwing) } else emptyMap(),
             if (driverCurrent) (live.second as? Result.Success)?.data else null)

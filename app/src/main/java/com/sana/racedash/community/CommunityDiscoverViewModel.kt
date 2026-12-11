@@ -36,7 +36,9 @@ internal enum class CommunityEditorial(
 ) {
     CLASSICS("classics", "Classic races", "Landmark Grands Prix from the archives.", DiscoveryCategory.CLASSIC, cover = CollectionCover.CLASSICS),
     TITLE_DECIDERS("title-deciders", "Title deciders", "The races that settled a drivers’ championship.", DiscoveryCategory.TITLE, revealsOutcome = true, cover = CollectionCover.TITLE_DECIDERS),
-    FIRST_WINS("first-wins", "First wins", "Breakthrough victories across the decades.", DiscoveryCategory.MAIDEN, revealsOutcome = true, cover = CollectionCover.FIRST_WINS)
+    FIRST_WINS("first-wins", "First wins", "Breakthrough victories across the decades.", DiscoveryCategory.MAIDEN, revealsOutcome = true, cover = CollectionCover.FIRST_WINS),
+    WET("wet-races", "Wet races 2023+", "Grands Prix with rainfall recorded by OpenF1.", DiscoveryCategory.ARCHIVE,
+        revealsOutcome = true)
 }
 
 internal data class CommunityCollection(val editorial: CommunityEditorial, val races: List<ArchiveRace>) {
@@ -70,7 +72,7 @@ internal fun communityArchive(archive: List<ArchiveRace>, today: LocalDate): Com
     // On quiet dates lead with a resolved circuit from the archive when possible.
     val illustrated = if (!day.exact) eligible.filter { it.outlineKey != null } else emptyList()
     val daily = if (illustrated.isEmpty()) day.items else discoveryForDay(illustrated, today).items.take(1)
-    val collections = CommunityEditorial.entries.mapNotNull { editorial ->
+    val collections = CommunityEditorial.entries.filterNot { it == CommunityEditorial.WET }.mapNotNull { editorial ->
         val items = discoveryCollection(eligible, editorial.category)
         val selection = if (editorial == CommunityEditorial.FIRST_WINS) {
             items.filter { it.raceId in FEATURED_FIRST_WINS }.sortedBy { it.date }
@@ -87,25 +89,35 @@ internal class CommunityDiscoverViewModel(
     archiveSource: StateFlow<Result<List<ArchiveRace>>>,
     val season: Int,
     private val clock: () -> LocalDate = LocalDate::now,
+    private val fetchWetRaces: suspend () -> List<ArchiveRace> = { emptyList() },
     private val fetchRankings: suspend (Int) -> List<CommunityRace> = { year ->
         CommunityRepository().rankings(RatingPeriod(season = year), RatingSort.HIGHEST, cursor = null, pageSize = 5).items
     }
 ) : ViewModel() {
+    private val wetRaces = MutableStateFlow<List<ArchiveRace>>(emptyList())
     private val date = MutableStateFlow(clock())
-    val archive = combine(archiveSource, date) { result, today ->
+    val archive = combine(archiveSource, date, wetRaces) { result, today, wet ->
         when (result) {
             Result.Loading -> Result.Loading
             is Result.Error -> result
-            is Result.Success -> Result.Success(communityArchive(result.data, today))
+            is Result.Success -> {
+                val archive = communityArchive(result.data, today)
+                Result.Success(if (wet.isEmpty()) archive else archive.copy(collections = archive.collections +
+                    CommunityCollection(CommunityEditorial.WET, wet.sortedByDescending { it.date })))
+            }
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Result.Loading)
 
     private val mutableRankings = MutableStateFlow(DiscoverRankings())
     val rankings = mutableRankings.asStateFlow()
     private var rankingsJob: Job? = null
+    private var wetRacesJob: Job? = null
 
     fun loadDiscover() {
         date.value = clock()
+        if (wetRacesJob?.isActive != true) wetRacesJob = viewModelScope.launch {
+            communityResult { fetchWetRaces() }.onSuccess { wetRaces.value = it }
+        }
         if (rankingsJob?.isActive == true) return
         rankingsJob = viewModelScope.launch {
             communityResult { fetchRankings(season) }

@@ -64,13 +64,6 @@ fun CareerProfileScreen(
             modifier = Modifier.fillMaxSize().testTag("career-content"),
             contentPadding = PaddingValues(bottom = 40.dp)
         ) {
-            if (profile.kind == ProfileKind.DRIVER && debut != null && debut < 2000) {
-                item(key = "career-era", contentType = "artwork") {
-                    if (LocalEraPlatesEnabled.current && LocalDensity.current.fontScale < 1.5f) {
-                        RDEraPlate(debut, Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).aspectRatio(2.6f))
-                    }
-                }
-            }
             item(key = "identity", contentType = "identity") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (imageUrls.isNotEmpty()) {
@@ -78,7 +71,6 @@ fun CareerProfileScreen(
                             Modifier.padding(end = 16.dp).size(64.dp), classic = debut != null && debut <= 1969)
                     }
                     Column(Modifier.weight(1f)) {
-                        RDLabel(if (profile.kind == ProfileKind.DRIVER) "Driver · Formula 1" else "Constructor · Formula 1")
                         Text(profile.identity.name, color = RD.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
                             letterSpacing = (-1).sp, lineHeight = 38.sp,
                             modifier = Modifier.padding(top = 8.dp).testTag("career-name").semantics { heading() })
@@ -161,7 +153,7 @@ private fun CareerSummary(profile: CareerProfile, seasons: List<CareerSeason>) {
         }
         if (seasons.isNotEmpty()) {
             val best = profile.bestChampionshipPosition
-            Text(listOfNotNull("${seasons.size} seasons", best?.let { "Best P$it" }).joinToString(" · "),
+            Text(listOfNotNull(plural(seasons.size, "season"), best?.let { "Best P$it" }).joinToString(" · "),
                 color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 20.dp))
         }
         HorizontalDivider(color = RD.hair)
@@ -196,16 +188,18 @@ private fun CareerSeasonRow(season: CareerSeason, kind: ProfileKind, onDriver: (
             if (noChampionship) add("Championship not contested")
             else season.position?.let { add(if (it == 1 && season.completed) "Champion" else "P$it") }
             if (!noChampionship) season.points?.let { add("$it pts") }
-            season.wins?.let { add("$it wins") }
+            season.wins?.let { add(plural(it, "win")) }
             if (!season.completed) add("In progress")
         }
         // Keep the pre-1958 state independently discoverable and never imply a championship P1.
         if (noChampionship) {
             Text("Championship not contested", color = RD.secondary, fontSize = 13.sp)
-            season.wins?.let { Text("$it wins", color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
+            season.wins?.let { Text(plural(it, "win"), color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
         } else Text(record.joinToString(" · "), color = RD.secondary, fontSize = 13.sp, lineHeight = 20.sp,
             modifier = Modifier.testTag("season-record-${season.year}"))
-        season.entries?.let { Text("$it entries", color = RD.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+        season.entries?.let { Text(plural(it, "entry", "entries"), color = RD.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+        season.lapsLed?.let { Caption("${plural(it, "lap")} led in published timing") }
+        if (season.substituteEntries > 0) Caption("Substitute · ${plural(season.substituteEntries, "entry", "entries")}")
         if (kind == ProfileKind.CONSTRUCTOR && season.drivers.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 (if (allDrivers) season.drivers else season.drivers.take(3)).forEach { driver ->

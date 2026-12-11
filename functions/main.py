@@ -15,7 +15,7 @@ from firebase_functions import https_fn, scheduler_fn, options
 from google.cloud.firestore_v1.base_query import FieldFilter
 from fan_community import read_community, save_profile
 from fan_social import read_social, write_social
-from catalog import CURRENT_SEASON, approved_catalog_race, canonical_id, upsert_catalog
+from catalog import active_bff_season, approved_catalog_race, canonical_id, upsert_catalog
 from community_safety import (
     fail, invalid, identifier, text_value, authenticated, require_account,
     account_ref, require_interaction, accept_terms, safety_action, adjust_rating,
@@ -362,7 +362,8 @@ def processCommunityDeletions(event: scheduler_fn.ScheduledEvent) -> None:
 @scheduler_fn.on_schedule(schedule="every 30 minutes", timezone="UTC", timeout_sec=120)
 def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
     """Materialize ranking metadata from the BFF; never download reviews to rank races."""
-    root = f"/season_{CURRENT_SEASON}/live_data"
+    season = active_bff_season()
+    root = f"/season_{season}/live_data"
     calendar = db.reference(f"{root}/calendar").get()
     if not calendar:
         raise ValueError("Canonical calendar unavailable; existing community data left untouched")
@@ -371,7 +372,7 @@ def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
         round_number = race.get("round")
         if type(round_number) is not int or round_number < 1:
             continue
-        race_id = canonical_id(CURRENT_SEASON, round_number)
+        race_id = canonical_id(season, round_number)
         seen_ids.add(race_id)
         ref = RACES.document(race_id)
         # Read only the GP classification, never the BFF's full lap/telemetry history.
@@ -390,7 +391,7 @@ def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
             continue
 
         metadata = {
-            "raceId": race_id, "season": CURRENT_SEASON, "decade": CURRENT_SEASON // 10 * 10,
+            "raceId": race_id, "season": season, "decade": season // 10 * 10,
             "round": round_number, "sessionKind": "gp", "raceName": race["raceName"],
             "circuitName": race.get("circuitName", ""), "circuitRef": str(race.get("circuitKey", "")),
             "location": race.get("location", ""), "country": race.get("countryName", ""),
@@ -401,7 +402,7 @@ def syncCommunityCatalog(event: scheduler_fn.ScheduledEvent) -> None:
         upsert_catalog(STORE, metadata)
 
     # A race removed from the canonical calendar must stop appearing in community reads.
-    for old in RACES.where(filter=FieldFilter("season", "==", CURRENT_SEASON)).stream():
+    for old in RACES.where(filter=FieldFilter("season", "==", season)).stream():
         data = old.to_dict()
         if data.get("catalogSource") == "bff" and old.id not in seen_ids:
             old.reference.update({"completed": False})

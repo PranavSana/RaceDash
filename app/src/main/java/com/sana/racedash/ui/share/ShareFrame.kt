@@ -48,8 +48,10 @@ internal fun ShareCardBase(
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                 0f to accent.copy(alpha = 0.5f),
                 0.19f to accent.copy(alpha = 0.16f),
-                0.45f to Color.Black.copy(alpha = 0.72f),
-                0.64f to Color.Transparent
+                0.30f to Color.Black.copy(alpha = 0.96f),
+                0.42f to Color.Black.copy(alpha = 0.96f),
+                0.52f to Color.Black.copy(alpha = 0.80f),
+                0.70f to Color.Transparent
             )))
         } else if (accentRight == null) Box(Modifier.fillMaxWidth().height(190.dp).background(wash(accent)))
         else Row(Modifier.fillMaxWidth().height(190.dp)) {

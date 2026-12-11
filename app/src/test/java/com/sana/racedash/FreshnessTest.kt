@@ -15,9 +15,9 @@ class FreshnessTest {
         assertNull(Freshness.minutesSince("garbage", now))
     }
 
-    @Test fun delayed_onlyAfterEightHours() {
-        assertFalse(Freshness.isDelayed(6 * 60 + 30)) // the longest normal GitHub schedule gap seen
-        assertTrue(Freshness.isDelayed(8 * 60))
+    @Test fun delayedAtNinetyMinutes() {
+        assertFalse(Freshness.isDelayed(89))
+        assertTrue(Freshness.isDelayed(90))
     }
 
     @Test fun ago_formatting() {

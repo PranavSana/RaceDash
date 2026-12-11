@@ -53,9 +53,10 @@ fun DriverProfileScreen(
     val raceByRound = remember(races) { races.associateBy { it.round } }
     val teamColor = standing?.constructorId?.let { getTeamColorById(it) }
         ?: MaterialTheme.colorScheme.primary
-    val identity = remember(normalizedCode) { get2026Drivers().firstOrNull { it.code == normalizedCode } }
+    val activeYear = viewModel.raceCatalog.activeSeason
+    val identity = remember(normalizedCode, activeYear) { get2026Drivers().firstOrNull { activeYear == 2026 && it.code == normalizedCode } }
     val displayName = career?.identity?.name ?: standing?.let { "${it.firstName} ${it.lastName}".trim() }
-        ?: identity?.let { "${it.firstName} ${it.lastName}" } ?: normalizedCode
+        ?: profile?.fullName?.takeIf { it.isNotBlank() } ?: identity?.let { "${it.firstName} ${it.lastName}" } ?: normalizedCode
 
     val raceEntries = remember(resultsByRound, raceByRound, normalizedCode) {
         resultsByRound.toSortedMap().mapNotNull { (round, roundResults) ->

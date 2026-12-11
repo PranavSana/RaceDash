@@ -19,7 +19,7 @@ object Freshness {
      * Data counts as delayed after this long. The hourly sync is best-effort on GitHub's side and gaps of 5–6 hours
      * have been observed, so anything shorter would cry wolf.
      */
-    const val DELAYED_AFTER_MINUTES = 8 * 60L
+    const val DELAYED_AFTER_MINUTES = 90L
 
     /** Minutes since the backend's naive-UTC `lastUpdated` timestamp; null when it is missing or unparseable. */
     fun minutesSince(lastUpdated: String, now: Instant = Instant.now()): Long? = try {

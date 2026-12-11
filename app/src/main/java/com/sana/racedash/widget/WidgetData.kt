@@ -29,7 +29,9 @@ data class WidgetSnapshot(
     val teams: List<WidgetStanding> = emptyList(),
     val lastSession: WidgetSessionResult? = null,
     val timelines: Map<String, List<WidgetTimelinePoint>> = emptyMap(),
-    val champions: List<WidgetChampion> = emptyList()
+    val champions: List<WidgetChampion> = emptyList(),
+    val gridDriverIds: Set<String> = emptySet(),
+    val gridTeamIds: Set<String> = emptySet()
 )
 data class WidgetRace(val id: Int, val round: Int, val name: String, val shortName: String,
     val venue: String, val start: Long, val status: SessionStatus, val sessions: List<WidgetSession> = emptyList())
@@ -147,22 +149,45 @@ object WidgetData {
         })
     }
 
+    fun readPrior(context: Context): WidgetSnapshot? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("previous", null)
+            ?.let { runCatching { decodeWidgetSnapshot(it) }.getOrNull() }
+
     suspend fun publish(context: Context, races: List<Race>? = null, drivers: List<DriverStanding>? = null,
-        teams: List<ConstructorStanding>? = null, results: Map<Int, RoundResults>? = null, updatedAt: Long? = null) =
+        teams: List<ConstructorStanding>? = null, results: Map<Int, RoundResults>? = null, updatedAt: Long? = null,
+        gridProfiles: Map<String, DriverProfile>? = null) =
         withContext(Dispatchers.IO) {
             lock.withLock {
                 val catalog = RaceCatalogRepository(context.applicationContext)
                 val profileRepository = profiles ?: ProfileRepository(context.applicationContext, catalog).also { profiles = it }
-                val previous = read(context)
+                val year = catalog.activeSeason
+                val saved = read(context)
+                val previous = saved.takeIf { it.season == year } ?: WidgetSnapshot(season = year)
+                val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                val resolver = profileRepository.identityResolver()
+                val availableGrid = gridProfiles?.values?.takeIf { it.isNotEmpty() }
                 val snapshot = mapWidgetSnapshot(previous, races, drivers, teams, results,
-                    profileRepository.identityResolver(), catalog, System.currentTimeMillis()).copy(
+                    resolver, catalog, System.currentTimeMillis()).copy(
+                    gridDriverIds = availableGrid?.flatMap { profile ->
+                        listOf(profile.code) + profile.fullName.takeIf { it.isNotBlank() }
+                            ?.let { listOf(resolver.driver(it).id) }.orEmpty()
+                    }?.toSet() ?: previous.gridDriverIds,
+                    gridTeamIds = availableGrid?.mapNotNull { profile ->
+                        profile.teamName.takeIf { it.isNotBlank() }?.let { resolver.constructor(it).id }
+                    }?.toSet() ?: previous.gridTeamIds,
                     updatedAt = if (races != null && drivers != null && teams != null && results != null) updatedAt ?: 0 else previous.updatedAt)
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("snapshot", encodeWidgetSnapshot(snapshot)).commit()
+                preferences.edit().apply {
+                    if (saved.season < year && (saved.drivers.isNotEmpty() || saved.teams.isNotEmpty())) {
+                        putString("previous", encodeWidgetSnapshot(saved.copy(races = emptyList(), lastSession = null, timelines = emptyMap())))
+                    }
+                    putString("snapshot", encodeWidgetSnapshot(snapshot))
+                }.commit()
             }
         }
 
     suspend fun refresh(context: Context): Boolean = coroutineScope {
-        val repository = FirebaseRepository()
+        val repository = (context.applicationContext as com.sana.racedash.RaceDashApplication).raceData
+        val season = withTimeoutOrNull(20_000) { repository.season.first { it != null } } ?: return@coroutineScope false
         suspend fun <T> value(flow: Flow<Result<T>>): T? = withTimeoutOrNull(20_000) {
             (flow.first { it !is Result.Loading } as? Result.Success)?.data
         }
@@ -171,12 +196,17 @@ object WidgetData {
         val teams = async { value(repository.getConstructorStandingsFlow()) }
         val results = async { value(repository.getResultsByRoundFlow()) }
         val sourceTime = async { value(repository.getLastUpdatedFlow()) }
+        val profiles = async { value(repository.getDriverProfilesFlow()) }
         val racesValue = calendar.await()
         val driverValue = drivers.await()
         val teamValue = teams.await()
         val resultValue = results.await()
-        if (listOf(racesValue, driverValue, teamValue, resultValue).all { it == null }) return@coroutineScope false
-        publish(context, racesValue, driverValue, teamValue, resultValue, widgetSourceTimestamp(sourceTime.await()))
+        val sourceTimestamp = widgetSourceTimestamp(sourceTime.await())
+        val grid = profiles.await()
+        if (repository.activeYear != season || listOf(racesValue, driverValue, teamValue, resultValue).all { it == null }) {
+            return@coroutineScope false
+        }
+        publish(context, racesValue, driverValue, teamValue, resultValue, sourceTimestamp, grid)
     }
 }
 
@@ -201,6 +231,8 @@ internal fun bundledWidgetChampions(raw: String): List<WidgetChampion> {
 
 internal fun encodeWidgetSnapshot(value: WidgetSnapshot): String = JSONObject().apply {
     put("season", value.season); put("updatedAt", value.updatedAt)
+    put("gridDriverIds", JSONArray(value.gridDriverIds))
+    put("gridTeamIds", JSONArray(value.gridTeamIds))
     put("races", JSONArray(value.races.map { race -> JSONObject().apply {
         put("id", race.id); put("round", race.round); put("name", race.name); put("shortName", race.shortName); put("venue", race.venue)
         put("start", race.start); put("status", race.status.name)
@@ -226,7 +258,7 @@ internal fun encodeWidgetSnapshot(value: WidgetSnapshot): String = JSONObject().
 
 internal fun decodeWidgetSnapshot(raw: String): WidgetSnapshot {
     val root = JSONObject(raw)
-    require(root.getInt("season") == FirebaseRepository.ACTIVE_SEASON)
+    require(root.getInt("season") in FirebaseRepository.FALLBACK_SEASON..9999)
     fun standings(key: String) = root.optJSONArray(key)?.objects().orEmpty().map { row -> WidgetStanding(
         row.getString("id"), row.getString("name"), row.getString("code"), row.getString("team"), row.nullableInt("rank"),
         widgetPublishedPoints(row.nullableText("points")), widgetPublishedPoints(row.nullableText("wins")),
@@ -240,7 +272,12 @@ internal fun decodeWidgetSnapshot(raw: String): WidgetSnapshot {
     val timelines = root.optJSONObject("timelines")?.let { timelines -> timelines.keys().asSequence().associateWith { id ->
         timelines.getJSONArray(id).objects().map { point -> WidgetTimelinePoint(point.getInt("round"), widgetPublishedPoints(point.nullableText("points")), point.getBoolean("completed")) }
     } }.orEmpty()
-    return WidgetSnapshot(root.getInt("season"), root.getLong("updatedAt"), races, standings("drivers"), standings("teams"), lastSession, timelines)
+    fun identifiers(key: String) = root.optJSONArray(key)?.let { ids ->
+        (0 until ids.length()).mapTo(mutableSetOf(), ids::getString)
+    }.orEmpty()
+    return WidgetSnapshot(root.getInt("season"), root.getLong("updatedAt"), races, standings("drivers"),
+        standings("teams"), lastSession, timelines, gridDriverIds = identifiers("gridDriverIds"),
+        gridTeamIds = identifiers("gridTeamIds"))
 }
 
 private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }

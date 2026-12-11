@@ -1,6 +1,7 @@
 package com.sana.racedash.data
 
 import android.content.Context
+import com.sana.racedash.community.throughRound
 import com.sana.racedash.Race
 import com.sana.racedash.SessionStatus
 import kotlinx.coroutines.Dispatchers
@@ -13,10 +14,13 @@ import java.time.LocalDate
 import java.util.Locale
 
 /** One lazy catalog. Firestore is only a community ranking projection, never the owner of race history. */
-class RaceCatalogRepository(context: Context) {
+class RaceCatalogRepository(private val context: Context) {
     private val assets = context.applicationContext.assets
-    val historical = HistoricalRepository(context.applicationContext)
-    val activeSeason get() = FirebaseRepository.ACTIVE_SEASON
+    val historical = HistoricalRepository(context.applicationContext) { activeSeason }
+    private val live get() = (context.applicationContext as? com.sana.racedash.RaceDashApplication)?.raceData
+    val activeSeason get() = live?.activeYear ?: FirebaseRepository.FALLBACK_SEASON
+    private val circuits by lazy { CircuitIdentities.load(assets) }
+    val seasonUpdates get() = live?.season
     private var index: JSONObject? = null
     private val lock = Mutex()
     private val cache = object : LinkedHashMap<Int, CatalogSeason>(4, .75f, true) {
@@ -48,13 +52,67 @@ class RaceCatalogRepository(context: Context) {
         }
     }
 
+    internal fun circuitRef(race: Race): String? = circuits.find(race.circuitKey)?.ref
+        ?: race.circuitKey.takeIf { it > 0 }?.toString()
+
+    internal fun telemetry(race: CatalogRace) = live?.takeIf { race.season >= OPENF1_FIRST_SEASON }
+        ?.telemetry(race.season, race.round, race.meetingKey)
+
+    internal suspend fun wetRounds(year: Int): Set<Int> = live?.wetRounds(year).orEmpty()
+
+    internal suspend fun wetArchive(): List<ArchiveRace> {
+        val years = OPENF1_FIRST_SEASON..activeSeason
+        return years.flatMap { year ->
+            try {
+                val rounds = wetRounds(year)
+                if (rounds.isEmpty()) emptyList() else {
+                    val catalog = if (year == activeSeason) current(live?.getCalendarOnce().orEmpty(), emptyMap()) else season(year)
+                    archiveRaces(catalog).filter { it.completed && it.identity.round in rounds }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    internal suspend fun circuitArchive(ref: String, current: CatalogSeason?): List<ArchiveRace> {
+        val historicalRaces = archive().filter { it.circuitRef == ref }
+        val modern = (OPENF1_FIRST_SEASON until activeSeason).flatMap { year ->
+            try {
+                val catalog = season(year)
+                val editions = catalog.races.filter { it.circuit.ref == ref && it.completed }
+                archiveRaces(catalog.copy(races = editions)).map { edition ->
+                    val race = editions.first { it.id == edition.id }
+                    if (edition.winners.isNotEmpty() || race.raceSessionKey == null) edition
+                    else {
+                        val winner = historical.results(HistSession(race.raceSessionKey, "Race", race.date.toString()))
+                            .firstOrNull { it.position == 1 }
+                        if (winner == null) edition else edition.copy(winners = listOf(winner.code to winner.name),
+                            winningConstructors = listOf(winner.team))
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        return (historicalRaces + modern + current?.let(::archiveRaces).orEmpty().filter { it.circuitRef == ref })
+            .filter { it.completed }.sortedByDescending { it.date }
+    }
+
     /** The legacy/modern cutoff lives here, not in Composables. Current data always comes from the BFF. */
     suspend fun season(year: Int, refresh: Boolean = false): CatalogSeason = withContext(Dispatchers.IO) {
         lock.withLock { cache[year] }?.takeIf { !refresh || year < OPENF1_FIRST_SEASON }?.let { return@withContext it }
         val source = lock.withLock { manifest() }
         val loaded = when (raceCatalogSource(year, activeSeason, source.getInt("legacyLastSeason"))) {
             RaceCatalogSource.KAGGLE_LEGACY -> legacy(year, source)
-            RaceCatalogSource.OPENF1 -> modern(year, refresh)
+            RaceCatalogSource.OPENF1, RaceCatalogSource.RTDB_ARCHIVE ->
+                live?.archive(year)?.let { frozen ->
+                    fromBff(year, frozen.races, frozen.results, RaceCatalogSource.RTDB_ARCHIVE).copy(championship = frozen.championship)
+                } ?: modern(year, refresh)
             RaceCatalogSource.BFF -> throw IllegalArgumentException("Use the current BFF overlay for the active season")
         }
         if (loaded.races.isNotEmpty()) lock.withLock { cache[year] = loaded }
@@ -63,6 +121,9 @@ class RaceCatalogRepository(context: Context) {
 
     /** Standings fail independently from the calendar; legacy values share its three-season cache. */
     suspend fun championship(season: CatalogSeason, refresh: Boolean = false): SeasonChampionship = withContext(Dispatchers.IO) {
+        if (season.races.any { it.source == RaceCatalogSource.RTDB_ARCHIVE }) {
+            return@withContext requireNotNull(season.championship) { "Frozen standings unavailable" }
+        }
         val source = lock.withLock { manifest() }
         if (season.season <= source.getInt("legacyLastSeason")) {
             lock.withLock { cache[season.season]?.championship }?.let { return@withContext it }
@@ -96,33 +157,56 @@ class RaceCatalogRepository(context: Context) {
         loaded
     }
 
+    internal suspend fun rewind(
+        year: Int, round: Int, category: ProgressionCategory, resolver: ProfileIdentityResolver
+    ): ChampionshipProgression {
+        val full = if (year == activeSeason) current(live?.getCalendarOnce().orEmpty(), emptyMap()) else season(year)
+        return if (year < OPENF1_FIRST_SEASON) {
+            progression(full, category, null).throughRound(round)
+        } else {
+            val requested = full.copy(races = full.races.filter { it.round <= round }, progressions = emptyMap())
+            historical.progression(requested, category, resolver).copy(completed = false)
+        }
+    }
+
     suspend fun race(id: String): CatalogRaceDetail {
         val identity = requireNotNull(RaceIdentity.parse(id)) { "Invalid race identity" }
         val season = season(identity.season)
         val race = season.races.firstOrNull { it.identity == identity } ?: throw IllegalArgumentException("Race unavailable")
-        return CatalogRaceDetail(race, season.classification[id].orEmpty())
+        return CatalogRaceDetail(race, season.classification[id].orEmpty(), season.roundResults[race.round])
     }
 
-    fun current(races: List<Race>, results: Map<Int, RoundResults>): CatalogSeason = CatalogSeason(activeSeason,
-        races.sortedBy { it.round }.map { race ->
-            CatalogRace(RaceIdentity(activeSeason, race.round), race.name, race.raceDateTime.toLocalDate(),
-                CatalogCircuit(null, race.circuitName, race.city, race.country, race.circuitName), RaceCatalogSource.BFF,
+    fun current(races: List<Race>, results: Map<Int, RoundResults>): CatalogSeason =
+        fromBff(activeSeason, races.filter { it.sourceSeason == null || it.sourceSeason == activeSeason },
+            results.filterValues { it.sourceSeason == null || it.sourceSeason == activeSeason }, RaceCatalogSource.BFF)
+
+    private fun fromBff(year: Int, races: List<Race>, results: Map<Int, RoundResults>, source: RaceCatalogSource): CatalogSeason =
+        CatalogSeason(year, races.sortedBy { it.round }.map { race ->
+            val identity = circuits.find(race.circuitKey)
+            CatalogRace(RaceIdentity(year, race.round), race.name,
+                race.raceDateUtc ?: race.raceDateTime.toLocalDate(),
+                CatalogCircuit(identity?.ref ?: circuitRef(race), race.circuitName, race.city, race.country,
+                    identity?.outline(year) ?: race.circuitName.takeIf { identity == null }, race.circuitType), source,
                 race.status == SessionStatus.COMPLETED, meetingKey = race.meetingKey.takeIf { it > 0 },
+                raceSessionKey = race.sessions.firstOrNull { it.name == "Race" }?.sessionKey?.takeIf { it > 0 },
                 winnerCode = results[race.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverCode?.takeIf { it.isNotBlank() },
                 currentRace = race)
-        })
+        }, roundResults = results)
 
     private fun legacy(year: Int, manifest: JSONObject): CatalogSeason {
         val data = assets.open("historical/$year.json").bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
-        return parseLegacySeason(year, manifest, data)
+        return parseLegacySeason(year, manifest, data) { ref, season -> circuits.find(ref)?.outline(season) }
     }
 
     private suspend fun modern(year: Int, refresh: Boolean): CatalogSeason {
         require(year < activeSeason) { "Season unavailable" }
         return CatalogSeason(year, historical.meetings(year, refresh).map { meeting ->
             CatalogRace(RaceIdentity(year, meeting.round), meeting.name, LocalDate.parse(meeting.date),
-                CatalogCircuit(meeting.circuitKey?.toString(), meeting.circuit, meeting.location, meeting.country, meeting.circuit),
-                RaceCatalogSource.OPENF1, meeting.completed, meetingKey = meeting.key, raceSessionKey = meeting.raceSessionKey)
+                CatalogCircuit(circuits.find(meeting.circuitKey)?.ref ?: meeting.circuitKey?.toString(),
+                    meeting.circuit, meeting.location, meeting.country,
+                    circuits.find(meeting.circuitKey)?.outline(year), meeting.circuitType),
+                RaceCatalogSource.OPENF1, meeting.completed, meetingKey = meeting.key, raceSessionKey = meeting.raceSessionKey,
+                winnerCode = meeting.raceSessionKey?.let { historical.cachedWinner(it) })
         })
     }
 }
@@ -132,11 +216,12 @@ internal fun raceCatalogSource(year: Int, activeSeason: Int, legacyLastSeason: I
     return when {
         year == activeSeason -> RaceCatalogSource.BFF
         year <= legacyLastSeason -> RaceCatalogSource.KAGGLE_LEGACY
+        year >= FirebaseRepository.FALLBACK_SEASON && year == activeSeason - 1 -> RaceCatalogSource.RTDB_ARCHIVE
         else -> RaceCatalogSource.OPENF1
     }
 }
 
-internal fun parseLegacySeason(year: Int, manifest: JSONObject, data: JSONObject): CatalogSeason {
+internal fun parseLegacySeason(year: Int, manifest: JSONObject, data: JSONObject, outline: (String, Int) -> String? = ::legacyOutline): CatalogSeason {
     val available = manifest.getJSONArray("seasons")
     require((0 until available.length()).any { available.getInt(it) == year }) { "Season unavailable" }
     require(data.getInt("season") == year && data.getInt("schemaVersion") == 1)
@@ -158,9 +243,11 @@ internal fun parseLegacySeason(year: Int, manifest: JSONObject, data: JSONObject
         val circuit = row.getJSONObject("circuit")
         val ref = circuit.getString("ref")
         CatalogRace(identity, row.getString("name"), LocalDate.parse(row.getString("date")),
-            CatalogCircuit(ref, circuit.getString("name"), circuit.text("location").orEmpty(), circuit.getString("country"), legacyOutline(ref, year)),
+            CatalogCircuit(ref, circuit.getString("name"), circuit.text("location").orEmpty(), circuit.getString("country"), outline(ref, year)),
             RaceCatalogSource.KAGGLE_LEGACY, true, sourceRaceId = row.getInt("sourceRaceId"),
-            winnerCode = rows.firstOrNull { it.position == 1 }?.driverCode)
+            winnerCode = rows.firstOrNull { it.position == 1 }?.let { winner ->
+                winner.driverCode?.takeIf { it.isNotBlank() } ?: winner.driverName.substringAfterLast(' ').take(10)
+            })
     }.sortedBy { it.round }
     return CatalogSeason(year, races, classifications)
 }

@@ -43,8 +43,8 @@ class RaceCatalogTest {
 
     @Test fun representativeBundledSeasonsParseRealMetadataClassificationsAndUnicode() {
         data class Expected(val year: Int, val count: Int, val name: String, val date: String, val winner: String, val code: String?)
-        listOf(Expected(1950, 7, "British Grand Prix", "1950-05-13", "Nino Farina", null),
-            Expected(1998, 16, "Australian Grand Prix", "1998-03-08", "Mika Häkkinen", null),
+        listOf(Expected(1950, 7, "British Grand Prix", "1950-05-13", "Nino Farina", "Farina"),
+            Expected(1998, 16, "Australian Grand Prix", "1998-03-08", "Mika Häkkinen", "Häkkinen"),
             Expected(2022, 22, "Bahrain Grand Prix", "2022-03-20", "Charles Leclerc", "LEC")).forEach { expected ->
             val season = parseLegacySeason(expected.year, manifest(), archive(expected.year))
             assertEquals(expected.count, season.races.size)

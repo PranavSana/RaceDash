@@ -17,6 +17,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sana.racedash.data.QualiResult
+import com.sana.racedash.data.computeDisplayPoints
+import com.sana.racedash.data.computeSprintDisplayPoints
 import com.sana.racedash.data.RaceResult
 import com.sana.racedash.data.RoundResults
 
@@ -26,8 +28,15 @@ fun SessionResultScreen(
     race: Race,
     sessionName: String,
     roundResults: RoundResults?,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    telemetry: kotlinx.coroutines.flow.Flow<com.sana.racedash.data.Result<com.sana.racedash.data.TelemetryData>>? = null
 ) {
+    val analysisState = telemetry?.collectAsState(initial = com.sana.racedash.data.Result.Loading)?.value
+    val standaloneTelemetry = (analysisState as? com.sana.racedash.data.Result.Success)?.data
+    val analysis = standaloneTelemetry?.qualifying ?: roundResults?.telemetry?.qualifying
+    val fastestLaps = standaloneTelemetry?.fastestLaps?.takeIf { it.isNotEmpty() }
+        ?: roundResults?.telemetry?.fastestLaps?.takeIf { it.isNotEmpty() }
+        ?: roundResults?.awardStats?.telemetry?.fastestLaps.orEmpty()
     val raceResults        = roundResults?.raceResults ?: emptyList()
     val qualiResults       = roundResults?.qualiResults ?: emptyList()
     val sprintResults      = roundResults?.sprintResults ?: emptyList()
@@ -69,8 +78,7 @@ fun SessionResultScreen(
                     if (raceResults.isEmpty()) {
                         item { SessionEmptyState(raceIsCompleted) }
                     } else {
-                        val fastestLap = roundResults?.telemetry
-                            ?.fastestLaps?.firstOrNull()?.driverCode ?: ""
+                        val fastestLap = fastestLaps.firstOrNull()?.driverCode.orEmpty()
                         itemsIndexed(raceResults) { index, result ->
                             RaceResultRow(
                                 result = result,
@@ -86,8 +94,11 @@ fun SessionResultScreen(
                     if (qualiResults.isEmpty()) {
                         item { SessionEmptyState(raceIsCompleted) }
                     } else {
+                        analysis?.let { item { QualifyingDeepDive(it) } }
                         itemsIndexed(qualiResults) { index, result ->
                             QualiResultRow(result = result, index = index)
+                            val deleted = analysis?.events.orEmpty().count { it.kind == "lapDeletion" && it.driverCode == result.driverCode }
+                            if (deleted > 0) Caption(plural(deleted, "lap deleted", "laps deleted"), Modifier.padding(start = 12.dp))
                         }
                     }
                 }
@@ -118,7 +129,6 @@ fun SessionResultScreen(
     }
 
     shareResult?.let { result ->
-        val fastestLaps = roundResults?.telemetry?.fastestLaps.orEmpty()
         val (points, _) = computeDisplayPoints(result, fastestLaps.firstOrNull()?.driverCode ?: "", null)
         com.sana.racedash.ui.share.SharePreviewDialog(
             fileLabel = "race_p${result.position}_${result.driverCode}",
@@ -134,7 +144,7 @@ fun SessionResultScreen(
 
 @Composable
 fun SessionEmptyState(raceIsCompleted: Boolean) {
-    RDState(if (raceIsCompleted) "Results not published" else "Future session", if (raceIsCompleted) "The session has ended; classification has not been published yet." else "Results appear after this session takes place.")
+    RDState(if (raceIsCompleted) "Results not published" else "Future session", if (raceIsCompleted) "Results usually arrive about 75 min after the chequered flag." else "Results appear after this session takes place.")
 }
 
 /** Flat practice row: position, driver, best lap and gap to the fastest. */

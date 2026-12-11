@@ -8,7 +8,7 @@ from firebase_functions import https_fn
 from google.cloud.firestore_v1.base_query import FieldFilter
 from google.api_core.exceptions import FailedPrecondition, NotFound
 
-from catalog import CURRENT_SEASON, approved_catalog_race
+from catalog import active_bff_season, approved_catalog_race
 from community_safety import account_ref, commit_mutation, fail, identifier, invalid, require_account
 
 # Bundled offline grid and earlier selections. Live driver choices also come from trusted RTDB standings.
@@ -58,7 +58,7 @@ class ProjectionReads:
 
 
 def live_driver_codes():
-    source = db.reference(f"/season_{CURRENT_SEASON}/live_data/driverStandings").get()
+    source = db.reference(f"/season_{active_bff_season()}/live_data/driverStandings").get()
     rows = source.values() if isinstance(source, dict) else source if isinstance(source, list) else ()
     return {row["code"] for row in rows if isinstance(row, dict) and isinstance(row.get("code"), str)
             and DRIVER_CODE.fullmatch(row["code"])}

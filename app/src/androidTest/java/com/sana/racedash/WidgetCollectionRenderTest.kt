@@ -1,8 +1,13 @@
 package com.sana.racedash
 
+import android.Manifest
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -13,7 +18,9 @@ import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sana.racedash.widget.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -24,9 +31,9 @@ class WidgetCollectionRenderTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
-    @Test fun installedProvidersExposeAllFifteenSpans() {
+    @Test fun installedProvidersExposeAllFourteenSpans() {
         val providers = AppWidgetManager.getInstance(context).installedProviders.filter { it.provider.packageName == context.packageName }
-        assertEquals(15, providers.size)
+        assertEquals(14, providers.size)
         WidgetKind.entries.forEach { kind ->
             val provider = providers.single { it.provider.className.endsWith(".${kind.providerName}") }
             assertEquals(kind.title, provider.loadLabel(context.packageManager))
@@ -67,11 +74,93 @@ class WidgetCollectionRenderTest {
         }
     }
 
+    @Test fun heldWidgetsReplaceResultsAndRetiredDriversKeepPriorStats() = runBlocking {
+        val published = previewSnapshot()
+        val resultWidgets = listOf(WidgetKind.LAST_SESSION, WidgetKind.WDC_COMPACT, WidgetKind.WCC_COMPACT,
+            WidgetKind.DRIVERS_STANDINGS, WidgetKind.TEAMS_STANDINGS, WidgetKind.FAVOURITE_DRIVER,
+            WidgetKind.FAVOURITE_TEAM, WidgetKind.DRIVER_TIMELINE, WidgetKind.TEAM_MINI)
+        for (kind in resultWidgets) {
+            render(kind, published, 360, 224, 1f, ThemeMode.GREY, "held_${kind.key}", resultsHeld = true) { texts ->
+                assertTrue(texts.joinToString(), texts.any { it.equals("Results held", ignoreCase = true) })
+                assertFalse(texts.joinToString(), texts.any { "Leclerc" in it || "120.5" in it || "225" in it })
+            }
+        }
+        val next = WidgetSnapshot(season = 2027, gridDriverIds = setOf("qa-driver"))
+        render(WidgetKind.FAVOURITE_DRIVER, next, 360, 224, 1f, ThemeMode.GREY, "retired-driver",
+            previous = published, selection = "leclerc") { texts ->
+            assertTrue(texts.joinToString(), texts.any { "Not on the 2027 grid" in it })
+            assertTrue(texts.joinToString(), texts.any { "120.5" in it })
+        }
+    }
+
+    @Test fun boundStandingsStayHeldAcrossHostRestartAndRevealAgain() = runBlocking {
+        assertTrue("Load the 2026 emulator fixture before binding the widget", WidgetData.refresh(context))
+        val leader = WidgetData.read(context).drivers.first()
+        val points = requireNotNull(leader.points)
+        val host = AppWidgetHost(context, 0x524448)
+        val manager = AppWidgetManager.getInstance(context)
+        val kind = WidgetKind.WDC_COMPACT
+        val settings = SettingsPreferences(context)
+        val race = "2026-23-gp"
+        val id = host.allocateAppWidgetId()
+        lateinit var view: AppWidgetHostView
+        fun listen() {
+            instrumentation.runOnMainSync {
+                host.startListening()
+                view = host.createView(context, id, requireNotNull(manager.getAppWidgetInfo(id)))
+            }
+        }
+        fun text(): List<String> {
+            var labels = emptyList<String>()
+            instrumentation.runOnMainSync { labels = textViews(view).map { it.text.toString() } }
+            return labels
+        }
+        suspend fun waitFor(stage: String, label: String) {
+            val found = withTimeoutOrNull(15_000) {
+                while (text().none { it.contains(label, ignoreCase = true) }) delay(100)
+                true
+            }
+            assertTrue("$stage: expected $label, rendered ${text()}", found == true)
+        }
+        instrumentation.uiAutomation.adoptShellPermissionIdentity(Manifest.permission.BIND_APPWIDGET)
+        try {
+            val provider = ComponentName(context, context.packageName + ".widget." + kind.providerName)
+            assertTrue(manager.bindAppWidgetIdIfAllowed(id, provider, Bundle().apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 220)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 220)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180)
+            }))
+            listen()
+            WidgetRefresh.updateAll(context)
+            waitFor("before hold", points)
+            settings.holdResults(race, System.currentTimeMillis() + 300_000)
+            WidgetRefresh.updateAll(context)
+            waitFor("after hold", "Results held")
+            assertTrue(text().none { it == leader.code || it == points })
+            instrumentation.runOnMainSync { host.stopListening() }
+            listen()
+            waitFor("after host restart", "Results held")
+            settings.revealResults(race)
+            WidgetRefresh.updateAll(context)
+            waitFor("after reveal", points)
+            assertTrue(text().none { it.equals("Results held", ignoreCase = true) })
+        } finally {
+            settings.revealResults(race)
+            instrumentation.runOnMainSync { host.stopListening() }
+            host.deleteAppWidgetId(id)
+            host.deleteHost()
+            instrumentation.uiAutomation.dropShellPermissionIdentity()
+        }
+    }
+
     private suspend fun render(kind: WidgetKind, data: WidgetSnapshot, width: Int, height: Int, scale: Float, theme: ThemeMode,
-                               file: String, configured: Boolean = true) {
+                               file: String, configured: Boolean = true, resultsHeld: Boolean = false,
+                               previous: WidgetSnapshot? = null, selection: String? = null,
+                               checkText: (List<String>) -> Unit = {}) {
         val config = android.content.res.Configuration(context.resources.configuration).apply { fontScale = scale }
         val renderContext = context.createConfigurationContext(config)
-        val selected = if (!configured) null else when (kind.selection) {
+        val selected = selection ?: if (!configured) null else when (kind.selection) {
             WidgetSelection.DRIVER -> data.drivers.firstOrNull()?.id
             WidgetSelection.TEAM -> data.teams.firstOrNull()?.id
             WidgetSelection.CHAMPION -> data.champions.firstOrNull()?.id
@@ -79,7 +168,8 @@ class WidgetCollectionRenderTest {
             else -> null
         }
         val result = GlanceRemoteViews().compose(renderContext, DpSize(width.dp, height.dp)) {
-            CollectionContent(renderContext, kind, data, selected, WidgetColors(theme), scale, preview = true)
+            CollectionContent(renderContext, kind, data, selected, WidgetColors(theme), scale, preview = true,
+                resultsHeld = resultsHeld, previous = previous)
         }
         instrumentation.runOnMainSync {
             val density = renderContext.resources.displayMetrics.density
@@ -99,6 +189,7 @@ class WidgetCollectionRenderTest {
             File(folder, "$file.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
             assertTrue("$file clipped: $clipped", clipped.isEmpty())
+            checkText(textViews(view).map { it.text.toString() })
         }
     }
 

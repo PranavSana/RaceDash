@@ -33,8 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.data.DriverStanding
-import com.sana.racedash.data.ErgastRepository
-import com.sana.racedash.data.FALLBACK_DRIVER_STANDINGS
 import com.sana.racedash.data.RaceResult
 import com.sana.racedash.ui.components.*
 import java.time.LocalDateTime
@@ -95,30 +93,67 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
     val state by viewModel.standingsResult.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
-    val catalog = remember { get2026Drivers().associateBy { it.code } }
+    val activeYear = viewModel.raceCatalog.activeSeason
+    val catalog = remember(activeYear) { if (activeYear == 2026) get2026Drivers().associateBy { it.code } else emptyMap() }
+    val resultsHeld = com.sana.racedash.community.LocalTracking.current?.heldRaceId != null
+    val scheduledRounds = races.count { it.status != SessionStatus.CANCELLED }
+    val completedRounds = races.count { it.status == SessionStatus.COMPLETED }
     var sharing by remember { mutableStateOf<Driver?>(null) }
     var sharingChampionship by remember { mutableStateOf(false) }
-    val championshipCard = remember(live, races) {
-        com.sana.racedash.ui.share.driversChampionshipShareData(
-            com.sana.racedash.data.FirebaseRepository.ACTIVE_SEASON, live, races.count { it.status == SessionStatus.COMPLETED }, races.size)
+    val championshipCard = remember(live, races, activeYear, resultsHeld) {
+        if (resultsHeld) null else com.sana.racedash.ui.share.driversChampionshipShareData(
+            activeYear, live, completedRounds, scheduledRounds)
     }
-    fun identity(s: DashboardStanding): Driver = catalog[s.driverCode] ?: Driver(s.driverCode, s.firstName, s.lastName, profiles[s.driverCode]?.number ?: 0, "", "", s.constructorName, com.sana.racedash.ui.theme.getTeamColorById(s.constructorId))
+    fun identity(standing: DashboardStanding): Driver {
+        val profile = profiles[standing.driverCode]
+        val fallback = catalog[standing.driverCode]
+        val color = profile?.teamColour?.trim()?.removePrefix("#")?.takeIf { it.length == 6 }
+            ?.toLongOrNull(16)?.let { Color((0xFF000000 or it).toInt()) }
+            ?: com.sana.racedash.ui.theme.getTeamColorById(standing.constructorId)
+        return Driver(standing.driverCode, standing.firstName, standing.lastName, profile?.number ?: fallback?.number ?: 0,
+            fallback?.nationality.orEmpty(), fallback?.nationalityFlag.orEmpty(), standing.constructorName, color)
+    }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Drivers' championship", onShare = championshipCard?.let { { sharingChampionship = true } }, shareLabel = "Share championship card")
+        if (resultsHeld) {
+            RDState("Results held", "Reveal race results to see driver standings.")
+            return@Column
+        }
         if (live.isEmpty()) {
             when (val result = state) {
                 is com.sana.racedash.data.Result.Error -> RDState("Standings unavailable", result.message, viewModel::refresh)
-                is com.sana.racedash.data.Result.Success -> RDState("Standings not published", "Championship data will appear after it is published.")
+                is com.sana.racedash.data.Result.Success -> RDState("Standings start after round 1", "Championship data will appear after it is published.")
                 else -> RDState("Loading standings", "Connecting to the championship standings.")
             }
             return@Column
         }
         androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), modifier = Modifier.fillMaxSize()) {
-            item { RDLabel("After round ${races.count { it.status == SessionStatus.COMPLETED }} of ${races.size}"); RDDisplay("Standings", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
+            item { RDLabel("After round $completedRounds of $scheduledRounds"); RDDisplay("Standings", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
             item {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
                     val compact = maxWidth < 360.dp
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (largeText) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            live.take(3).forEach { standing ->
+                                val driver = identity(standing)
+                                RDCard(Modifier.fillMaxWidth().clickable { onDriverClick(driver) }) {
+                                    Row(Modifier.fillMaxWidth().padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        RDPortrait(profiles[standing.driverCode]?.headshots.orEmpty(), standing.driverCode,
+                                            driver.teamColor, Modifier.size(56.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("P${standing.position} · ${standing.lastName}", color = RD.ink,
+                                                fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                            Caption(standing.constructorName, maxLines = 3)
+                                            Caption("${formatTeamPoints(standing.points)} pts")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOfNotNull(live.getOrNull(1), live.getOrNull(0), live.getOrNull(2)).forEach { d ->
                             val driver = identity(d)
                             RDCard(Modifier.weight(if (d.position == 1) 1.15f else 1f).clickable { onDriverClick(driver) }) {
@@ -128,8 +163,8 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
                                         RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, driver.teamColor, Modifier.fillMaxWidth().height(if (d.position == 1) 122.dp else 102.dp))
                                         if (!compact) StatusPill("P${d.position}", highlighted = d.position == 1, modifier = Modifier.padding(4.dp))
                                     }
-                                    Text(d.lastName, fontSize = 13.sp, color = RD.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Caption(d.constructorName, maxLines = 1)
+                                    Text(d.lastName, fontSize = 13.sp, color = RD.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    Caption(d.constructorName, maxLines = 3)
                                     Text(formatTeamPoints(d.points) + if (compact) "" else " pts", maxLines = 1, softWrap = false, fontSize = 22.sp, color = RD.ink, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                                     if (compact) Caption("PTS")
                                 }
@@ -160,7 +195,7 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
             if (seasonCatalog != null) item(key = "championship-progression", contentType = "championship-progression") {
                 val progression by seasonCatalog.progression.collectAsStateWithLifecycle()
                 val category by seasonCatalog.progressionCategory.collectAsStateWithLifecycle()
-                ChampionshipProgressionSection(com.sana.racedash.data.FirebaseRepository.ACTIVE_SEASON, category, progression,
+                ChampionshipProgressionSection(activeYear, category, progression,
                     seasonCatalog::selectProgressionCategory, seasonCatalog::retryProgression)
             }
             item { DataFreshness(viewModel.lastUpdated.collectAsStateWithLifecycle().value); Spacer(Modifier.height(24.dp)) }

@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import androidx.work.*
+import com.sana.racedash.ReminderReplan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,7 @@ object WidgetRefresh {
         if (hasWidgets(context)) return
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
         WorkManager.getInstance(context).cancelUniqueWork(IMMEDIATE)
+        ReminderReplan.ensureScheduled(context)
     }
 
     suspend fun updateAll(context: Context) {
@@ -63,9 +65,10 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
             val connected = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
                 ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
             val refreshed = if (connected) WidgetData.refresh(applicationContext) else true
+            val planned = if (connected) ReminderReplan.refresh(applicationContext) else true
             // Even offline, rerender time-dependent labels from the cached event timestamps.
             WidgetRefresh.updateAll(applicationContext)
-            if (refreshed) Result.success() else Result.retry()
+            if (refreshed && planned) Result.success() else Result.retry()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

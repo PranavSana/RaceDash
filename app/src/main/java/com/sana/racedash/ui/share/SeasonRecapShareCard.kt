@@ -1,6 +1,11 @@
 package com.sana.racedash.ui.share
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +41,7 @@ fun SeasonRecapShareCard(recap: SeasonRecapData) {
 internal fun SeasonRecapShareCard(
     season: Int, watched: Int, completed: Int, viewings: Int, modes: List<Pair<String, Int>>, outline: String?
 ) {
+    val backdrop = seasonBackdropPainter()
     ShareFrame(
         accent = com.sana.racedash.ui.theme.AccentRed,
         kicker = "$season · Season in review",
@@ -43,22 +49,26 @@ internal fun SeasonRecapShareCard(
         title = "Grands Prix watched",
         subtitle = if (viewings == 1) "1 viewing logged" else "$viewings viewings logged",
         showAppLabel = false,
-        backdrop = seasonBackdropPainter()
+        backdrop = backdrop
     ) {
-        Row(
-            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val spacing = if (outline == null) 0.dp else if (modes.size == 4) 5.dp else 12.dp
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing)) {
-                modes.forEach { (mode, count) ->
-                    ShareStat(mode, count.toString(), compact = modes.size >= 3, labelColor = Color.White.copy(alpha = 0.78f))
+        if (modes.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .55f), RoundedCornerShape(8.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                modes.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { (mode, count) ->
+                            ShareStat(mode, count.toString(), Modifier.weight(1f), compact = true,
+                                labelColor = Color.White.copy(alpha = .8f))
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
-            if (outline != null) {
-                RDCircuit(outline, Modifier.size(100.dp, 62.dp).clearAndSetSemantics {},
-                    outlineTint = Color.White, placeholder = {})
-            }
+        }
+        if (backdrop == null && outline != null) {
+            RDCircuit(outline, Modifier.size(100.dp, 62.dp).clearAndSetSemantics {},
+                outlineTint = Color.White, placeholder = {})
         }
     }
 }

@@ -82,6 +82,34 @@ class CommunityTrackingJourneyTest {
         CommunityNavigationTest.captureScreen(name, options.getString("visual") == "true" || options.getString("trackingVisual") == "true")
     }
 
+    @Test fun rewindStopsAtTheLastWatchedRoundAndRespectsAnEarlierHold() {
+        val settings = SettingsPreferences(InstrumentationRegistry.getInstrumentation().targetContext)
+        runBlocking {
+            withTimeout(15_000) {
+                auth.createUserWithEmailAndPassword("rewind-${System.nanoTime()}@example.test", "demo-test-password").await()
+            }
+        }
+        open("community", "2022-02-gp")
+        clickWhenEnabled("Watched")
+        select("Community")
+        select("Diary")
+        select("Seasons")
+        scrollTo("2022")
+        text("2022").performClick()
+        waitFor("1 of 22 Grands Prix watched")
+        ui.onNodeWithContentDescription("Rewind mode").performClick()
+        waitFor("THROUGH ROUND 2")
+        capture("rewind-through-round-2")
+        try {
+            runBlocking { settings.holdResults("2022-01-gp", System.currentTimeMillis() + 300_000) }
+            waitFor("Ready to rewind")
+            ui.onNodeWithText("Through round 2", ignoreCase = true).assertDoesNotExist()
+        } finally {
+            runBlocking { settings.revealResults("2022-01-gp") }
+        }
+        waitFor("THROUGH ROUND 2")
+    }
+
     @Test fun authenticatedQueueShieldRepeatDiaryStatsAndOfflineCommit() {
         // New Auth account, no public username and no acceptance required.
         val uid = runBlocking {

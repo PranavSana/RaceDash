@@ -295,7 +295,8 @@ internal fun FanConnectionActions(target: String, account: AccountState, model: 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { change(false) }, enabled = !busy && connection != null,
-                    modifier = Modifier.heightIn(min = 48.dp), shape = RD.Shape) {
+                    modifier = Modifier.heightIn(min = 48.dp), shape = RD.Shape,
+                    colors = ButtonDefaults.buttonColors(containerColor = RD.Red, contentColor = androidx.compose.ui.graphics.Color.White)) {
                     Text(when {
                         connection == null -> "Loading connection…"
                         connection.following -> "Unfollow"

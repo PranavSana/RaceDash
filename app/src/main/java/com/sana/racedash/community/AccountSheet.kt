@@ -190,13 +190,6 @@ internal fun AccountActionLayout(
 }
 
 @Composable
-internal fun AccountAction(text: String, disabled: Boolean, onClick: () -> Unit) {
-    // Keep the house button's geometry while exposing a real disabled state to accessibility.
-    if (disabled) TextButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RD.Shape) { Text(text) }
-    else PillButton(text, onClick, Modifier.fillMaxWidth(), accent = true)
-}
-
-@Composable
 internal fun CommunityField(
     value: String, onChange: (String) -> Unit, label: String, enabled: Boolean = true,
     password: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, multiline: Boolean = false

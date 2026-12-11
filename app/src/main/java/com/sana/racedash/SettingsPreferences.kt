@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -15,7 +17,10 @@ data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** RaceDash-triggered haptics; the Android touch-feedback setting still takes precedence. */
     val haptics: Boolean = true,
-    val favorites: Favorites = Favorites()
+    val favorites: Favorites = Favorites(),
+    val offerSpoilerHold: Boolean = true,
+    val spoilerHoldRaceId: String? = null,
+    val heldUntil: Long = 0
 )
 
 /** SYSTEM resolves to LIGHT or GREY only; AMOLED is always an explicit choice. */
@@ -41,7 +46,35 @@ private val Context.settingsDataStore by preferencesDataStore(name = "user_setti
 /** Persists the Settings-screen toggles so they survive process death and app restarts. */
 class SettingsPreferences(private val context: Context) {
 
+    val cachedSeason: Flow<Int?> = context.settingsDataStore.data.map { it[ACTIVE_SEASON] }
+
+    suspend fun cacheSeason(year: Int) {
+        context.settingsDataStore.edit { it[ACTIVE_SEASON] = year }
+    }
+
     val settings: Flow<UserSettings> = context.settingsDataStore.data.map(::userSettingsFrom)
+
+    suspend fun setOfferSpoilerHold(enabled: Boolean) {
+        context.settingsDataStore.edit { it[OFFER_SPOILER_HOLD] = enabled }
+    }
+
+    suspend fun holdResults(raceId: String, until: Long) {
+        context.settingsDataStore.edit {
+            it[SPOILER_HOLD_RACE] = raceId
+            it[SPOILER_HOLD_UNTIL] = until
+        }
+        com.sana.racedash.widget.WidgetRefresh.updateAll(context)
+    }
+
+    suspend fun revealResults(raceId: String) {
+        context.settingsDataStore.edit {
+            if (it[SPOILER_HOLD_RACE] == raceId) {
+                it.remove(SPOILER_HOLD_RACE)
+                it.remove(SPOILER_HOLD_UNTIL)
+            }
+        }
+        com.sana.racedash.widget.WidgetRefresh.updateAll(context)
+    }
 
     suspend fun setUseLocalTime(value: Boolean) {
         context.settingsDataStore.edit { it[USE_LOCAL_TIME] = value }
@@ -68,6 +101,10 @@ class SettingsPreferences(private val context: Context) {
 
     /** Skip: remember that the user was asked; existing favourites (if any) are kept. */
     internal companion object {
+        val OFFER_SPOILER_HOLD = booleanPreferencesKey("offer_spoiler_hold")
+        val SPOILER_HOLD_RACE = stringPreferencesKey("spoiler_hold_race")
+        val SPOILER_HOLD_UNTIL = longPreferencesKey("spoiler_hold_until")
+        val ACTIVE_SEASON = intPreferencesKey("active_season")
         val USE_LOCAL_TIME = booleanPreferencesKey("use_local_time")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HAPTICS = booleanPreferencesKey("haptics")
@@ -83,5 +120,11 @@ internal fun userSettingsFrom(p: Preferences) = UserSettings(
     useLocalTime = p[SettingsPreferences.USE_LOCAL_TIME] ?: true,
     themeMode = ThemeMode.fromStored(p[SettingsPreferences.THEME_MODE]),
     haptics = p[SettingsPreferences.HAPTICS] ?: true,
-    favorites = Favorites(p[SettingsPreferences.FAV_DRIVER_1], p[SettingsPreferences.FAV_DRIVER_2], p[SettingsPreferences.FAV_TEAM]).normalized()
+    favorites = Favorites(p[SettingsPreferences.FAV_DRIVER_1], p[SettingsPreferences.FAV_DRIVER_2], p[SettingsPreferences.FAV_TEAM]).normalized(),
+    offerSpoilerHold = p[SettingsPreferences.OFFER_SPOILER_HOLD] ?: true,
+    spoilerHoldRaceId = p[SettingsPreferences.SPOILER_HOLD_RACE],
+    heldUntil = p[SettingsPreferences.SPOILER_HOLD_UNTIL] ?: 0
 )
+
+internal fun UserSettings.heldRace(nowMillis: Long = System.currentTimeMillis()): String? =
+    spoilerHoldRaceId?.takeIf { nowMillis < heldUntil }

@@ -41,11 +41,22 @@ fun RacesScreen(
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
     val seasonError by viewModel.seasonError.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableIntStateOf(0) }
+    var circuitType by rememberSaveable(season) { mutableStateOf("") }
+    var wetOnly by rememberSaveable(season) { mutableStateOf(false) }
+    val wetRounds by produceState<Set<Int>>(emptySet(), season, wetOnly) {
+        value = if (!wetOnly) emptySet() else try {
+            viewModel.repository.wetRounds(season)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
     var picker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("$season Season", onTitleClick = { picker = true }, onShare = onShare?.let { share -> { share(season) } }, shareLabel = "Share season")
         LazyRow(modifier = Modifier.selectableGroup(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(seasons.take(4), key = { it }, contentType = { "season-shortcut" }) { year ->
+            items(if (season in seasons.take(4)) seasons.take(4) else seasons.take(3) + season, key = { it }, contentType = { "season-shortcut" }) { year ->
                 RaceSelectionPill("$year", season == year, { viewModel.select(year) })
             }
         }
@@ -53,9 +64,12 @@ fun RacesScreen(
             CalendarState("Season list unavailable", seasonError.orEmpty(), viewModel::loadSeasons)
         }
         // Only a historical season subscribes to standings; the active season's championship lives on Drivers.
-        val championship = if (season < viewModel.repository.activeSeason) viewModel.championship.collectAsStateWithLifecycle().value else null
+        val heldSeason = com.sana.racedash.community.LocalTracking.current?.heldRaceId?.let(RaceIdentity::parse)?.season
+        val championship = if (season < viewModel.repository.activeSeason && season != heldSeason) viewModel.championship.collectAsStateWithLifecycle().value else null
         RacesSeasonContent(season, calendar, filter, { filter = it }, viewModel::retry, onRaceClick,
             championship, viewModel::retryChampionship, onDriverStanding, onConstructorStanding,
+            circuitType = circuitType, onCircuitType = { circuitType = it },
+            wetOnly = wetOnly, onWetOnly = { wetOnly = !wetOnly }, wetRounds = wetRounds,
             discoverHistory = discovery?.let { vm -> { val archive by vm.archive.collectAsStateWithLifecycle(); DiscoverHistoryRow(archive, vm::open, { vm.randomRaceId()?.let(onHistoricRace) }, vm::load) } })
     }
     if (discovery != null) HistoricalDiscoveryHost(discovery, onHistoricRace)
@@ -79,11 +93,14 @@ internal fun RacesSeasonContent(
     retryChampionship: () -> Unit = {},
     onDriverStanding: (ChampionshipStanding) -> Unit = {},
     onConstructorStanding: (ChampionshipStanding) -> Unit = {},
-    discoverHistory: (@Composable () -> Unit)? = null
+    discoverHistory: (@Composable () -> Unit)? = null,
+    circuitType: String = "", onCircuitType: (String) -> Unit = {},
+    wetOnly: Boolean = false, onWetOnly: () -> Unit = {}, wetRounds: Set<Int> = emptySet()
 ) {
     var selectedTab by rememberSaveable(season) { mutableIntStateOf(0) }
     var driversExpanded by rememberSaveable(season) { mutableStateOf(false) }
     var constructorsExpanded by rememberSaveable(season) { mutableStateOf(false) }
+    val tracking = com.sana.racedash.community.LocalTracking.current
     val selectedCalendar = if (calendar is Result.Success && calendar.data.season != season) Result.Loading else calendar
     val selectedChampionship = if (championship is Result.Success && championship.data.season != season) Result.Loading else championship
     val listState = key(season) { rememberLazyListState() }
@@ -108,10 +125,15 @@ internal fun RacesSeasonContent(
                 val races = state.data.races
                 if (races.isEmpty()) item(key = "calendar-empty", contentType = "calendar-state") { CalendarState("Calendar not published", "No races are available for this season.", retryCalendar) }
                 else {
-                    val done = races.count { it.completed }
+                    val eligible = races.filter { it.currentRace?.status != SessionStatus.CANCELLED }
+                    val done = eligible.count { it.completed }
                     val currentRaces = races.mapNotNull { it.currentRace }
                     val nextId = if (currentRaces.isEmpty()) null else nextHomeRace(currentRaces, LocalDateTime.now())?.id
-                    val visible = races.filter { filter == 0 || if (filter == 1) !it.completed else it.completed }
+                    val visible = races.filter { race ->
+                        (filter == 0 || if (filter == 1) !race.completed && race.currentRace?.status != SessionStatus.CANCELLED else race.completed) &&
+                            (circuitType.isEmpty() || race.circuit.type == circuitType) &&
+                            (!wetOnly || (race.round in wetRounds && tracking?.obscured(race.id, protectUnknown = false) != true))
+                    }
                     item(key = "calendar-heading", contentType = "calendar-heading") {
                         // Under a historical championship the calendar is separated by a hairline; otherwise it opens the screen.
                         Column(Modifier.padding(top = if (championship != null) 24.dp else 8.dp)) {
@@ -120,13 +142,13 @@ internal fun RacesSeasonContent(
                                 LocalDensity.current.fontScale < 1.5f
                             ) {
                                 RDEraPlate(season, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)
-                                    .aspectRatio(2.6f))
+                                    .aspectRatio(3f))
                             }
                             Text("RACE CALENDAR", Modifier.padding(top = if (championship != null) 16.dp else 0.dp).semantics { heading() },
                                 color = RD.ink, style = MaterialTheme.typography.titleLarge)
-                            Caption("$done / ${races.size} rounds complete", Modifier.padding(top = 5.dp))
+                            Caption("$done / ${eligible.size} rounds complete", Modifier.padding(top = 5.dp))
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                races.forEach { race ->
+                                eligible.forEach { race ->
                                     Box(Modifier.weight(1f).height(4.dp).background(when {
                                         race.completed -> RD.ink
                                         nextId != null && race.currentRace?.id == nextId -> RD.Red
@@ -135,6 +157,17 @@ internal fun RacesSeasonContent(
                                 }
                             }
                             RaceCalendarFilters(filter, onFilterChange)
+                            if (season >= OPENF1_FIRST_SEASON) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (races.any { it.circuit.type == "Temporary - Street" }) item {
+                                    RaceSelectionPill("Street", circuitType == "Temporary - Street",
+                                        { onCircuitType(if (circuitType == "Temporary - Street") "" else "Temporary - Street") })
+                                }
+                                if (races.any { it.circuit.type == "Permanent" }) item {
+                                    RaceSelectionPill("Permanent", circuitType == "Permanent",
+                                        { onCircuitType(if (circuitType == "Permanent") "" else "Permanent") })
+                                }
+                                item { RaceSelectionPill("Wet races", wetOnly, onWetOnly) }
+                            }
                         }
                     }
                     if (visible.isEmpty()) item(key = "calendar-filter-empty", contentType = "calendar-state") {
@@ -227,13 +260,13 @@ internal fun CatalogRaceCard(race: CatalogRace, next: Boolean, onClick: () -> Un
 }
 
 @Composable
-internal fun CatalogCircuitThumbnail(race: CatalogRace, modifier: Modifier = Modifier) {
+internal fun CatalogCircuitThumbnail(race: CatalogRace, modifier: Modifier = Modifier, allowEraPlate: Boolean = true) {
     val outline = race.circuit.outlineKey
     val placeholder: @Composable () -> Unit = {
         Icon(Icons.Outlined.Flag, "Circuit layout unavailable", Modifier.size(24.dp), tint = RD.tertiary)
     }
     val fallback: @Composable () -> Unit = {
-        RDEraPlateOrPlaceholder(race.identity.season, placeholder)
+        if (allowEraPlate) RDEraPlateOrPlaceholder(race.identity.season, placeholder) else placeholder()
     }
     if (outline != null) RDCircuit(outline, modifier, unavailable = fallback)
     else Box(modifier, Alignment.Center) { fallback() }

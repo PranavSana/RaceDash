@@ -27,7 +27,6 @@ enum class WidgetKind(
     DRIVERS_STANDINGS("drivers_standings", "Drivers Standings", 4, 2, "StandingsWidgetReceiver", "standings_widget_info", "Official Drivers Championship leaderboard with team context"),
     FAVOURITE_DRIVER("favourite_driver", "Favourite Driver", 4, 2, "DriverSpotlightWidgetReceiver", "driver_spotlight_widget_info", "Your selected driver's published season position, points and wins", WidgetSelection.DRIVER),
     FAVOURITE_TEAM("favourite_team", "Favourite Team", 4, 2, "TeamSpotlightWidgetReceiver", "team_spotlight_widget_info", "Your selected constructor's published season position, points and wins", WidgetSelection.TEAM),
-    NEWS("news", "F1 News", 4, 2, "NewsWidgetReceiver", "news_widget_info", "F1 news feed availability"),
     WEEKEND_SCHEDULE("weekend_schedule", "F1 Weekend Schedule", 4, 2, "RaceWeekendScheduleWidgetReceiver", "race_weekend_schedule_widget_info", "Upcoming Grand Prix weekend sessions in your local time"),
     SEASON_PROGRESS("season_progress", "Season Progress", 4, 2, "SeasonProgressWidgetReceiver", "season_progress_widget_info", "Completed Grand Prix rounds against the valid championship calendar"),
     TEAMS_STANDINGS("teams_standings", "Teams Standings", 4, 2, "TeamsStandingsWidgetReceiver", "teams_standings_widget_info", "Official Constructors Championship leaderboard")

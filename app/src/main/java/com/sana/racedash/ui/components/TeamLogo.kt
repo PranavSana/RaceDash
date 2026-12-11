@@ -1,6 +1,10 @@
 package com.sana.racedash.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -29,9 +33,13 @@ fun TeamLogo(brand: ConstructorBrand, modifier: Modifier = Modifier) {
         } else if ((if (RD.dark) brand.darkLogo else brand.lightLogo) != 0) {
             ConstructorLogo(brand, Modifier.fillMaxSize(), decorative = true)
         } else {
-            RDPhoto(TeamCarbonPlate, Alignment.Center, Modifier.fillMaxSize(), placeholderColor = Color(0xFF151619))
+            if (RD.dark) RDPhoto(TeamCarbonPlate, Alignment.Center, Modifier.fillMaxSize(), placeholderColor = Color(0xFF151619))
+            else {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant, RD.Shape))
+                Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(3.dp).background(brand.color))
+            }
             Text(brand.shortCode, Modifier.align(Alignment.Center),
-                color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                color = if (RD.dark) Color.White else RD.ink, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                 maxLines = 1)
         }
     }

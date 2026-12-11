@@ -14,30 +14,17 @@ import com.sana.racedash.data.Result
 import com.sana.racedash.data.computeWinsByDriver
 import com.sana.racedash.data.computeWinsByTeam
 import com.sana.racedash.ui.theme.getTeamColorById
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-
-data class RaceEvent(
-    val id: Int,
-    val round: Int,
-    val raceName: String,
-    val circuitName: String,
-    val date: String,
-    val status: String
-)
 
 data class DashboardStanding(
     val position: Int,
@@ -62,66 +49,62 @@ class DashboardViewModel(
     private val notificationPreferences = NotificationPreferences(context.applicationContext)
     private val settingsPreferences = SettingsPreferences(context.applicationContext)
 
-    // Read the small preference file once so the initial theme and settings match storage.
-    private val initialSettings: UserSettings = runBlocking { settingsPreferences.settings.first() }
+    private val initialSettings = UserSettings()
+    val userSettings: StateFlow<UserSettings?> = settingsPreferences.settings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun offerSpoilerHold(enabled: Boolean) {
+        viewModelScope.launch { settingsPreferences.setOfferSpoilerHold(enabled) }
+    }
+
+    fun holdResults(race: Race) {
+        val id = com.sana.racedash.data.RaceIdentity(raceCatalog.activeSeason, race.round).id
+        val session = race.sessions.firstOrNull { it.name.equals("Race", true) }
+        val end = session?.dateTime?.plusMinutes(session.durationMinutes) ?: race.raceDateTime.plusHours(2)
+        val until = end.plusDays(7).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        viewModelScope.launch { settingsPreferences.holdResults(id, until) }
+    }
+
+    fun revealResults(raceId: String) {
+        viewModelScope.launch { settingsPreferences.revealResults(raceId) }
+    }
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     fun refresh() {
         com.sana.racedash.widget.WidgetRefresh.request(appContext)
-        viewModelScope.launch {
-            _isRefreshing.update { true }
-            // Firebase listeners auto-update — we just trigger a brief
-            // visual refresh delay to confirm to the user it's working
-            kotlinx.coroutines.delay(1200)
-            _isRefreshing.update { false }
-        }
+
     }
 
-    val calendarResult: StateFlow<Result<List<Race>>> = repository.getCalendarFlow().stickySuccess()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
-
-    val raceEvents: StateFlow<List<RaceEvent>> = calendarResult
-        .map { result ->
-            if (result is Result.Success) {
-                result.data.map { race ->
-                    RaceEvent(
-                        id = race.id,
-                        round = race.round,
-                        raceName = race.name,
-                        circuitName = race.circuitName,
-                        date = race.raceDateTime.toString(),
-                        status = if (race.status == SessionStatus.COMPLETED) "COMPLETED" else "SCHEDULED"
-                    )
-                }
-            } else {
-                emptyList()
-            }
-        }
+    val testing = repository.getTestingFlow().map { (it as? Result.Success)?.data.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val nextSeasonCalendarYear = repository.getNextSeasonCalendarFlow().map { (it as? Result.Success)?.data }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val calendarResult: StateFlow<Result<List<Race>>> = repository.getCalendarFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     // Expose enriched races for detail screens
-    val enrichedRaces: StateFlow<List<Race>> = calendarResult
-        .map { result ->
+    val enrichedRaces: StateFlow<List<Race>> = combine(calendarResult, repository.season) { result, year ->
             if (result is Result.Success) {
-                result.data.map { CircuitRepository.enrich(it) }
+                result.data.filter { it.sourceSeason == null || it.sourceSeason == year }.map { CircuitRepository.enrich(it) }
             } else {
                 emptyList()
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val resultsByRoundResult: StateFlow<Result<Map<Int, RoundResults>>> = repository.getResultsByRoundFlow().stickySuccess()
+    val resultsByRoundResult: StateFlow<Result<Map<Int, RoundResults>>> = repository.getResultsByRoundFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
-    val resultsByRound: StateFlow<Map<Int, RoundResults>> = resultsByRoundResult
-        .map { result ->
-            if (result is Result.Success) result.data else emptyMap()
-        }
+    val resultsByRound: StateFlow<Map<Int, RoundResults>> = combine(resultsByRoundResult, repository.season) { result, year ->
+        if (result is Result.Success) result.data.filterValues { it.sourceSeason == null || it.sourceSeason == year }
+        else emptyMap()
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val standingsResult: StateFlow<Result<List<DriverStanding>>> = repository.getStandingsFlow().stickySuccess()
+    val standingsResult: StateFlow<Result<List<DriverStanding>>> = repository.getStandingsFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     // Wins are taken from the backend but never shown lower than what the race
@@ -148,7 +131,7 @@ class DashboardViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val constructorStandingsResult: StateFlow<Result<List<ConstructorStanding>>> = repository.getConstructorStandingsFlow().stickySuccess()
+    val constructorStandingsResult: StateFlow<Result<List<ConstructorStanding>>> = repository.getConstructorStandingsFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     val constructorStandings: StateFlow<List<ConstructorStanding>> = combine(constructorStandingsResult, resultsByRound) { result, rounds ->
@@ -206,6 +189,8 @@ class DashboardViewModel(
                 if (plans != null) {
                     try {
                         NotificationScheduler.schedule(appContext, plans)
+                        val calendar = (calendarResult.value as? Result.Success)?.data.orEmpty()
+                        ResultsReadyTopics.update(appContext, calendar, notificationPreferences.prefs.first())
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -214,6 +199,10 @@ class DashboardViewModel(
                 }
             }
         }
+    }
+
+    fun setResultsReady(enabled: Boolean) {
+        viewModelScope.launch { notificationPreferences.setResultsReady(enabled) }
     }
 
     fun setNotificationLeadTime(value: NotificationLeadTime) {
@@ -244,11 +233,11 @@ class DashboardViewModel(
         viewModelScope.launch { notificationPreferences.setNotifySprintQualifying(v) }
     }
 
-    val driverProfiles: StateFlow<Map<String, DriverProfile>> = repository.getDriverProfilesFlow().stickySuccess()
+    val driverProfiles: StateFlow<Map<String, DriverProfile>> = repository.getDriverProfilesFlow()
         .map { (it as? Result.Success)?.data ?: emptyMap() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val lastUpdatedResult: StateFlow<Result<String>> = repository.getLastUpdatedFlow().stickySuccess()
+    val lastUpdatedResult: StateFlow<Result<String>> = repository.getLastUpdatedFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Result.Loading)
 
     val lastUpdated: StateFlow<String> = lastUpdatedResult
@@ -267,7 +256,9 @@ class DashboardViewModel(
                     val driversValue = (drivers as? Result.Success)?.data
                     val teamsValue = (teams as? Result.Success)?.data
                     val resultsValue = (results as? Result.Success)?.data
-                    if (racesValue == null && driversValue == null && teamsValue == null && resultsValue == null) false
+                    val active = repository.activeYear
+                    if (racesValue == null || racesValue.any { it.sourceSeason != null && it.sourceSeason != active } ||
+                        resultsValue?.values?.any { it.sourceSeason != null && it.sourceSeason != active } == true) false
                     else {
                         com.sana.racedash.widget.WidgetData.publish(appContext, racesValue, driversValue, teamsValue, resultsValue,
                             com.sana.racedash.widget.widgetSourceTimestamp((timestamp as? Result.Success)?.data))
@@ -283,15 +274,6 @@ class DashboardViewModel(
         }
     }
 
-}
-
-/** Once data has loaded, a later Loading/Error (reconnect, offline blip) keeps showing it instead of blanking the UI. */
-private fun <T> Flow<Result<T>>.stickySuccess(): Flow<Result<T>> = flow {
-    var last: Result.Success<T>? = null
-    collect { r ->
-        if (r is Result.Success) last = r
-        emit(last ?: r)
-    }
 }
 
 internal fun mapConstructorId(team: String): String = ConstructorBrand.resolve(team).id

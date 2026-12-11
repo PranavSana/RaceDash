@@ -1,0 +1,29 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "meta": {
+      ".read": true
+    },
+    "archive": {
+      "$year": {
+        "wetRaces": { ".read": "$year.matches(/^[0-9]{4}$/)" },
+        "telemetryByRound": {
+          "$round": {
+            ".read": "$year.matches(/^[0-9]{4}$/)"
+          }
+        }
+      }
+    },
+    "$season": {
+      "live_data": {
+        ".read": "$season.matches(/^season_[0-9]{4}$/)"
+      },
+      "bff_meta": {
+        "final": {
+          ".read": "$season.matches(/^season_[0-9]{4}$/)"
+        }
+      }
+    }
+  }
+}
