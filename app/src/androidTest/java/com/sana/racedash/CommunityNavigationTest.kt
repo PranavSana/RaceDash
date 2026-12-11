@@ -158,7 +158,8 @@ class CommunityNavigationTest {
         val cards = hasContentDescription("Rank ", substring = true) and hasClickAction()
         ui.waitUntil(20_000) { ui.onAllNodes(cards).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         val australia1998 = cards and hasContentDescription("Australian Grand Prix, 1998", substring = true)
-        ui.onNode(hasScrollToNodeAction()).performScrollToNode(australia1998)
+        val verticalList = hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        ui.onNode(verticalList).performScrollToNode(australia1998)
         ui.onNode(australia1998).performClick()
         waitText("Rate this race")
         tab("Community").assertIsSelected()
@@ -168,7 +169,7 @@ class CommunityNavigationTest {
         ui.onNodeWithText("Rate this race").performClick()
         waitText("Continue with Google")
         ui.onNodeWithText("Continue browsing").performScrollTo().performClick()
-        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Discuss the race strategy and the final laps."))
+        ui.onNode(verticalList).performScrollToNode(hasText("Discuss the race strategy and the final laps."))
         waitText("Fixture comment 44: the race pace was decisive.")
         capture("unified-community-race")
         ui.onAllNodesWithContentDescription("Review options").onFirst().performClick()

@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sana.racedash.data.Result
 import kotlinx.coroutines.flow.first
@@ -97,30 +99,13 @@ class ReadyFor2027NavigationTest {
             ui.onAllNodesWithText("Races").onLast().performClick()
             waitText("2027 Season")
             waitText("Cancelled", substring = true)
+            waitText("0 / 2 rounds complete")
             CommunityNavigationTest.captureScreen("live-2027-calendar")
+            ui.onNodeWithText("Upcoming").performClick()
+            ui.onNodeWithText("Cancelled", substring = true).assertDoesNotExist()
         } finally {
             ready.delete()
         }
-    }
-
-    @Test fun rendersHistoricalGapAndPenaltyCards() {
-        val race = arguments.getString("archiveRace")
-        assumeTrue(race != null)
-        ui.runOnIdle {
-            val activity = ui.activity
-            activity.startActivity(Intent(activity, MainActivity::class.java).apply {
-                action = Intent.ACTION_VIEW
-                data = Uri.parse("racedash://race/$race")
-                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            })
-        }
-        waitText("Historical results")
-        ui.onNodeWithText("Telemetry").performClick()
-        waitText("Gap to leader")
-        CommunityNavigationTest.captureScreen("$race-gap-to-leader")
-        ui.onNodeWithText("Timeline").performClick()
-        waitText("Penalties and track limits")
-        CommunityNavigationTest.captureScreen("$race-penalty-digest")
     }
 
     @Test fun archiveRoundUsesSharedTelemetryParser() {
@@ -134,6 +119,36 @@ class ReadyFor2027NavigationTest {
             assertTrue(telemetry.gapToLeader.isNotEmpty())
             assertTrue(telemetry.qualifying?.speedTraces.orEmpty().all { it.points.size <= 300 })
             assertTrue(telemetry.practicePace?.drivers.orEmpty().all { it.laps >= 6 })
+        }
+    }
+}
+
+class ArchiveAnalyticsNavigationTest {
+    @get:Rule val ui = createEmptyComposeRule()
+
+    private fun waitText(text: String) {
+        ui.waitUntil(25_000) {
+            ui.onAllNodesWithText(text, ignoreCase = true, substring = true)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+    }
+
+    @Test fun rendersHistoricalGapAndPenaltyCards() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val race = InstrumentationRegistry.getArguments().getString("archiveRace")
+        assumeTrue(race != null)
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = Uri.parse("racedash://race/$race")
+        }
+        ActivityScenario.launch<MainActivity>(intent).use {
+            waitText("Historical results")
+            ui.onNodeWithText("Telemetry").performClick()
+            waitText("Gap to leader")
+            CommunityNavigationTest.captureScreen("$race-gap-to-leader")
+            ui.onNodeWithText("Timeline").performClick()
+            waitText("Penalties and track limits")
+            CommunityNavigationTest.captureScreen("$race-penalty-digest")
         }
     }
 }

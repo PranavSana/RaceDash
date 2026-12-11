@@ -96,11 +96,13 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
     val activeYear = viewModel.raceCatalog.activeSeason
     val catalog = remember(activeYear) { if (activeYear == 2026) get2026Drivers().associateBy { it.code } else emptyMap() }
     val resultsHeld = com.sana.racedash.community.LocalTracking.current?.heldRaceId != null
+    val scheduledRounds = races.count { it.status != SessionStatus.CANCELLED }
+    val completedRounds = races.count { it.status == SessionStatus.COMPLETED }
     var sharing by remember { mutableStateOf<Driver?>(null) }
     var sharingChampionship by remember { mutableStateOf(false) }
     val championshipCard = remember(live, races, activeYear, resultsHeld) {
         if (resultsHeld) null else com.sana.racedash.ui.share.driversChampionshipShareData(
-            activeYear, live, races.count { it.status == SessionStatus.COMPLETED }, races.size)
+            activeYear, live, completedRounds, scheduledRounds)
     }
     fun identity(standing: DashboardStanding): Driver {
         val profile = profiles[standing.driverCode]
@@ -126,7 +128,7 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
             return@Column
         }
         androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), modifier = Modifier.fillMaxSize()) {
-            item { RDLabel("After round ${races.count { it.status == SessionStatus.COMPLETED }} of ${races.size}"); RDDisplay("Standings", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
+            item { RDLabel("After round $completedRounds of $scheduledRounds"); RDDisplay("Standings", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
             item {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f

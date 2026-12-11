@@ -125,11 +125,12 @@ internal fun RacesSeasonContent(
                 val races = state.data.races
                 if (races.isEmpty()) item(key = "calendar-empty", contentType = "calendar-state") { CalendarState("Calendar not published", "No races are available for this season.", retryCalendar) }
                 else {
-                    val done = races.count { it.completed }
+                    val eligible = races.filter { it.currentRace?.status != SessionStatus.CANCELLED }
+                    val done = eligible.count { it.completed }
                     val currentRaces = races.mapNotNull { it.currentRace }
                     val nextId = if (currentRaces.isEmpty()) null else nextHomeRace(currentRaces, LocalDateTime.now())?.id
                     val visible = races.filter { race ->
-                        (filter == 0 || if (filter == 1) !race.completed else race.completed) &&
+                        (filter == 0 || if (filter == 1) !race.completed && race.currentRace?.status != SessionStatus.CANCELLED else race.completed) &&
                             (circuitType.isEmpty() || race.circuit.type == circuitType) &&
                             (!wetOnly || (race.round in wetRounds && tracking?.obscured(race.id, protectUnknown = false) != true))
                     }
@@ -145,9 +146,9 @@ internal fun RacesSeasonContent(
                             }
                             Text("RACE CALENDAR", Modifier.padding(top = if (championship != null) 16.dp else 0.dp).semantics { heading() },
                                 color = RD.ink, style = MaterialTheme.typography.titleLarge)
-                            Caption("$done / ${races.size} rounds complete", Modifier.padding(top = 5.dp))
+                            Caption("$done / ${eligible.size} rounds complete", Modifier.padding(top = 5.dp))
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                races.forEach { race ->
+                                eligible.forEach { race ->
                                     Box(Modifier.weight(1f).height(4.dp).background(when {
                                         race.completed -> RD.ink
                                         nextId != null && race.currentRace?.id == nextId -> RD.Red
