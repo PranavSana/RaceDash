@@ -191,4 +191,24 @@ class ProfileRepositoryTest {
         assertThrows(IllegalArgumentException::class.java) { parseCareerSnapshot(data, 2023, resolver) }
         Unit
     }
+    @Test fun finalCorrectionIsOptionalSharedAndNeverReplacesFullHistoryWithThinData() = runBlocking {
+        var requests = 0
+        val repo = ProfileRepository(::asset, { year, _, resolver ->
+            requests++
+            val data = JSONObject(asset("historical/modern_careers.json")).getJSONArray("seasons")
+                .getJSONObject(3)
+            data.getJSONArray("drivers").getJSONObject(0).put("points", "443.0")
+            val full = parseCareerSnapshot(data, year, resolver)
+            if (requests == 1) full else full.copy(drivers = emptyMap())
+        }, checkCorrections = true)
+        val id = "modern-andrea-kimi-antonelli"
+        val initial = repo.profile(ProfileKind.DRIVER, id).toList()
+        assertEquals(listOf("442", "443"), initial.map { it.seasons.last().points })
+        assertEquals("443", repo.profile(ProfileKind.DRIVER, id).toList().single().seasons.last().points)
+        assertEquals(1, requests)
+        val retried = repo.profile(ProfileKind.DRIVER, id, refresh = true).toList().single()
+        assertEquals("443", retried.seasons.last().points)
+        assertNull(retried.message)
+        assertTrue(retried.complete)
+    }
 }

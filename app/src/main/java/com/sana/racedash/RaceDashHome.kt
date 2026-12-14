@@ -80,8 +80,8 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     val alternate = choice == mode
     BackHandler(enabled = alternate) { choice = null }
     // Never open an active-season race detail with a provisional next-year round ID.
+    val preview = if (upcoming || seasonComplete) viewModel.seasonPreview.collectAsStateWithLifecycle().value else null
     if ((upcoming || seasonComplete) && upcoming != alternate) {
-        val preview by viewModel.seasonPreview.collectAsStateWithLifecycle()
         Column(Modifier.fillMaxSize()) {
             RDTopBar("${year + 1} season", onBack = if (alternate) ({ choice = null }) else null)
             UpcomingSeasonHome(year + 1, preview?.takeIf { it.year == year + 1 }, local, online) {

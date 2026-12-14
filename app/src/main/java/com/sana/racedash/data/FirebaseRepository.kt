@@ -598,7 +598,7 @@ class FirebaseRepository private constructor(
 
     /** One completed season for the whole grid. The season pointer never changes the path mid-read. */
     internal suspend fun career(year: Int): Map<*, *> {
-        require(year in FALLBACK_SEASON until activeYear)
+        require(year in FALLBACK_SEASON..activeYear)
         return requireNotNull(seasonRoot(year).child("careers").get().await().value as? Map<*, *>)
     }
 

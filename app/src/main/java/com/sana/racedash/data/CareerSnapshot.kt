@@ -60,7 +60,7 @@ internal fun ModernCareerSeason.preserves(previous: ModernCareerSeason): Boolean
     fun retained(old: Map<String, CareerSeason>, fresh: Map<String, CareerSeason>) = old.all { (id, before) ->
         val after = fresh[id] ?: return@all false
         (before.wins == null || after.wins != null) && (before.podiums == null || after.podiums != null) &&
-            (before.entries == null || after.entries != null) &&
+            (before.entries == null || (after.entries ?: -1) >= before.entries) &&
             (before.qualifyingFirsts == null || after.qualifyingFirsts != null)
     }
     return retained(previous.drivers, drivers) && retained(previous.constructors, constructors)

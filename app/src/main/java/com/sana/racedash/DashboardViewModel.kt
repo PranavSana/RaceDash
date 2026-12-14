@@ -90,7 +90,7 @@ class DashboardViewModel(
             appContext.assets.open("season_preview.json").bufferedReader().use {
                 parseSeasonPreview(org.json.JSONObject(it.readText()))
             }
-        }.getOrNull()
+        }.onFailure { android.util.Log.w("RaceDash", "Bundled season preview unavailable", it) }.getOrNull()
         emit(bundled)
         repository.seasonPreview().collect { state ->
             (state as? Result.Success)?.data?.let { emit(it) }

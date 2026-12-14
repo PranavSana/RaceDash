@@ -22,6 +22,10 @@ function request(path, { method = "GET", value, token } = {}) {
 }
 
 test("public RTDB paths, archive boundaries and denied client writes", async () => {
+    // This isolated namespace does not inherit the demo project's rules.
+    const rules = require("../../database.rules.json")
+    const installed = await request(".settings/rules", { method: "PUT", token: "owner", value: rules })
+    assert.equal(installed.status, 200)
     const setup = await request("", { method: "PUT", token: "owner", value: {
         meta: { activeSeason: { year: 2027 } },
         season_2026: { live_data: { calendar: [{ round: 1 }] }, bff_meta: { final: true, roundMap: { 1: 1 } } },
@@ -40,7 +44,8 @@ test("public RTDB paths, archive boundaries and denied client writes", async () 
     assert.ok(idToken)
 
     for (const path of ["meta/activeSeason", "season_2026/live_data/calendar", "season_2026/bff_meta/final",
-        "season_2027/live_data", "archive/2024/telemetryByRound/1", "archive/2024/wetRaces"]) {
+        "season_2027/live_data", "season_2026/live_data/careers", "season_2026/live_data/seasonPreview",
+        "archive/2024/telemetryByRound/1", "archive/2024/wetRaces"]) {
         assert.equal((await request(path)).status, 200, path)
         for (const token of [undefined, idToken]) {
             assert.equal((await request(path, { method: "PUT", value: "tampered", token })).status, 401, `${path} (${token ? "signed in" : "guest"})`)

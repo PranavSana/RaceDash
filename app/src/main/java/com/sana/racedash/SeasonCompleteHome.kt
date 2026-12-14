@@ -1,6 +1,10 @@
 package com.sana.racedash
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +49,7 @@ private fun ChampionPoster(
     val team = getTeamColorById(champion.constructorId)
     Column(Modifier.fillMaxWidth().clip(RD.Shape).background(Night)
         .border(1.dp, Champagne.copy(.32f), RD.Shape), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(212.dp).drawBehind {
+        Box(Modifier.fillMaxWidth().height(212.dp).clipToBounds().drawBehind {
             val center = Offset(size.width / 2, size.height * .68f)
             drawRect(Brush.radialGradient(listOf(team.copy(.56f), Night), center, size.height * .95f))
             // Concentric foil rings and two mirrored sprays of laurel leaves.
@@ -71,10 +75,16 @@ private fun ChampionPoster(
                     Offset(x + (i % 5 - 2).dp.toPx(), y + (i % 6 + 2).dp.toPx()), 1.4.dp.toPx())
             }
         }, Alignment.BottomCenter) {
-            HeadshotImage(portrait, null, Modifier.size(184.dp), fallback = {
-                Text(champion.driverCode, color = Champagne, fontSize = 42.sp,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
-            })
+            if (year == 2026 && champion.driverCode == "ANT") {
+                Image(painterResource(R.drawable.champion_2026), null, Modifier.size(184.dp),
+                    contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            } else {
+                HeadshotImage(portrait, null, Modifier.size(184.dp), fallback = {
+                    Box(Modifier.size(184.dp), Alignment.Center) {
+                        Text(champion.driverCode, color = Champagne, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                    }
+                })
+            }
             Spacer(Modifier.fillMaxWidth().height(60.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Night))))
         }
         Text("$year World Champion", color = Champagne, fontSize = 13.sp, letterSpacing = 1.5.sp,

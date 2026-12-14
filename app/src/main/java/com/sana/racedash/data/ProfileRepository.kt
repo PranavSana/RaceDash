@@ -21,12 +21,13 @@ import java.math.BigDecimal
 class ProfileRepository internal constructor(
     private val readAsset: (String) -> String,
     private val loadModern: suspend (Int, Boolean, ProfileIdentityResolver) -> ModernCareerSeason,
-    private val activeSeason: () -> Int = { FirebaseRepository.FALLBACK_SEASON }
+    private val activeSeason: () -> Int = { FirebaseRepository.FALLBACK_SEASON },
+    private val checkCorrections: Boolean = false
 ) {
     constructor(context: Context, catalog: RaceCatalogRepository) : this(
         { path -> context.applicationContext.assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() } },
         { year, _, resolver -> catalog.career(year, resolver) },
-        { catalog.activeSeason }
+        { catalog.activeSeason }, checkCorrections = true
     )
 
     private val lock = Mutex()
@@ -35,6 +36,7 @@ class ProfileRepository internal constructor(
     private var resolver: ProfileIdentityResolver? = null
     private var facts: List<JSONObject>? = null
     private val modernLock = Mutex()
+    private var correctionCheckedAt: Long? = null
     private var bundled: Map<Int, ModernCareerSeason>? = null
     @Volatile private var modern = emptyMap<Int, ModernCareerSeason>()
 
@@ -96,6 +98,10 @@ class ProfileRepository internal constructor(
         val archived = legacy?.getJSONArray("seasons")?.objects()?.map { it.season() }.orEmpty()
         val current = liveIdentity?.takeIf { it.id == id }
         val records = archive.toMutableMap()
+        val lastBundle = archive.values.maxByOrNull { it.year }?.takeIf {
+            checkCorrections && it.year >= FirebaseRepository.FALLBACK_SEASON
+        }
+        lastBundle?.let { modern[it.year]?.let { corrected -> records[it.year] = corrected } }
         val firstRemote = (archive.keys.maxOrNull() ?: (OPENF1_FIRST_SEASON - 1)) + 1
         // The static identity file ends in 2025. Discover subsequent participation from the actual grids.
         val years = (firstRemote until year).reversed()
@@ -119,8 +125,17 @@ class ProfileRepository internal constructor(
         val pending = years.filter { refresh || it !in records }
         val initial = state(pending.isNotEmpty())
         if (initial != null) emit(initial)
+        // A stewards' decision can revise a final classification after an app release.
+        // The offline profile has already rendered. A missing optional revision is silent.
+        if (lastBundle != null) {
+            val correction = fetchSnapshot(lastBundle.year, refresh, lastBundle)
+            if (correction != null && correction != records[lastBundle.year]) {
+                records[lastBundle.year] = correction
+                state(pending.isNotEmpty())?.let { emit(it) }
+            }
+        }
         if (pending.isEmpty()) {
-            requireNotNull(initial) { "Profile not found" }
+            requireNotNull(initial ?: state(false)) { "Profile not found" }
             return@flow
         }
         val refreshed = withTimeoutOrNull(12_000L) {
@@ -135,14 +150,22 @@ class ProfileRepository internal constructor(
         emit(requireNotNull(state(false, message)) { "Profile not found" })
     }.flowOn(Dispatchers.IO)
 
-    private suspend fun fetchSnapshot(year: Int, refresh: Boolean): ModernCareerSeason? = try {
+    private suspend fun fetchSnapshot(
+        year: Int, refresh: Boolean, baseline: ModernCareerSeason? = null
+    ): ModernCareerSeason? = try {
         withTimeoutOrNull(5_000L) {
             modernLock.withLock {
                 val cached = modern[year]
-                if (!refresh && cached != null) return@withLock cached
+                if (baseline != null) {
+                    val now = System.nanoTime()
+                    val last = correctionCheckedAt
+                    if (!refresh && last != null && now - last < 3_600_000_000_000L) return@withLock cached
+                    correctionCheckedAt = now
+                } else if (!refresh && cached != null) return@withLock cached
                 loadModern(year, refresh, resolver!!).also {
                     require(it.year == year && it.message == null)
-                    if (cached != null) require(it.preserves(cached))
+                    val previous = cached ?: baseline
+                    if (previous != null) require(it.preserves(previous))
                     modern = modern + (year to it)
                 }
             }

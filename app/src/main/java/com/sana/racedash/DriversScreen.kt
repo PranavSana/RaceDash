@@ -105,6 +105,16 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
         if (resultsHeld) null else com.sana.racedash.ui.share.driversChampionshipShareData(
             activeYear, live, completedRounds, scheduledRounds)
     }
+    // Resolve the offline portrait by name, never by a number or an acronym from another grid.
+    val portraits by produceState<Map<String, String>>(emptyMap(), live, activeYear) {
+        if (live.isNotEmpty()) {
+            val resolver = viewModel.careerProfiles.identityResolver()
+            value = live.mapNotNull { driver ->
+                val name = "${driver.firstName} ${driver.lastName}".trim()
+                if (name.isBlank()) null else driver.driverCode to resolver.driver(name).id
+            }.toMap()
+        } else value = emptyMap()
+    }
     fun identity(standing: DashboardStanding): Driver {
         val profile = profiles[standing.driverCode]
         val fallback = catalog[standing.driverCode]
@@ -148,7 +158,7 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         RDPortrait(profiles[standing.driverCode]?.headshots.orEmpty(), standing.driverCode,
-                                            driver.teamColor, Modifier.size(56.dp))
+                                            driver.teamColor, Modifier.size(56.dp), canonicalId = portraits[standing.driverCode])
                                         Column(Modifier.weight(1f)) {
                                             Text("P${standing.position} · ${standing.lastName}", color = RD.ink,
                                                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -166,7 +176,7 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
                                 Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     if (compact) StatusPill("P${d.position}", highlighted = d.position == 1)
                                     Box {
-                                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, driver.teamColor, Modifier.fillMaxWidth().height(if (d.position == 1) 122.dp else 102.dp))
+                                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, driver.teamColor, Modifier.fillMaxWidth().height(if (d.position == 1) 122.dp else 102.dp), canonicalId = portraits[d.driverCode])
                                         if (!compact) StatusPill("P${d.position}", highlighted = d.position == 1, modifier = Modifier.padding(4.dp))
                                     }
                                     Text(d.lastName, fontSize = 13.sp, color = RD.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -185,7 +195,7 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
                 RDCard(Modifier.fillMaxWidth().combinedClickable(onClick = rememberHapticClick { onDriverClick(driver) }, onLongClick = { sharing = driver })) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${d.position}", color = RD.tertiary, fontSize = 13.sp, modifier = Modifier.width(22.dp))
-                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, driver.teamColor, Modifier.padding(start = 12.dp).size(42.dp))
+                        RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, driver.teamColor, Modifier.padding(start = 12.dp).size(42.dp), canonicalId = portraits[d.driverCode])
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text("${d.firstName} ${d.lastName}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             TeamCaption(d.constructorName, driver.teamColor)

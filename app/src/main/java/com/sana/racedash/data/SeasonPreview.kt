@@ -2,6 +2,7 @@ package com.sana.racedash.data
 
 import org.json.JSONObject
 import java.time.Instant
+import java.time.OffsetDateTime
 
 internal data class PreviewSession(val name: String, val start: Instant)
 
@@ -27,10 +28,10 @@ internal fun parseSeasonPreview(json: JSONObject): SeasonPreview {
         PreviewEvent(
             row.getInt("key"), row.getString("name"), row.getBoolean("testing"),
             row.optString("circuit"), row.optString("country"), parseGmtOffsetSeconds(row.optString("offset"))?.takeIf { it in -64800..64800 },
-            Instant.parse(row.getString("start")),
+            OffsetDateTime.parse(row.getString("start")).toInstant(),
             List(sessions?.length() ?: 0) { index ->
                 val session = requireNotNull(sessions).getJSONObject(index)
-                PreviewSession(session.getString("name"), Instant.parse(session.getString("start")))
+                PreviewSession(session.getString("name"), OffsetDateTime.parse(session.getString("start")).toInstant())
             }.sortedBy { it.start }
         )
     }.sortedBy { it.start }
