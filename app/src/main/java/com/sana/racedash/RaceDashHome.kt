@@ -128,10 +128,14 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
                     { choice = if (alternate) null else mode },
                     onAwards, onRecap?.takeIf { tracking?.account?.uid != null })
             } else {
-                if (testing.isNotEmpty() && eligible.none { it.status == SessionStatus.COMPLETED }) item(key = "testing") {
-                    TestingHome(testing, race)
+                // Keep late testing updates inside the first visible item. Inserting a new
+                // keyed item above the hero leaves it scrolled out of view on reconnect.
+                item(key = "hero") {
+                    if (testing.isNotEmpty() && eligible.none { it.status == SessionStatus.COMPLETED }) {
+                        TestingHome(testing, race)
+                    }
+                    HomeHero(race, resultsHeld = held != null)
                 }
-                item(key = "hero") { HomeHero(race, resultsHeld = held != null) }
                 item(key = "countdown") { HomeCountdown(race, local, onRace) }
             }
             if (held != null || holdTarget != null && settings?.offerSpoilerHold == true) item(key = "spoiler-hold") {
