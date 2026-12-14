@@ -61,6 +61,16 @@ class CareerProfileLayoutTest {
         ui.onNodeWithText("DID YOU KNOW?").assertDoesNotExist()
     }
 
+    @Test fun partialHistoryKeepsKnownTotalsAndIdentifiesTheirCoverage() {
+        val record = profile().copy(seasons = listOf(
+            CareerSeason(2000, wins = 2),
+            CareerSeason(2001, wins = null, qualifyingFirsts = 5)
+        ), coverageLabel = "2000–2001")
+        content { CareerProfileScreen(record, {}) }
+        ui.onNodeWithTag("career-stat-wins").assertTextContains("2").assertTextContains("Wins · 1/2 seasons")
+        ui.onNodeWithTag("career-stat-qualifying").assertTextContains("5").assertTextContains("Qualifying P1s · 1/2 seasons")
+    }
+
     @Test fun incompleteCoverageStaysVisibleAndCurrentSlotsOnlyShowForActiveProfiles() {
         val state = mutableStateOf(profile().copy(complete = false, active = true, message = "Recent seasons are offline."))
         var retries = 0

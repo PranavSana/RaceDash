@@ -281,7 +281,7 @@ class BundledArchiveTests(unittest.TestCase):
         manifest = json.loads((self.assets / "seasons.json").read_text(encoding="utf-8"))
         self.assertEqual(1, manifest["schemaVersion"])
         self.assertEqual(list(range(1950, 2023)), manifest["seasons"])
-        self.assertEqual(set(["seasons.json", "driver_careers.json", "constructor_careers.json"] + [f"{year}.json" for year in range(1950, 2023)]), {p.name for p in self.assets.glob("*.json")})
+        self.assertEqual(set(["seasons.json", "driver_careers.json", "constructor_careers.json", "modern_careers.json"] + [f"{year}.json" for year in range(1950, 2023)]), {p.name for p in self.assets.glob("*.json")})
         self.assertEqual(list(generator.RESULT_FIELDS), manifest["resultFields"])
         ids, pairs, source_ids, result_ids = set(), set(), set(), set()
         race_count = result_count = driver_standings_count = constructor_standings_count = 0

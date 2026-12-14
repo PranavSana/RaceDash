@@ -10,7 +10,7 @@ class ProfileIdentityResolver(drivers: List<ProfileIdentity>, constructors: List
     fun driver(name: String): ProfileIdentity {
         require(name.isNotBlank()) { "Driver identity requires a full name" }
         val key = driverKey(name)
-        return driverNames[key] ?: ProfileIdentity("modern-${driverName(name).replace(' ', '-')}", name.trim())
+        return driverNames[key] ?: ProfileIdentity("modern-${driverName(name).replace(' ', '-')}", driverDisplayName(name))
     }
     fun constructor(name: String): ProfileIdentity {
         require(name.isNotBlank()) { "Constructor identity requires a name" }
@@ -18,16 +18,24 @@ class ProfileIdentityResolver(drivers: List<ProfileIdentity>, constructors: List
         val ref = constructorAliases[key]
         return constructorNames[profileKey(ref ?: name)] ?: ProfileIdentity(ref ?: normalizedProfileName(name).replace(' ', '_'), name.trim())
     }
-    private fun driverKey(name: String) = profileKey(driverName(name))
+    private fun driverKey(name: String) = driverName(name).replace(" ", "")
     private fun driverName(name: String): String = when (profileKey(name)) {
         "alexalbon" -> "alexander albon"
         "kimiantonelli", "andreakimiantonelli" -> "andrea kimi antonelli"
         "olliebearman" -> "oliver bearman"
         "zhouguanyu", "guanyuzhou" -> "guanyu zhou"
-        else -> normalizedProfileName(name)
+        else -> normalizedProfileName(name).takeIf { it.isNotEmpty() && it.length <= 57 }
+            ?: java.util.UUID.nameUUIDFromBytes(name.trim().lowercase(Locale.ROOT).toByteArray()).toString()
     }
     private companion object {
         val constructorAliases = mapOf(
+            "visacashappracingbullsformulaoneteam" to "rb", "audirevolutf1team" to "audi",
+            "bwtalpineformulaoneteam" to "alpine", "mclarenmastercardf1team" to "mclaren",
+            "astonmartinaramcoformulaoneteam" to "aston_martin", "cadillacformula1team" to "cadillac",
+            "mercedesamgpetronasformulaoneteam" to "mercedes", "atlassianwilliamsf1team" to "williams",
+            "scuderiaferrarihp" to "ferrari",
+            "oracleredbullracing" to "red_bull", "visacashappracingbulls" to "rb",
+            "bwtalpinef1team" to "alpine", "tgrhaasf1team" to "haas",
             "redbullracing" to "red_bull", "redbull" to "red_bull", "mclarenf1team" to "mclaren",
             "haasf1team" to "haas", "haas" to "haas", "alfaromeo" to "alfa",
             "kicksauber" to "sauber", "stakef1teamkicksauber" to "sauber", "stakef1team" to "sauber",
@@ -40,3 +48,11 @@ class ProfileIdentityResolver(drivers: List<ProfileIdentity>, constructors: List
 internal fun normalizedProfileName(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFD)
     .replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
 internal fun profileKey(name: String) = normalizedProfileName(name).replace(" ", "")
+
+
+// OpenF1 sometimes omits diacritics. Display corrections do not create or authorize identities.
+internal fun driverDisplayName(raw: String): String = when (profileKey(raw)) {
+    "rafaelcamara" -> "Rafael Câmara"
+    "ryohirakawa" -> "Ryo Hirakawa"
+    else -> raw.trim()
+}

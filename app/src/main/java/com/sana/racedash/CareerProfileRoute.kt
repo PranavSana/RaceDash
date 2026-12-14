@@ -16,7 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 
 internal object ProfileRoutes {
     const val DRIVER = "profile_driver/{id}"
@@ -28,6 +30,7 @@ internal object ProfileRoutes {
 private data class CareerRouteData(val profile: CareerProfile, val currentTeam: Team?)
 
 /** Collect only while this destination is visible; BFF updates enrich the same career identity. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Composable
 internal fun CareerProfileRoute(
     kind: ProfileKind,
@@ -44,27 +47,34 @@ internal fun CareerProfileRoute(
         return
     }
     val repository = viewModel.careerProfiles
-    val activeYear = viewModel.raceCatalog.activeSeason
-    val grid by viewModel.driverProfiles.collectAsStateWithLifecycle()
-    val publishedTeams by viewModel.constructorStandings.collectAsStateWithLifecycle()
+    val activeYear = viewModel.raceCatalog.seasonUpdates?.collectAsStateWithLifecycle()?.value
+        ?: viewModel.raceCatalog.activeSeason
     var retry by remember(id, kind) { mutableIntStateOf(0) }
-    val profiles = remember(repository, id, kind, retry, activeYear, grid, publishedTeams) {
-        val records = kotlinx.coroutines.flow.flow {
-            val liveIdentity = if (kind == ProfileKind.DRIVER) grid.values.filter { it.fullName.isNotBlank() }
-                .map { repository.resolveDriver(it.fullName).copy(code = it.code) }.firstOrNull { it.id == id }
-            else (publishedTeams.map { it.teamName } + grid.values.map { it.teamName }).filter { it.isNotBlank() }
-                .distinct().map { repository.resolveConstructor(it) }.firstOrNull { it.id == id }
-            emitAll(repository.profile(kind, id, retry > 0, liveIdentity))
+    val profiles = remember(repository, id, kind, retry, activeYear) {
+        val grid = viewModel.driverProfiles
+        val records = combine(viewModel.driverStandings, viewModel.constructorStandings, grid,
+            viewModel.resultsByRound) { drivers, teams, images, results ->
+            repository.identityResolver().liveProfile(kind, id, drivers, teams.map { it.teamName },
+                images.values, results.values)
+        }.distinctUntilChanged().flatMapLatest { liveIdentity ->
+            // Keep listening for late roster/standings data even after a cold deep link misses.
+            repository.profile(kind, id, retry > 0, liveIdentity)
+                .map<CareerProfile, Result<CareerProfile>> { Result.Success(it) }
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    emit(Result.Error("Career history is unavailable. Try again."))
+                }
         }
         combine(records, viewModel.driverStandings,
             viewModel.constructorStandings, viewModel.enrichedRaces, viewModel.resultsByRound
         ) { profile, drivers, constructors, races, results ->
-            val current = repository.withCurrent(profile, drivers, constructors, races, results)
+            if (profile !is Result.Success) return@combine Result.Error("Career history is unavailable. Try again.")
+            val current = repository.withCurrent(profile.data, drivers, constructors, races, results)
             val team = if (kind == ProfileKind.CONSTRUCTOR && current.active) {
                 val name = current.identity.name
                 val brand = ConstructorBrand.resolve(name)
-                val roster = grid.values.filter { ConstructorBrand.resolve(it.teamName).id == brand.id }.map { it.fullName }
-                val fallback = get2026Teams().firstOrNull { activeYear == 2026 && it.id == brand.id }
+                val roster = grid.value.values.filter { ConstructorBrand.resolve(it.teamName).id == brand.id }.map { it.fullName }
+                val fallback = get2026Teams().firstOrNull { activeYear == 2026 && ConstructorBrand.resolve(it.id).id == brand.id }
                 fallback?.copy(drivers = roster.ifEmpty { fallback.drivers })
                     ?: Team(brand.id, name, name, "", "", brand.color, brand.color, "", "", roster, "")
             } else null
@@ -97,7 +107,7 @@ internal fun CareerProfileRoute(
                     val constructors by viewModel.constructorStandings.collectAsStateWithLifecycle()
                     val drivers by viewModel.driverStandings.collectAsStateWithLifecycle()
                     val images by viewModel.driverProfiles.collectAsStateWithLifecycle()
-                    TeamDetailScreen(team = current.data.currentTeam, races = races, constructorStandings = constructors,
+                    TeamDetailScreen(team = current.data.currentTeam, activeYear = activeYear, races = races, constructorStandings = constructors,
                         driverStandings = drivers, resultsByRound = results, profiles = images,
                         onDriverClick = onCurrentDriver, onBack = onBack, career = career, onRetry = retryProfile,
                         onCareerDriver = onDriver, onCareerConstructor = onConstructor, onShare = share)
@@ -113,18 +123,22 @@ internal fun CareerProfileRoute(
 internal fun ResolveCareerProfileRoute(
     kind: ProfileKind,
     value: String,
-    repository: ProfileRepository,
+    viewModel: DashboardViewModel,
     onBack: () -> Unit,
     onResolved: (String) -> Unit
 ) {
     var retry by remember(kind, value) { mutableIntStateOf(0) }
     var error by remember(kind, value) { mutableStateOf<String?>(null) }
-    LaunchedEffect(kind, value, retry) {
+    val repository = viewModel.careerProfiles
+    val standings by viewModel.driverStandings.collectAsStateWithLifecycle()
+    val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
+    val name = if (kind == ProfileKind.DRIVER) driverRouteName(value, viewModel.raceCatalog.activeSeason, standings, profiles) else value
+    LaunchedEffect(kind, name, retry) {
         error = null
         try {
             val identity = if (kind == ProfileKind.DRIVER) {
-                val driver = get2026Drivers().firstOrNull { it.code.equals(value, true) }
-                repository.resolveDriver(driver?.let { "${it.firstName} ${it.lastName}" } ?: value)
+                require(name != value || value.length != 3)
+                repository.resolveDriver(name)
             } else repository.resolveConstructor(value)
             onResolved(identity.id)
         } catch (failure: Exception) {

@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException.Code
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
@@ -39,8 +40,8 @@ internal class CommunityTrackingRepository(
         check(signedInUid() == uid)
         val account = account(uid)
         val queue = account.collection("watchLater").get(Source.CACHE).await()
-        if (queue.isEmpty) return null
         val viewings = account.collection("viewings").get(Source.CACHE).await()
+        if (queue.isEmpty && viewings.isEmpty) return null
         return TrackingSnapshot(
             viewings.documents.mapNotNull(::viewing),
             queuedRows(queue),
@@ -133,7 +134,7 @@ internal class CommunityTrackingRepository(
     private fun <T : Any> track(query: Query, parse: (DocumentSnapshot) -> T?) = callbackFlow<CommunityLoad<LocalRows<T>>> {
         trySend(CommunityLoad.Loading)
         val listener = query.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
-            if (error != null) trySend(CommunityLoad.Failed("Couldn’t load your race history. Reconnect and try again."))
+            if (error != null) trySend(CommunityLoad.Failed(trackingReadError(error.code)))
             else if (snapshot != null) trySend(CommunityLoad.Ready(
                 LocalRows(snapshot.documents.mapNotNull(parse), snapshot.metadata.hasPendingWrites()),
                 snapshot.metadata.isFromCache
@@ -143,12 +144,19 @@ internal class CommunityTrackingRepository(
     }
 
     private fun viewing(doc: DocumentSnapshot): Viewing? {
-        val raceId = doc.getString("raceId")?.takeIf { RaceIdentity.parse(it) != null } ?: return null
+        val raceId = (doc.get("raceId") as? String)?.takeIf { RaceIdentity.parse(it) != null } ?: return null
         val date = runCatching { LocalDate.parse(doc.getString("watchedOn")) }.getOrNull() ?: return null
-        return Viewing(doc.id, raceId, date, ViewingMode.entries.firstOrNull { it.value == doc.getString("mode") },
-            doc.getString("note").orEmpty(), doc.millis("createdAt"))
+        return Viewing(doc.id, raceId, date, ViewingMode.entries.firstOrNull { it.value == (doc.get("mode") as? String) },
+            (doc.get("note") as? String).orEmpty(), doc.millis("createdAt"))
     }
 
     private fun DocumentSnapshot.millis(field: String) =
-        getTimestamp(field, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0
+        (get(field, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) as? com.google.firebase.Timestamp)?.toDate()?.time ?: 0
+}
+
+internal fun trackingReadError(code: Code): String = when (code) {
+    Code.PERMISSION_DENIED -> "The server denied access to Diary and Watch later for this account. Try again later."
+    Code.UNAUTHENTICATED -> "Sign in again to load Diary and Watch later."
+    Code.UNAVAILABLE, Code.DEADLINE_EXCEEDED -> "Can’t reach Diary and Watch later. Check your connection and try again."
+    else -> "Couldn’t load Diary and Watch later. Try again later."
 }

@@ -19,6 +19,9 @@ class RaceCatalogRepository(private val context: Context) {
     val historical = HistoricalRepository(context.applicationContext) { activeSeason }
     private val live get() = (context.applicationContext as? com.sana.racedash.RaceDashApplication)?.raceData
     val activeSeason get() = live?.activeYear ?: FirebaseRepository.FALLBACK_SEASON
+    internal suspend fun career(year: Int, resolver: ProfileIdentityResolver) =
+        parseCareerSnapshot(JSONObject(checkNotNull(live).career(year)), year, resolver)
+
     private val circuits by lazy { CircuitIdentities.load(assets) }
     val seasonUpdates get() = live?.season
     private var index: JSONObject? = null

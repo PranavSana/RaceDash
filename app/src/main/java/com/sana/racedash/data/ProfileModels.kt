@@ -15,7 +15,8 @@ data class ProfileFact(val id: String, val title: String, val text: String, val 
 data class CareerProfile(
     val kind: ProfileKind, val identity: ProfileIdentity, val seasons: List<CareerSeason>,
     val facts: List<ProfileFact> = emptyList(), val coverageLabel: String,
-    val complete: Boolean, val loading: Boolean = false, val message: String? = null, val active: Boolean = false
+    val complete: Boolean, val loading: Boolean = false, val message: String? = null, val active: Boolean = false,
+    val retryable: Boolean = true
 ) {
     val championships get() = seasons.count { it.completed && it.position == 1 && (kind == ProfileKind.DRIVER || it.year >= 1958) }
     val bestChampionshipPosition get() = seasons.filter { it.completed && (kind == ProfileKind.DRIVER || it.year >= 1958) }.mapNotNull { it.position }.minOrNull()

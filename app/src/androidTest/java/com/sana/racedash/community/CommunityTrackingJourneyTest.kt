@@ -22,6 +22,8 @@ import com.sana.racedash.ThemeMode
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
+import com.google.firebase.firestore.FirebaseFirestoreException.Code
+import com.sana.racedash.data.trackingReadError
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -80,6 +82,31 @@ class CommunityTrackingJourneyTest {
     private fun capture(name: String) {
         val options = InstrumentationRegistry.getArguments()
         CommunityNavigationTest.captureScreen(name, options.getString("visual") == "true" || options.getString("trackingVisual") == "true")
+    }
+
+    @Test fun diaryDistinguishesDeniedAccessFromConnectivityAndExpiredSessions() {
+        assertTrue(trackingReadError(Code.PERMISSION_DENIED).contains("denied"))
+        assertTrue(trackingReadError(Code.UNAUTHENTICATED).contains("Sign in"))
+        assertTrue(trackingReadError(Code.UNAVAILABLE).contains("connection"))
+    }
+
+    @Test fun emptyOfflineDiaryOffersRetryAndRecoversOnReconnect() {
+        runBlocking {
+            withTimeout(15_000) {
+                store.disableNetwork().await()
+                auth.createUserWithEmailAndPassword("diary-offline-${System.nanoTime()}@example.test",
+                    "demo-test-password").await()
+            }
+        }
+        select("Community")
+        select("Diary")
+        waitFor("Waiting for Diary and Watch later. Check your connection or try again.")
+        text("No viewings yet").assertDoesNotExist()
+        capture("diary-waiting")
+        text("Try again").performClick()
+        runBlocking { withTimeout(15_000) { store.enableNetwork().await() } }
+        waitFor("No viewings yet")
+        capture("diary-recovered")
     }
 
     @Test fun rewindStopsAtTheLastWatchedRoundAndRespectsAnEarlierHold() {

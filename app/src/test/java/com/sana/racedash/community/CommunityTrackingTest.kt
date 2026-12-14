@@ -15,6 +15,36 @@ class CommunityTrackingTest {
     private val live = Viewing("live", "2024-01-gp", first, ViewingMode.LIVE, "")
     private val attended = Viewing("attended", "2024-02-gp", first.plusMonths(1), ViewingMode.ATTENDED, "")
 
+    @Test fun diaryRetryPreservesHistoryAndShieldUntilTheServerConfirmsEmpty() {
+        val saved = TrackingSnapshot(listOf(live), listOf(QueuedRace(attended.raceId, 1)))
+        val existing = TrackingState(uid = "viewer", snapshot = saved)
+        val denied = existing.withRead("viewer", CommunityLoad.Failed("Denied"))
+        assertEquals("Denied", denied.readError)
+        assertSame(saved, denied.snapshot)
+        val retry = denied.withRead("viewer", CommunityLoad.Loading)
+        assertNull(retry.readError)
+        val cache = retry.withRead("viewer", CommunityLoad.Ready(TrackingSnapshot(fromCache = true)))
+        assertSame(saved, cache.snapshot)
+        assertTrue(cache.obscured(attended.raceId))
+        val confirmed = cache.withRead("viewer", CommunityLoad.Ready(TrackingSnapshot()))
+        assertFalse(confirmed.obscured(attended.raceId))
+        assertTrue(confirmed.snapshot!!.viewings.isEmpty())
+    }
+
+    @Test fun staleAccountCannotSupplyDiaryOrErrorsAndLateConnectionRecovers() {
+        val empty = TrackingState(uid = "viewer")
+        val ready = CommunityLoad.Ready(TrackingSnapshot(listOf(live)))
+        assertSame(empty, empty.withRead("previous", ready))
+        assertSame(empty, empty.withRead("previous", CommunityLoad.Failed("Denied")))
+        val waiting = empty.withRead("viewer", CommunityLoad.Failed("Waiting"))
+        assertSame(waiting, waiting.withRead("viewer", CommunityLoad.Ready(TrackingSnapshot(fromCache = true))))
+        val confirmed = waiting.withRead("viewer", ready)
+        assertNull(confirmed.readError)
+        assertEquals(listOf(live), confirmed.snapshot?.diary)
+        val deleted = confirmed.withRead("viewer", CommunityLoad.Ready(TrackingSnapshot(fromCache = true, pending = true)))
+        assertTrue(deleted.snapshot!!.viewings.isEmpty())
+    }
+
     @Test fun repeatsRemainInDiaryButCountOnceInProgress() {
         val tracking = TrackingSnapshot(listOf(live, attended, replay))
         assertEquals(listOf(attended, replay, live), tracking.diary)

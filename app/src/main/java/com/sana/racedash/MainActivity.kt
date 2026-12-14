@@ -231,6 +231,7 @@ fun App(
         CommunityTrackingViewModel(dashboardViewModel.raceCatalog)
     })
     val account by accountViewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(activeSeason) { trackingViewModel.refreshYears() }
     val trackingState by trackingViewModel.state.collectAsStateWithLifecycle()
     var trackingSignIn by rememberSaveable { mutableStateOf(false) }
     val profileScope = rememberCoroutineScope()
@@ -239,8 +240,10 @@ fun App(
         profileScope.launch(Dispatchers.Main.immediate) {
             try {
                 val identity = if (kind == ProfileKind.DRIVER) {
-                    val driver = get2026Drivers().firstOrNull { it.code.equals(value, true) }
-                    dashboardViewModel.careerProfiles.resolveDriver(driver?.let { "${it.firstName} ${it.lastName}" } ?: value, canonicalId)
+                    val name = if (canonicalId != null) value else driverRouteName(value,
+                        dashboardViewModel.raceCatalog.activeSeason, dashboardViewModel.driverStandings.value,
+                        dashboardViewModel.driverProfiles.value)
+                    dashboardViewModel.careerProfiles.resolveDriver(name, canonicalId)
                 } else dashboardViewModel.careerProfiles.resolveConstructor(value, canonicalId)
                 navController.navigate(if (kind == ProfileKind.DRIVER) ProfileRoutes.driver(identity.id) else ProfileRoutes.constructor(identity.id))
             } catch (error: Exception) {
@@ -389,6 +392,10 @@ fun App(
                                 onAwards = { navController.navigate("season_awards") },
                                 discovery = discoveryViewModel, onHistoricRace = ::openCatalogRace,
                                 onRecap = { navController.navigate("community_season_recap") },
+                                onArchive = { season ->
+                                    catalogViewModel.select(season)
+                                    selectedTab = BottomTab.RACES
+                                },
                                 onRate = navController::openCommunityRating
                             )
                             BottomTab.RACES   -> RacesScreen(
@@ -400,7 +407,7 @@ fun App(
                                 discovery = discoveryViewModel, onHistoricRace = ::openCatalogRace
                             )
                             BottomTab.DRIVERS -> DriversScreen(
-                                onDriverClick = { driver -> openProfile(ProfileKind.DRIVER, driver.code) },
+                                onDriverClick = { driver -> openProfile(ProfileKind.DRIVER, "${driver.firstName} ${driver.lastName}".trim().ifBlank { driver.code }) },
                                 onHeadToHeadClick = { navController.navigate("head_to_head") },
                                 viewModel = dashboardViewModel, seasonCatalog = catalogViewModel
                             )
@@ -618,13 +625,13 @@ fun App(
         }
 
         composable("driver_detail/{driverCode}", arguments = listOf(navArgument("driverCode") { type = NavType.StringType })) { back ->
-            ResolveCareerProfileRoute(ProfileKind.DRIVER, back.arguments?.getString("driverCode").orEmpty(), dashboardViewModel.careerProfiles,
+            ResolveCareerProfileRoute(ProfileKind.DRIVER, back.arguments?.getString("driverCode").orEmpty(), dashboardViewModel,
                 onBack = { navController.popBackStack() }, onResolved = { id ->
                     navController.navigate(ProfileRoutes.driver(id)) { popUpTo(back.destination.id) { inclusive = true } }
                 })
         }
         composable("team_detail/{teamId}", arguments = listOf(navArgument("teamId") { type = NavType.StringType })) { back ->
-            ResolveCareerProfileRoute(ProfileKind.CONSTRUCTOR, back.arguments?.getString("teamId").orEmpty(), dashboardViewModel.careerProfiles,
+            ResolveCareerProfileRoute(ProfileKind.CONSTRUCTOR, back.arguments?.getString("teamId").orEmpty(), dashboardViewModel,
                 onBack = { navController.popBackStack() }, onResolved = { id ->
                     navController.navigate(ProfileRoutes.constructor(id)) { popUpTo(back.destination.id) { inclusive = true } }
                 })

@@ -1,6 +1,6 @@
 RaceDash widget portrait credits
 
-These photographs identify drivers in the RaceDash F1 widgets. Some show drivers at earlier events. Every image was cropped to frame the face and shoulders, resized to 280 × 360 pixels, converted to WebP, and stripped of embedded metadata. The cropped images are distributed under the license listed for each source.
+These photographs identify drivers in RaceDash F1 widgets and profiles. Some show drivers at earlier events. Every image was cropped to frame the face and shoulders, resized to 280 × 360 pixels, converted to WebP, and stripped of embedded metadata. The cropped images are distributed under the license listed for each source.
 
 Alexander Albon (widget_portrait_albon.webp)
 Photo by Yu Chu Chin

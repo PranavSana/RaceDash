@@ -93,7 +93,8 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
     val state by viewModel.standingsResult.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
-    val activeYear = viewModel.raceCatalog.activeSeason
+    val activeYear = viewModel.raceCatalog.seasonUpdates?.collectAsStateWithLifecycle()?.value
+        ?: viewModel.raceCatalog.activeSeason
     val catalog = remember(activeYear) { if (activeYear == 2026) get2026Drivers().associateBy { it.code } else emptyMap() }
     val resultsHeld = com.sana.racedash.community.LocalTracking.current?.heldRaceId != null
     val scheduledRounds = races.count { it.status != SessionStatus.CANCELLED }
@@ -107,9 +108,7 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
     fun identity(standing: DashboardStanding): Driver {
         val profile = profiles[standing.driverCode]
         val fallback = catalog[standing.driverCode]
-        val color = profile?.teamColour?.trim()?.removePrefix("#")?.takeIf { it.length == 6 }
-            ?.toLongOrNull(16)?.let { Color((0xFF000000 or it).toInt()) }
-            ?: com.sana.racedash.ui.theme.getTeamColorById(standing.constructorId)
+        val color = profile.teamColorOrDefault(standing.constructorName)
         return Driver(standing.driverCode, standing.firstName, standing.lastName, profile?.number ?: fallback?.number ?: 0,
             fallback?.nationality.orEmpty(), fallback?.nationalityFlag.orEmpty(), standing.constructorName, color)
     }
@@ -128,7 +127,14 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
             return@Column
         }
         androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), modifier = Modifier.fillMaxSize()) {
-            item { RDLabel("After round $completedRounds of $scheduledRounds"); RDDisplay("Standings", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
+            item {
+                RDLabel(when {
+                    scheduledRounds == 0 -> "$activeYear season"
+                    completedRounds == scheduledRounds -> "$activeYear · Final classification"
+                    else -> "$activeYear · After round $completedRounds of $scheduledRounds"
+                })
+                RDDisplay("Standings", Modifier.padding(top = 10.dp, bottom = 18.dp))
+            }
             item {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
@@ -182,11 +188,12 @@ fun DriversScreen(onDriverClick: (Driver) -> Unit, onHeadToHeadClick: () -> Unit
                         RDPortrait(profiles[d.driverCode]?.headshots.orEmpty(), d.driverCode, driver.teamColor, Modifier.padding(start = 12.dp).size(42.dp))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text("${d.firstName} ${d.lastName}", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Caption("▪ ${d.constructorName}", maxLines = 2)
+                            TeamCaption(d.constructorName, driver.teamColor)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(formatTeamPoints(d.points), fontSize = 17.sp, color = RD.ink)
-                            Caption("−${formatTeamPoints(live.first().points - d.points)}")
+                            val gap = live.first().points - d.points
+                            Caption(if (gap == 0f) "Level" else "−${formatTeamPoints(gap)}")
                         }
                     }
                 }

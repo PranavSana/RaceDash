@@ -3,7 +3,9 @@ package com.sana.racedash
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.core.net.toUri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,7 +40,8 @@ fun CareerProfileScreen(
     imageUrls: List<String> = emptyList(),
     currentSummary: @Composable () -> Unit = {},
     currentDetails: @Composable () -> Unit = {},
-    onShare: (() -> Unit)? = null
+    onShare: (() -> Unit)? = null,
+    teamColor: Color? = null
 ) {
     val context = LocalContext.current
     var allSeasons by rememberSaveable(profile.identity.id) { mutableStateOf(false) }
@@ -46,6 +49,17 @@ fun CareerProfileScreen(
     var allFacts by rememberSaveable(profile.identity.id) { mutableStateOf(false) }
     val seasons = remember(profile.seasons) { profile.seasons.sortedByDescending { it.year } }
     val debut = seasons.lastOrNull()?.year
+    val brand = remember(profile.kind, profile.identity, seasons) {
+        val team = if (profile.kind == ProfileKind.CONSTRUCTOR) profile.identity.name else seasons.firstOrNull()?.teams?.lastOrNull()?.name
+        team?.let { ConstructorBrand.resolve(it) }
+    }
+    val accent = teamColor ?: brand?.color ?: RD.secondary
+    val portraits = remember(imageUrls, profile.identity, profile.kind, seasons) {
+        val latest = seasons.firstOrNull()
+        if (imageUrls.isEmpty() && profile.kind == ProfileKind.DRIVER && latest != null) {
+            HeadshotUrls.candidates(latest.teams.lastOrNull()?.name.orEmpty(), "", latest.year, profile.identity.name)
+        } else imageUrls
+    }
     val roster = remember(seasons, profile.kind) {
         seasons.flatMap { if (profile.kind == ProfileKind.DRIVER) it.teams else it.drivers }.distinctBy { it.id }
     }
@@ -66,11 +80,15 @@ fun CareerProfileScreen(
         ) {
             item(key = "identity", contentType = "identity") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (imageUrls.isNotEmpty()) {
-                        RDPortrait(imageUrls, profile.identity.code.orEmpty(), RD.Red,
-                            Modifier.padding(end = 16.dp).size(64.dp), classic = debut != null && debut <= 1969)
+                    if (profile.kind == ProfileKind.DRIVER && (portraits.isNotEmpty() || profile.identity.code != null || profile.active)) {
+                        RDPortrait(portraits, profile.identity.code.orEmpty(), accent,
+                            Modifier.padding(end = 16.dp).size(64.dp), classic = debut != null && debut <= 1969,
+                            canonicalId = profile.identity.id)
+                    } else if (profile.kind == ProfileKind.CONSTRUCTOR && brand != null && brand.lightLogo != 0) {
+                        TeamLogo(brand, Modifier.padding(end = 16.dp).size(64.dp))
                     }
                     Column(Modifier.weight(1f)) {
+                        if (brand != null) Box(Modifier.width(36.dp).height(4.dp).background(accent))
                         Text(profile.identity.name, color = RD.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
                             letterSpacing = (-1).sp, lineHeight = 38.sp,
                             modifier = Modifier.padding(top = 8.dp).testTag("career-name").semantics { heading() })
@@ -85,7 +103,7 @@ fun CareerProfileScreen(
             if (profile.loading || profile.message != null) item(key = "coverage-state", contentType = "state") {
                 Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp)) {
                     Text(profile.message ?: "Loading recent seasons…", color = RD.secondary, fontSize = 13.sp)
-                    if (!profile.loading && profile.message != null) TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+                    if (!profile.loading && profile.message != null && profile.retryable) TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Retry recent seasons", color = RD.Red)
                     }
                 }
@@ -130,13 +148,15 @@ private fun CareerSummary(profile: CareerProfile, seasons: List<CareerSeason>) {
     val contested = seasons.filter { profile.kind == ProfileKind.DRIVER || it.year >= 1958 }
     val stats = buildList {
         if (contested.isNotEmpty()) add(Triple("titles", "Championships", profile.championships.toString()))
-        if (seasons.isNotEmpty()) {
-            add(Triple("wins", "Wins", profile.wins?.toString() ?: "—"))
-            if (profile.kind == ProfileKind.DRIVER && seasons.any { it.podiums != null })
-                add(Triple("podiums", "Podiums", profile.podiums?.toString() ?: "—"))
-            if (seasons.any { it.qualifyingFirsts != null })
-                add(Triple("qualifying", "Qualifying P1s", profile.qualifyingFirsts?.toString() ?: "—"))
+        fun metric(key: String, title: String, read: (CareerSeason) -> Int?) {
+            val known = seasons.mapNotNull(read)
+            if (known.isEmpty()) return
+            val label = if (known.size == seasons.size) title else "$title · ${known.size}/${seasons.size} seasons"
+            add(Triple(key, label, known.sum().toString()))
         }
+        metric("wins", "Wins") { it.wins }
+        if (profile.kind == ProfileKind.DRIVER) metric("podiums", "Podiums") { it.podiums }
+        metric("qualifying", "Qualifying P1s") { it.qualifyingFirsts }
     }
     Column(Modifier.padding(horizontal = ScreenPadding)) {
         Text(if (profile.complete) "Career record" else "Recorded history", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -187,7 +207,10 @@ private fun CareerSeasonRow(season: CareerSeason, kind: ProfileKind, onDriver: (
         val record = buildList {
             if (noChampionship) add("Championship not contested")
             else season.position?.let { add(if (it == 1 && season.completed) "Champion" else "P$it") }
-            if (!noChampionship) season.points?.let { add("$it pts") }
+            if (!noChampionship) season.points?.let {
+                val points = standingPointsLabel(it)
+                if (points != "—") add(if (points == "1") "1 pt" else "$points pts")
+            }
             season.wins?.let { add(plural(it, "win")) }
             if (!season.completed) add("In progress")
         }
@@ -197,7 +220,12 @@ private fun CareerSeasonRow(season: CareerSeason, kind: ProfileKind, onDriver: (
             season.wins?.let { Text(plural(it, "win"), color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
         } else Text(record.joinToString(" · "), color = RD.secondary, fontSize = 13.sp, lineHeight = 20.sp,
             modifier = Modifier.testTag("season-record-${season.year}"))
-        season.entries?.let { Text(plural(it, "entry", "entries"), color = RD.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+        val details = listOfNotNull(
+            season.entries?.let { plural(it, "entry", "entries") },
+            season.qualifyingFirsts?.let { plural(it, "qualifying P1") }
+        )
+        if (details.isNotEmpty()) Text(details.joinToString(" · "), color = RD.secondary, fontSize = 12.sp,
+            modifier = Modifier.padding(top = 4.dp))
         season.lapsLed?.let { Caption("${plural(it, "lap")} led in published timing") }
         if (season.substituteEntries > 0) Caption("Substitute · ${plural(season.substituteEntries, "entry", "entries")}")
         if (kind == ProfileKind.CONSTRUCTOR && season.drivers.isNotEmpty()) {

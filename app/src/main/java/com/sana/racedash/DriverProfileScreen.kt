@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sana.racedash.data.*
 import com.sana.racedash.ui.components.*
 import com.sana.racedash.ui.theme.AccentRed
-import com.sana.racedash.ui.theme.getTeamColorById
+
 
 private data class DriverRaceEntry(
     val round: Int,
@@ -51,9 +51,12 @@ fun DriverProfileScreen(
     val normalizedCode = driverCode.uppercase()
     val standing = standings.find { it.driverCode.equals(normalizedCode, ignoreCase = true) }
     val raceByRound = remember(races) { races.associateBy { it.round } }
-    val teamColor = standing?.constructorId?.let { getTeamColorById(it) }
-        ?: MaterialTheme.colorScheme.primary
-    val activeYear = viewModel.raceCatalog.activeSeason
+    val activeYear = viewModel.raceCatalog.seasonUpdates?.collectAsStateWithLifecycle()?.value
+        ?: viewModel.raceCatalog.activeSeason
+    val current = career?.seasons?.firstOrNull { it.year == activeYear }
+    val teamName = standing?.constructorName?.takeIf { it.isNotBlank() }
+        ?: profile?.teamName?.takeIf { it.isNotBlank() } ?: current?.teams?.lastOrNull()?.name.orEmpty()
+    val teamColor = profile.teamColorOrDefault(teamName)
     val identity = remember(normalizedCode, activeYear) { get2026Drivers().firstOrNull { activeYear == 2026 && it.code == normalizedCode } }
     val displayName = career?.identity?.name ?: standing?.let { "${it.firstName} ${it.lastName}".trim() }
         ?: profile?.fullName?.takeIf { it.isNotBlank() } ?: identity?.let { "${it.firstName} ${it.lastName}" } ?: normalizedCode
@@ -108,18 +111,20 @@ fun DriverProfileScreen(
     CareerProfileScreen(
         profile = resolvedCareer, onBack = onBack, onRetry = onRetry,
         onDriver = onCareerDriver, onConstructor = onCareerConstructor, onShare = onShare,
-        imageUrls = profile?.headshots.orEmpty(),
+        imageUrls = profile?.headshots ?: HeadshotUrls.candidates(teamName, "", activeYear, displayName),
+        teamColor = teamColor,
         currentSummary = {
             Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 20.dp)) {
-                RDLabel("Current season")
-                if (standing == null) {
-                    Text("Current championship data is unavailable.", color = RD.secondary, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+                RDLabel(if (current?.completed == true) "$activeYear · Final standings" else "$activeYear season")
+                val position = current?.position ?: standing?.position?.takeIf { it > 0 }
+                if (position == null) {
+                    Text("$activeYear standings pending", color = RD.secondary, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
                 } else {
-                    Text(listOfNotNull(standing.constructorName, (profile?.number ?: identity?.number)?.let { "#$it" }, identity?.nationalityFlag)
-                        .joinToString(" · "), color = RD.ink, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
-                    Text("P${standing.position} · ${formatDriverPoints(standing.points)} points", color = RD.ink, fontSize = 24.sp, modifier = Modifier.padding(top = 6.dp))
+                    TeamCaption(teamName, teamColor, listOfNotNull((profile?.number ?: identity?.number)?.let { "#$it" }, identity?.nationalityFlag))
+                    val points = current?.points ?: standing?.points?.toString().orEmpty()
+                    Text("P$position · ${pointsWithUnit(points)}", color = RD.ink, fontSize = 24.sp, modifier = Modifier.padding(top = 6.dp))
                     raceEntries.lastOrNull()?.let { SettingFact("Last race · ${it.raceShortName}", if (it.result.isClassifiedFinish) "P${it.result.position}" else it.result.status) }
-                    SettingFact("Average finish", if (finishes.isEmpty()) "—" else "P%.1f".format(finishes.map { it.position }.average()))
+                    if (finishes.isNotEmpty()) SettingFact("Average finish", "P%.1f".format(finishes.map { it.position }.average()))
                 }
                 PillButton("Compare drivers", onCompareClick, Modifier.fillMaxWidth().padding(top = 12.dp))
                 HorizontalDivider(color = RD.hair, modifier = Modifier.padding(top = 16.dp))
@@ -127,9 +132,16 @@ fun DriverProfileScreen(
         },
         currentDetails = {
             Column {
-                SectionHeader("Current season results")
+                SectionHeader("$activeYear results")
                 if (raceEntries.isNotEmpty() || qualifyingEntries.isNotEmpty()) {
-                    RDStatGrid(listOf("Wins" to "$wins", "Podiums" to "$podiums", "Qualifying P1s" to "$poles", "Best" to (bestFinish?.let { "P$it" } ?: "—"), "DNFs" to "$retirements", "Starts" to "$raceStarts"))
+                    RDStatGrid(listOf(
+                        "Wins" to (current?.wins ?: wins).toString(),
+                        "Podiums" to (current?.podiums ?: podiums).toString(),
+                        "Qualifying P1s" to (current?.qualifyingFirsts?.toString() ?: if (qualifyingEntries.isEmpty()) "—" else "$poles"),
+                        "Best" to (bestFinish?.let { "P$it" } ?: "—"),
+                        "DNFs" to "$retirements",
+                        "Starts" to "$raceStarts"
+                    ))
                     SectionHeader("Finishing position")
                     RDSeriesChart(
                         points = orderedSeriesPoints(
@@ -143,13 +155,13 @@ fun DriverProfileScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     if (showQualifying) {
-                        if (qualifyingEntries.isEmpty()) Caption("Current qualifying data is unavailable.", Modifier.padding(ScreenPadding), maxLines = 3)
+                        if (qualifyingEntries.isEmpty()) Caption("No published qualifying results for this driver in $activeYear.", Modifier.padding(ScreenPadding), maxLines = 3)
                         qualifyingEntries.forEach { DriverQualiRow(it) }
                     } else {
-                        if (raceEntries.isEmpty()) Caption("Current race data is unavailable.", Modifier.padding(ScreenPadding), maxLines = 3)
+                        if (raceEntries.isEmpty()) Caption("No published race results for this driver in $activeYear.", Modifier.padding(ScreenPadding), maxLines = 3)
                         raceEntries.forEach { DriverRaceRow(it) }
                     }
-                } else Caption("Current race and qualifying data is unavailable.", Modifier.padding(ScreenPadding), maxLines = 3)
+                } else Caption("Round-by-round results for $activeYear are unavailable.", Modifier.padding(ScreenPadding), maxLines = 3)
             }
         }
     )
@@ -194,8 +206,4 @@ private fun DriverQualiRow(entry: DriverQualifyingEntry) {
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))
     }
-}
-
-private fun formatDriverPoints(points: Float): String {
-    return if (points % 1f == 0f) points.toInt().toString() else points.toString()
 }

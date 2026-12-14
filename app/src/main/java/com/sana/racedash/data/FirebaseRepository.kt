@@ -208,10 +208,11 @@ data class DriverProfile(
     val teamName: String,
     val headshotUrl: String,
     val fullName: String = "",
-    val teamColour: String = ""
+    val teamColour: String = "",
+    val season: Int = FirebaseRepository.FALLBACK_SEASON
 ) {
     /** Image candidates, best first; see [HeadshotUrls]. */
-    val headshots: List<String> get() = HeadshotUrls.candidates(teamName, headshotUrl)
+    val headshots: List<String> get() = HeadshotUrls.candidates(teamName, headshotUrl, season, fullName)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -303,6 +304,12 @@ class FirebaseRepository private constructor(
                         (row.child("time").value as? String).orEmpty(),
                         (row.child("laps").value as? Number)?.toInt())
                 })
+        }
+    }
+
+    internal fun seasonPreview(): Flow<Result<SeasonPreview?>> = childFlow("seasonPreview") { snapshot ->
+        (snapshot.value as? Map<*, *>)?.let { value ->
+            runCatching { parseSeasonPreview(org.json.JSONObject(value)) }.getOrNull()
         }
     }
 
@@ -438,19 +445,22 @@ class FirebaseRepository private constructor(
         awaitClose { ref.removeEventListener(listener) }
     }
 
-    fun getDriverProfilesFlow(): Flow<Result<Map<String, DriverProfile>>> = seasonFlow { database ->
+    fun getDriverProfilesFlow(): Flow<Result<Map<String, DriverProfile>>> = seasonFlowWithYear { database, year ->
         trySend(Result.Loading)
         val ref = database.child("driverProfiles")
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val profiles = snapshot.children.mapNotNull { c ->
-                    val code = c.key ?: return@mapNotNull null
+                    val code = c.key?.trim()?.uppercase() ?: return@mapNotNull null
                     code to DriverProfile(
+                        season = year,
                         code = code,
                         number = c.child("driverNumber").value?.toString()?.toIntOrNull(),
                         teamName = c.child("teamName").getValue(String::class.java) ?: "",
                         headshotUrl = c.child("headshotUrl").getValue(String::class.java) ?: "",
-                        fullName = c.child("fullName").getValue(String::class.java) ?: "",
+                        fullName = c.child("fullName").getValue(String::class.java).orEmpty().ifBlank {
+                            listOf("firstName", "lastName").mapNotNull { c.child(it).value as? String }.joinToString(" ").trim()
+                        },
                         teamColour = c.child("teamColour").getValue(String::class.java) ?: ""
                     )
                 }.toMap()
@@ -584,6 +594,12 @@ class FirebaseRepository private constructor(
             substituteDrivers = roundSnap.child("substituteDrivers").children.mapNotNull { it.value as? String }.toSet(),
             championshipSwing = championshipSwing
         )
+    }
+
+    /** One completed season for the whole grid. The season pointer never changes the path mid-read. */
+    internal suspend fun career(year: Int): Map<*, *> {
+        require(year in FALLBACK_SEASON until activeYear)
+        return requireNotNull(seasonRoot(year).child("careers").get().await().value as? Map<*, *>)
     }
 
     internal suspend fun archive(year: Int): FrozenSeason? {

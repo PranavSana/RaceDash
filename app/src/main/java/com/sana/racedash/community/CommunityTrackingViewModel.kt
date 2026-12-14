@@ -10,10 +10,12 @@ import com.sana.racedash.data.CommunityTrackingRepository
 import com.sana.racedash.data.RaceCatalogRepository
 import com.sana.racedash.data.communityResult
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +34,21 @@ internal data class TrackingState(
     val editor: ViewingEditor? = null,
     val rejectedDrafts: List<ViewingEditor> = emptyList()
 ) {
+    fun withRead(owner: String, result: CommunityLoad<TrackingSnapshot>): TrackingState {
+        if (uid != owner) return this
+        return when (result) {
+            CommunityLoad.Loading -> copy(readError = null)
+            is CommunityLoad.Failed -> copy(readError = result.message)
+            is CommunityLoad.Ready -> {
+                val data = result.value
+                // Firestore can emit an empty, unconfirmed cache before the server replies.
+                // Never let this clear existing viewings or remove a spoiler shield.
+                if (data.fromCache && !data.pending && data.queue.isEmpty() && data.viewings.isEmpty()) this
+                else copy(snapshot = data, readError = null)
+            }
+        }
+    }
+
     fun obscured(raceId: String, allowReveal: Boolean = false, protectUnknown: Boolean = true): Boolean {
         if (uid == null) return false
         val data = snapshot ?: return protectUnknown && !showUnconfirmed
@@ -58,7 +75,9 @@ internal class CommunityTrackingViewModel(
     private val setup = Mutex()
     private var editorCounter = 0L
 
-    init { viewModelScope.launch { mutableYears.value = catalog.availableSeasons() } }
+    suspend fun refreshYears() {
+        mutableYears.value = catalog.availableSeasons()
+    }
 
     fun clearForAccount(uid: String?) {
         if (uid != state.value.uid) {
@@ -80,20 +99,24 @@ internal class CommunityTrackingViewModel(
         clearForAccount(uid)
         if (uid == null || listener?.isActive == true) return
         listener = viewModelScope.launch {
-            repository.observe(uid).collect { result ->
-                mutable.update { previous ->
-                    if (previous.uid != uid) previous else when (result) {
-                        CommunityLoad.Loading -> previous.copy(readError = null)
-                        is CommunityLoad.Ready -> {
-                            val snapshot = result.value
-                            // A cold cache can produce an empty query result without ever seeing this account's records.
-                            if (previous.snapshot == null && snapshot.fromCache && !snapshot.pending &&
-                                snapshot.queue.isEmpty() && snapshot.viewings.isEmpty()) previous
-                            else previous.copy(snapshot = snapshot, readError = null)
-                        }
-                        is CommunityLoad.Failed -> previous.copy(readError = result.message)
-                    }
+            // Offline Firestore listeners can remain silent indefinitely on a cold start.
+            // Keep listening so a reconnect can recover without another tap.
+            val timeout = launch {
+                delay(12_000)
+                mutable.update {
+                    if (it.uid == uid && it.snapshot == null && it.readError == null) {
+                        it.copy(readError = "Waiting for Diary and Watch later. Check your connection or try again.")
+                    } else it
                 }
+            }
+            try {
+                // A failed Firestore listener is terminal. Release its sibling until retry.
+                repository.observe(uid).first { result ->
+                    mutable.update { it.withRead(uid, result) }
+                    result is CommunityLoad.Failed
+                }
+            } finally {
+                timeout.cancel()
             }
         }
     }
@@ -102,7 +125,11 @@ internal class CommunityTrackingViewModel(
         listener?.cancel()
         listener = null
     }
-    fun retry(uid: String) { stop(); listen(uid) }
+    fun retry(uid: String) {
+        if (state.value.uid != uid) return
+        stop()
+        listen(uid)
+    }
 
     fun reveal(raceId: String) { mutable.update { it.copy(revealed = it.revealed + raceId) } }
     fun showUnconfirmed() { mutable.update { it.copy(showUnconfirmed = true) } }
@@ -246,6 +273,7 @@ internal fun trackingWriteError(error: Throwable): String = when ((error as? Fir
     FirebaseFirestoreException.Code.UNAVAILABLE, FirebaseFirestoreException.Code.DEADLINE_EXCEEDED ->
         "Couldn’t sync your change. Reconnect and try again."
     else -> when ((error as? FirebaseFunctionsException)?.code) {
+        FirebaseFunctionsException.Code.NOT_FOUND -> "Diary setup is unavailable on the server. Try again later."
         FirebaseFunctionsException.Code.FAILED_PRECONDITION ->
             if ((error as FirebaseFunctionsException).message?.contains("deletion", ignoreCase = true) == true)
                 "Account deletion is in progress." else "Private tracking is unavailable for this account."

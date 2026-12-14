@@ -15,6 +15,10 @@ import com.sana.racedash.data.computeWinsByDriver
 import com.sana.racedash.data.computeWinsByTeam
 import com.sana.racedash.ui.theme.getTeamColorById
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
+import com.sana.racedash.data.parseSeasonPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +48,7 @@ class DashboardViewModel(
     private val repository: FirebaseRepository,
     context: Context
 ) : ViewModel() {
+    private val appContext = context.applicationContext
     val raceCatalog = com.sana.racedash.data.RaceCatalogRepository(context.applicationContext)
     val careerProfiles = com.sana.racedash.data.ProfileRepository(context.applicationContext, raceCatalog)
     private val notificationPreferences = NotificationPreferences(context.applicationContext)
@@ -79,6 +84,19 @@ class DashboardViewModel(
 
     val testing = repository.getTestingFlow().map { (it as? Result.Success)?.data.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // Scoped to off-season Home. Keep the offline schedule while RTDB reconnects.
+    internal val seasonPreview = flow {
+        val bundled = runCatching {
+            appContext.assets.open("season_preview.json").bufferedReader().use {
+                parseSeasonPreview(org.json.JSONObject(it.readText()))
+            }
+        }.getOrNull()
+        emit(bundled)
+        repository.seasonPreview().collect { state ->
+            (state as? Result.Success)?.data?.let { emit(it) }
+        }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     val nextSeasonCalendarYear = repository.getNextSeasonCalendarFlow().map { (it as? Result.Success)?.data }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -113,7 +131,7 @@ class DashboardViewModel(
         if (result is Result.Success) {
             val provenWins = computeWinsByDriver(rounds)
             result.data.map { s ->
-                val names = s.driverName.split(" ")
+                val names = com.sana.racedash.data.driverDisplayName(s.driverName).split(" ")
                 DashboardStanding(
                     position = s.position,
                     points = s.points.replace(",", "").toFloatOrNull() ?: 0f,
@@ -169,7 +187,6 @@ class DashboardViewModel(
     val notificationPrefs: StateFlow<NotificationPrefs> = notificationPreferences.prefs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPrefs())
 
-    private val appContext = context.applicationContext
     private val _notificationsAvailable = MutableStateFlow(NotificationAvailability.available(appContext))
     val notificationsAvailable = _notificationsAvailable.asStateFlow()
 

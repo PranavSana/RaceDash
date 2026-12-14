@@ -94,7 +94,7 @@ private fun DiaryEntries(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot
                 Caption("${communityCount(snapshot.diary.size.toLong(), "viewing")} · ${grandPrixCount(snapshot.byRace.size)}",
                     maxLines = Int.MAX_VALUE)
             }
-            SyncNotice(snapshot)
+            SyncNotice(ui, snapshot)
         }
         if (snapshot.diary.isEmpty()) item { TrackingEmpty("No viewings yet", "Open a Grand Prix and choose Log to save your first viewing.", StateArtwork.DIARY, onDiscover) }
         groups.forEach { (month, entries) ->
@@ -153,7 +153,7 @@ private fun WatchLater(ui: TrackingUi, uid: String, snapshot: TrackingSnapshot, 
     TrackingList {
         item {
             if (snapshot.queue.isNotEmpty()) Caption(grandPrixCount(snapshot.queue.size), maxLines = Int.MAX_VALUE)
-            SyncNotice(snapshot)
+            SyncNotice(ui, snapshot)
         }
         if (snapshot.queue.isEmpty()) item { TrackingEmpty("Your queue is empty", "Choose Watch later on a Grand Prix to save it here.", StateArtwork.WATCH_LATER, onDiscover) }
         items(snapshot.queue, key = { it.raceId }, contentType = { "queue" }) { queued ->
@@ -191,7 +191,7 @@ private fun SeasonDirectory(ui: TrackingUi, snapshot: TrackingSnapshot, onSeason
     TrackingList {
         item {
             Caption("Progress is based on completed Grands Prix.", maxLines = Int.MAX_VALUE)
-            SyncNotice(snapshot)
+            SyncNotice(ui, snapshot)
         }
         items(years, key = { it }, contentType = { "season" }) { year ->
             HorizontalDivider(color = RD.hair)
@@ -251,6 +251,7 @@ internal fun CommunitySeasonScreen(year: Int, onBack: () -> Unit,
                 if (rewind && snapshot != null) rewindItems(year, through, data, category, expanded,
                     { category = it; expanded = false }, { expanded = it }, { retries++ })
                 if (snapshot == null) item { TrackingAccess(ui) }
+                else item { SyncNotice(ui, snapshot) }
                 if (years.isNotEmpty() && year !in years) {
                     item { RDState("Season unavailable", "Choose a season from the checklist.") }
                 } else when (val season = seasons[year]) {
@@ -306,7 +307,7 @@ internal fun CommunityYou(onDiary: () -> Unit) {
         item { TrackingIntro("Your race history", "Private viewing statistics") }
         if (stats == null || data == null) item { TrackingAccess(ui) }
         else {
-            item { SyncNotice(data) }
+            item { SyncNotice(ui, data) }
             if (stats.total == 0) item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RDState("No statistics yet", "Log a Grand Prix to start building your race history.")
@@ -412,7 +413,7 @@ internal fun trackingMetadata(model: CommunityTrackingViewModel, ids: Iterable<S
 @Composable
 private fun TrackingAccess(ui: TrackingUi) {
     val uid = ui.account.uid
-    val readError = ui.state.readError
+    val readError = ui.state.readError.takeIf { ui.state.uid == uid }
     when {
         uid == null && !ui.account.loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             RDStateIllustration(StateArtwork.SIGNED_OUT, Modifier.padding(bottom = 12.dp))
@@ -424,7 +425,12 @@ private fun TrackingAccess(ui: TrackingUi) {
 }
 
 @Composable
-private fun SyncNotice(snapshot: TrackingSnapshot) {
+private fun SyncNotice(ui: TrackingUi, snapshot: TrackingSnapshot) {
+    val uid = ui.account.uid
+    if (uid != null && uid == ui.state.uid && ui.state.readError != null) {
+        CommunityError("Saved history may be out of date. ${ui.state.readError}") { ui.model.retry(uid) }
+        return
+    }
     val status = if (snapshot.pending) "Changes waiting to sync" else if (snapshot.fromCache) "Showing saved history offline" else return
     Caption(status, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, maxLines = Int.MAX_VALUE)
 }

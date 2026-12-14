@@ -10,6 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
@@ -50,7 +52,7 @@ internal fun nextHomeSession(race: Race, now: LocalDateTime): Session? =
 fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers: () -> Unit, onTeams: () -> Unit,
                  onDriver: (String) -> Unit, onTeam: (String) -> Unit, onCompare: () -> Unit, onAwards: () -> Unit,
                  discovery: HistoricalDiscoveryViewModel? = null, onHistoricRace: (String) -> Unit = {},
-                 onRecap: (() -> Unit)? = null, onRate: ((String) -> Unit)? = null) {
+                 onRecap: (() -> Unit)? = null, onRate: ((String) -> Unit)? = null, onArchive: (Int) -> Unit = {}) {
     val online = rememberRDOnline()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val calendar by viewModel.calendarResult.collectAsStateWithLifecycle()
@@ -68,16 +70,33 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     val tracking = LocalTracking.current
     val settings by viewModel.userSettings.collectAsStateWithLifecycle()
     val testing by viewModel.testing.collectAsStateWithLifecycle()
-    val nextCalendarYear by viewModel.nextSeasonCalendarYear.collectAsStateWithLifecycle()
-    val year = viewModel.raceCatalog.activeSeason
+    val year = viewModel.raceCatalog.seasonUpdates?.collectAsStateWithLifecycle()?.value
+        ?: viewModel.raceCatalog.activeSeason
     val eligible = races.filter { it.status != SessionStatus.CANCELLED }
     val seasonComplete = eligible.isNotEmpty() && eligible.all { it.status == SessionStatus.COMPLETED }
+    val upcoming = upcomingByDefault(year, rememberHomeDay())
+    var choice by rememberSaveable { mutableStateOf<String?>(null) }
+    val mode = "$year-$upcoming"
+    val alternate = choice == mode
+    BackHandler(enabled = alternate) { choice = null }
+    // Never open an active-season race detail with a provisional next-year round ID.
+    if ((upcoming || seasonComplete) && upcoming != alternate) {
+        val preview by viewModel.seasonPreview.collectAsStateWithLifecycle()
+        Column(Modifier.fillMaxSize()) {
+            RDTopBar("${year + 1} season", onBack = if (alternate) ({ choice = null }) else null)
+            UpcomingSeasonHome(year + 1, preview?.takeIf { it.year == year + 1 }, local, online) {
+                if (seasonComplete) choice = if (alternate) null else mode else onArchive(year)
+            }
+        }
+        return
+    }
     val race = nextHomeRace(races, LocalDateTime.now())
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("RaceDash")
+        RDTopBar("RaceDash", onBack = if (alternate) ({ choice = null }) else null)
         if (race == null && testing.isNotEmpty()) {
             LazyColumn(contentPadding = PaddingValues(16.dp)) {
                 item { TestingHome(testing, null) }
+                if (year > 2026) item { PillButton("View ${year - 1} season", { onArchive(year - 1) }) }
             }
             return@Column
         }
@@ -105,7 +124,8 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
             val holdTarget = eligible.filter { inSpoilerOfferWindow(it, now) }.maxByOrNull { it.raceDateTime }
             if (seasonComplete) item(key = "season-complete") {
                 SeasonCompleteHome(year, held != null || tracking?.obscured(raceIdentity, protectUnknown = false) == true,
-                    drivers, constructors, profiles, results, eligible, nextCalendarYear,
+                    drivers, constructors, profiles, results, eligible,
+                    { choice = if (alternate) null else mode },
                     onAwards, onRecap?.takeIf { tracking?.account?.uid != null })
             } else {
                 if (testing.isNotEmpty() && eligible.none { it.status == SessionStatus.COMPLETED }) item(key = "testing") {
@@ -124,6 +144,10 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
                         if (active) held?.let(viewModel::revealResults) else holdTarget?.let(viewModel::holdResults)
                     }, modifier = Modifier.semantics { contentDescription = "Hold results until I’ve watched" })
                 }
+            }
+            if (year > 2026 && !seasonComplete) item(key = "archive") {
+                PillButton("View ${year - 1} season", { onArchive(year - 1) },
+                    Modifier.padding(16.dp).fillMaxWidth(), primary = false, wrapText = true)
             }
             if (!seasonComplete) item(key = "weekend") {
                 SectionHeader("Weekend schedule", onClick = { onRace(race.id) })
@@ -153,7 +177,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
                         RDCircuit(last.circuitName, Modifier.size(64.dp).clearAndSetSemantics {})
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             RDLabel("Round ${last.round} · ${last.city}")
-                            Text(if (hidden) last.name else results[last.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverName ?: "Race complete", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink, modifier = Modifier.padding(vertical = 6.dp))
+                            Text(if (hidden) last.name else results[last.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverName?.let(::homeName) ?: "Race complete", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink, modifier = Modifier.padding(vertical = 6.dp))
                             Caption(if (hidden) last.circuitName else last.name, maxLines = 2)
                         }
                     }

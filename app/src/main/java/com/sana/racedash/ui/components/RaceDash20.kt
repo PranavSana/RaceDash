@@ -111,10 +111,17 @@ fun RDState(title: String, detail: String, retry: (() -> Unit)? = null, art: Sta
 }
 
 @Composable
-fun RDPortrait(urls: List<String>, code: String, teamColor: Color, modifier: Modifier = Modifier, classic: Boolean = false) {
+fun RDPortrait(urls: List<String>, code: String, teamColor: Color, modifier: Modifier = Modifier, classic: Boolean = false, canonicalId: String? = null) {
     Box(modifier.clip(RoundedCornerShape(5.dp)).background(Brush.radialGradient(listOf(teamColor.copy(alpha = .6f), MaterialTheme.colorScheme.surface))), Alignment.TopCenter) {
+        val context = LocalContext.current
+        val bundled = remember(context, canonicalId) {
+            canonicalId?.let { com.sana.racedash.widget.WidgetArtwork.portrait(context, it) } ?: 0
+        }
         HeadshotImage(urls, code, Modifier.fillMaxSize(), fallback = {
-            RDDriverFallback(code, teamColor, Modifier.fillMaxSize(), classic)
+            if (bundled != 0) Image(
+                androidx.compose.ui.res.painterResource(bundled), null, Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter
+            ) else RDDriverFallback(code, teamColor, Modifier.fillMaxSize(), classic)
         })
     }
 }

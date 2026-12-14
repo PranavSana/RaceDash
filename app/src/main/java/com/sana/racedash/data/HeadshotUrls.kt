@@ -16,13 +16,19 @@ object HeadshotUrls {
     )
     private val assetId = Regex("/([a-z]{6}\\d\\d)\\.png")
 
-    fun candidates(teamName: String, openF1Url: String, year: Int = LocalDate.now().year): List<String> {
-        val id = assetId.find(openF1Url)?.groupValues?.get(1)
+    // Official Formula 1 driver standings identify these portraits even when OpenF1 has no URL.
+    // https://www.formula1.com/en/results/2026/drivers
+    private val knownAssets = mapOf("ryohirakawa" to "ryohir01", "rafaelcamara" to "rafcam01")
+
+    fun candidates(teamName: String, openF1Url: String, year: Int = LocalDate.now().year, fullName: String = ""): List<String> {
+        val published = assetId.find(openF1Url)?.groupValues?.get(1)
+        val id = published ?: knownAssets[profileKey(fullName)]
         val slug = teamSlugs.entries.firstOrNull { teamName.contains(it.key, ignoreCase = true) }?.value
         val out = mutableListOf<String>()
         if (id != null && slug != null) {
-            listOf(year, year - 1).forEach { y ->
-                out += "https://media.formula1.com/image/upload/c_lfill,w_440/q_auto/v1740000000/common/f1/$y/$slug/$id/$y$slug${id}right.webp"
+            val seasons = if (published == null && year == 2026) listOf(year) else listOf(year, year - 1)
+            seasons.forEach { y ->
+                out += "https://media.formula1.com/image/upload/c_lfill,w_440/q_auto/v1740000001/common/f1/$y/$slug/$id/$y$slug${id}right.webp"
             }
         }
         if (openF1Url.isNotBlank()) {

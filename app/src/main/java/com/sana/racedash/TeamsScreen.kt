@@ -54,28 +54,28 @@ fun get2026Teams(): List<Team> = listOf(
     Team("ferrari","Scuderia Ferrari","Ferrari","Maranello, Italy","Frédéric Vasseur",
         ConstructorBrand.resolve("ferrari").color,Color(0xFFFFD700),"Italian","🇮🇹",
         listOf("Charles Leclerc","Lewis Hamilton"),"Ferrari"),
-    Team("red_bull","Red Bull Racing","Red Bull","Milton Keynes, UK","Laurent Mekies",
+    Team("red_bull","Oracle Red Bull Racing","Red Bull","Milton Keynes, UK","Laurent Mekies",
         ConstructorBrand.resolve("red_bull").color,Color(0xFFCC1E4A),"Austrian","🇦🇹",
-        listOf("Max Verstappen","Isack Hadjar"),"Honda RBPT"),
+        listOf("Max Verstappen","Isack Hadjar"),"Red Bull Ford"),
     Team("aston_martin","Aston Martin Aramco","Aston Martin","Silverstone, UK","Adrian Newey",
         ConstructorBrand.resolve("aston_martin").color,Color(0xFFCEDC00),"British","🇬🇧",
-        listOf("Fernando Alonso","Lance Stroll"),"Honda RBPT"),
-    Team("alpine","BWT Alpine F1 Team","Alpine","Enstone, UK","Oliver Oakes",
+        listOf("Fernando Alonso","Lance Stroll"),"Red Bull Ford"),
+    Team("alpine","BWT Alpine F1 Team","Alpine","Enstone, UK","Flavio Briatore · Steve Nielsen",
         ConstructorBrand.resolve("alpine").color,Color(0xFFFF87BC),"French","🇫🇷",
-        listOf("Pierre Gasly","Franco Colapinto"),"Renault"),
+        listOf("Pierre Gasly","Franco Colapinto"),"Mercedes"),
     Team("williams","Williams Racing","Williams","Grove, UK","James Vowles",
         ConstructorBrand.resolve("williams").color,Color(0xFF002F5F),"British","🇬🇧",
         listOf("Carlos Sainz","Alexander Albon"),"Mercedes"),
-    Team("haas","MoneyGram Haas F1 Team","Haas","Kannapolis, USA","Ayao Komatsu",
+    Team("haas","TGR Haas F1 Team","Haas","Kannapolis, USA","Ayao Komatsu",
         ConstructorBrand.resolve("haas").color,Color(0xFFE8002D),"American","🇺🇸",
         listOf("Esteban Ocon","Oliver Bearman"),"Ferrari"),
     Team("racing_bulls","Visa Cash App Racing Bulls","Racing Bulls","Faenza, Italy","Alan Permane",
         ConstructorBrand.resolve("racing_bulls").color,Color(0xFFFFFFFF),"Italian","🇮🇹",
-        listOf("Liam Lawson","Arvid Lindblad"),"Honda RBPT"),
+        listOf("Liam Lawson","Arvid Lindblad"),"Red Bull Ford"),
     Team("audi","Audi F1 Team","Audi","Hinwil, Switzerland","Mattia Binotto",
         ConstructorBrand.resolve("audi").color,Color(0xFFBB0A30),"German","🇩🇪",
         listOf("Nico Hulkenberg","Gabriel Bortoleto"),"Audi"),
-    Team("cadillac","Cadillac F1 Team","Cadillac","Silverstone, UK","Graeme Lowdon",
+    Team("cadillac","Cadillac F1 Team","Cadillac","Silverstone, UK","Marcin Budkowski",
         ConstructorBrand.resolve("cadillac").color,Color(0xFFA71930),"American","🇺🇸",
         listOf("Valtteri Bottas","Sergio Perez"),"Ferrari")
 )
@@ -87,20 +87,22 @@ fun get2026Teams(): List<Team> = listOf(
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
-    val activeYear = viewModel.raceCatalog.activeSeason
+    val activeYear = viewModel.raceCatalog.seasonUpdates?.collectAsStateWithLifecycle()?.value
+        ?: viewModel.raceCatalog.activeSeason
     val state by viewModel.constructorStandingsResult.collectAsStateWithLifecycle()
     val standings by viewModel.constructorStandings.collectAsStateWithLifecycle()
     val drivers by viewModel.driverStandings.collectAsStateWithLifecycle()
     val profiles by viewModel.driverProfiles.collectAsStateWithLifecycle()
     val teams = remember(profiles, standings, activeYear) {
-        val fallback = get2026Teams().takeIf { activeYear == 2026 }.orEmpty().associateBy { it.id }
+        val fallback = get2026Teams().takeIf { activeYear == 2026 }.orEmpty().associateBy { ConstructorBrand.resolve(it.id).id }
         val names = (profiles.values.map { it.teamName } + standings.map { it.teamName }).filter { it.isNotBlank() }.distinct()
         if (names.isEmpty()) fallback.values.toList() else names.map { name ->
             val brand = ConstructorBrand.resolve(name)
-            val roster = profiles.values.filter { ConstructorBrand.resolve(it.teamName).id == brand.id }
-                .map { it.fullName }.filter { it.isNotBlank() }
-            fallback[brand.id]?.let { team -> team.copy(drivers = roster.ifEmpty { team.drivers }) }
-                ?: Team(brand.id, name, name, "", "", brand.color, brand.color, "", "", roster, "")
+            val members = profiles.values.filter { ConstructorBrand.resolve(it.teamName).id == brand.id }
+            val roster = members.map { it.fullName }.filter { it.isNotBlank() }
+            val color = members.firstOrNull().teamColorOrDefault(name)
+            fallback[brand.id]?.let { team -> team.copy(color = color, drivers = roster.ifEmpty { team.drivers }) }
+                ?: Team(brand.id, name, name, "", "", color, color, "", "", roster, "")
         }
     }
     val resultsHeld = com.sana.racedash.community.LocalTracking.current?.heldRaceId != null
@@ -137,7 +139,7 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
                         }
                         Column(Modifier.padding(end = 14.dp).widthIn(min = 72.dp), horizontalAlignment = Alignment.End) {
                             TeamLogo(ConstructorBrand.resolve(team.id), Modifier.padding(bottom = 6.dp).size(width = 72.dp, height = 48.dp))
-                            Text(s.points, color = RD.ink, fontSize = 20.sp)
+                            Text(standingPointsLabel(s.points), color = RD.ink, fontSize = 20.sp)
                             s.wins.toIntOrNull()?.let { Caption(plural(it, "win")) }
                         }
                     }
@@ -178,7 +180,8 @@ fun TeamDetailScreen(
     onRetry: () -> Unit = {},
     onCareerDriver: (String) -> Unit = {},
     onCareerConstructor: (String) -> Unit = {},
-    onShare: (() -> Unit)? = null
+    onShare: (() -> Unit)? = null,
+    activeYear: Int = com.sana.racedash.data.FirebaseRepository.FALLBACK_SEASON
 ) {
     // Get standing from Firebase constructor standings
     val brand = ConstructorBrand.resolve(team.id)
@@ -191,8 +194,7 @@ fun TeamDetailScreen(
             .mapNotNull { race ->
                 val roundData = resultsByRound[race.round] ?: return@mapNotNull null
                 val teamResults = roundData.raceResults.filter { r ->
-                    r.team.contains(team.shortName, ignoreCase = true) ||
-                    team.name.contains(r.team, ignoreCase = true)
+                    r.team.isNotBlank() && ConstructorBrand.resolve(r.team).id == brand.id
                 }
                 if (teamResults.isEmpty()) return@mapNotNull null
                 val pts = teamResults.sumOf { r ->
@@ -201,7 +203,7 @@ fun TeamDetailScreen(
                 }
                 // Sprint points count towards the constructors' championship too.
                 val sprintPts = roundData.sprintResults
-                    .filter { r -> r.team.contains(team.shortName, ignoreCase = true) || team.name.contains(r.team, ignoreCase = true) }
+                    .filter { r -> r.team.isNotBlank() && ConstructorBrand.resolve(r.team).id == brand.id }
                     .sumOf { r -> (r.officialPoints ?: calculateSprintPoints(r.position, !r.isClassifiedFinish)).toDouble() }
                 val best = teamResults.filter { it.isClassifiedFinish }.minOfOrNull { it.position }
                 TeamRacePoints(race.round, race.shortName, race.flagEmoji, pts + sprintPts, best)
@@ -213,45 +215,47 @@ fun TeamDetailScreen(
         seasons = emptyList(), coverageLabel = "Career history is loading", complete = false,
         loading = true, active = true
     )
+    val current = resolvedCareer.seasons.firstOrNull { it.year == activeYear }
+    val accent = profiles.values.firstOrNull { ConstructorBrand.resolve(it.teamName).id == brand.id }
+        .teamColorOrDefault(team.id)
     CareerProfileScreen(
-        profile = resolvedCareer, onBack = onBack, onRetry = onRetry,
+        teamColor = accent, profile = resolvedCareer, onBack = onBack, onRetry = onRetry,
         onDriver = onCareerDriver, onConstructor = onCareerConstructor, onShare = onShare,
         currentSummary = {
             Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 20.dp)) {
-                RDLabel("Current season")
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        if (standing != null) {
-                            Text("P${standing.position} · ${standing.points} points", color = RD.ink, fontSize = 24.sp)
-                            Text("${standing.wins} wins this season", color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-                        } else Text("Current championship data is unavailable.", color = RD.secondary, fontSize = 14.sp)
+                RDLabel(if (current?.completed == true) "$activeYear · Final standings" else "$activeYear season")
+                val position = current?.position ?: standing?.position?.takeIf { it > 0 }
+                if (position != null) {
+                    val points = current?.points ?: standing?.points.orEmpty()
+                    Text("P$position · ${pointsWithUnit(points)}", color = RD.ink, fontSize = 24.sp, modifier = Modifier.padding(top = 10.dp))
+                    (current?.wins ?: standing?.wins?.toIntOrNull())?.let {
+                        Text(plural(it, "win"), color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                     }
-                    TeamLogo(brand, Modifier.size(width = 88.dp, height = 64.dp))
-                }
+                } else Text("$activeYear standings pending", color = RD.secondary, fontSize = 14.sp)
                 HorizontalDivider(color = RD.hair, modifier = Modifier.padding(top = 16.dp))
             }
         },
         currentDetails = {
             Column {
-                SectionHeader("Current season · points per race")
+                SectionHeader("$activeYear · points per race")
                 if (raceHistory.isNotEmpty()) {
                     RDSeriesChart(
                         points = orderedSeriesPoints(
                             raceHistory.map { teamSeriesPoint(it.round, it.raceShort, it.points) },
                             races.filter { it.status == SessionStatus.COMPLETED }.associate { it.round to it.shortName }
-                        ), color = team.color, description = "Constructor points per round including sprints", bars = true
+                        ), color = accent, description = "Constructor points per round including sprints", bars = true
                     )
-                    Caption("${raceHistory.size} races · ${formatCareerTeamPoints(raceHistory.sumOf { it.points })} pts incl. sprints", Modifier.padding(ScreenPadding), maxLines = 2)
+                    Caption("${plural(raceHistory.size, "race")} · ${formatCareerTeamPoints(raceHistory.sumOf { it.points })} pts incl. sprints", Modifier.padding(ScreenPadding), maxLines = 2)
                     raceHistory.forEach { rp ->
-                        TeamRacePointsRow(rp = rp, teamColor = team.color)
+                        TeamRacePointsRow(rp = rp, teamColor = accent)
                         HorizontalDivider(color = RD.hair)
                     }
-                } else Caption("Current race data is unavailable.", Modifier.padding(ScreenPadding), maxLines = 3)
+                } else Caption("Round-by-round results for $activeYear are unavailable.", Modifier.padding(ScreenPadding), maxLines = 3)
                 if (teamDrivers.isNotEmpty()) {
-                    SectionHeader("Current drivers")
+                    SectionHeader("$activeYear drivers")
                     teamDrivers.forEach { driver ->
                         Row(Modifier.fillMaxWidth().clickable { onDriverClick(driver.driverCode) }.heightIn(min = 72.dp).padding(ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
-                            RDPortrait(profiles[driver.driverCode]?.headshots.orEmpty(), driver.driverCode, team.color, Modifier.size(42.dp))
+                            RDPortrait(profiles[driver.driverCode]?.headshots.orEmpty(), driver.driverCode, accent, Modifier.size(42.dp))
                             Column(Modifier.weight(1f).padding(start = 16.dp)) {
                                 Text("${driver.firstName} ${driver.lastName}", fontSize = 14.sp, color = RD.ink)
                                 Text("P${driver.position} · ${formatTeamPoints(driver.points)} pts", color = RD.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
@@ -260,8 +264,10 @@ fun TeamDetailScreen(
                         HorizontalDivider(color = RD.hair, modifier = Modifier.padding(horizontal = ScreenPadding))
                     }
                 }
-                SectionHeader("Current team")
-                listOf("Base" to team.base, "Team principal" to team.teamPrincipal, "Power unit" to team.powerUnit).forEach { (label, value) ->
+                val details = listOf("Base" to team.base, "Team leadership" to team.teamPrincipal, "Power unit" to team.powerUnit)
+                    .filter { it.second.isNotBlank() }
+                if (details.isNotEmpty()) SectionHeader("$activeYear team")
+                details.forEach { (label, value) ->
                     Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 12.dp)) {
                         Text(label, color = RD.secondary, fontSize = 12.sp)
                         Text(value, color = RD.ink, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
