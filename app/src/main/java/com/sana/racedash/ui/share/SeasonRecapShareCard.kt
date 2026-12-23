@@ -9,15 +9,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.sana.racedash.data.SeasonRecapData
-import com.sana.racedash.ui.components.RDCircuit
 import com.sana.racedash.ui.components.seasonBackdropPainter
 import com.sana.racedash.ui.theme.getTeamColorById
 import java.time.LocalDate
@@ -39,9 +35,8 @@ fun SeasonRecapShareCard(recap: SeasonRecapData) {
 /** Personal retrospect uses the season share frame and only aggregate viewing information. */
 @Composable
 internal fun SeasonRecapShareCard(
-    season: Int, watched: Int, completed: Int, viewings: Int, modes: List<Pair<String, Int>>, outline: String?
+    season: Int, watched: Int, completed: Int, viewings: Int, modes: List<Pair<String, Int>>
 ) {
-    val backdrop = seasonBackdropPainter()
     ShareFrame(
         accent = com.sana.racedash.ui.theme.AccentRed,
         kicker = "$season · Season in review",
@@ -49,7 +44,7 @@ internal fun SeasonRecapShareCard(
         title = "Grands Prix watched",
         subtitle = if (viewings == 1) "1 viewing logged" else "$viewings viewings logged",
         showAppLabel = false,
-        backdrop = backdrop
+        backdrop = seasonBackdropPainter()
     ) {
         if (modes.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
@@ -65,10 +60,6 @@ internal fun SeasonRecapShareCard(
                     }
                 }
             }
-        }
-        if (backdrop == null && outline != null) {
-            RDCircuit(outline, Modifier.size(100.dp, 62.dp).clearAndSetSemantics {},
-                outlineTint = Color.White, placeholder = {})
         }
     }
 }

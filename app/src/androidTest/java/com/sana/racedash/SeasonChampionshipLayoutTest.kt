@@ -180,7 +180,7 @@ class SeasonChampionshipLayoutTest {
         assertTrue("Points stay in the row", points.right <= row.right)
         assertTrue("Row stays inside the viewport", row.left >= 0.dp && row.right <= width.dp)
         CommunityNavigationTest.captureScreen("season-standings-$width-$scale")
-        scrollTo(hasText("RACE CALENDAR")); ui.onNodeWithText("RACE CALENDAR").assertIsDisplayed()
+        scrollTo(hasText("Race calendar")); ui.onNodeWithText("Race calendar").assertIsDisplayed()
         CommunityNavigationTest.captureScreen("season-calendar-$width-$scale")
     }
     @Test fun layout411Normal() = layout(411, 1f)

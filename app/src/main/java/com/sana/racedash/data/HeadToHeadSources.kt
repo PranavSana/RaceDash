@@ -110,12 +110,7 @@ fun h2hFromArchive(season: CatalogSeason, standings: SeasonChampionship?): H2HSe
 
 /* ───────── OpenF1 (2023 to last completed season) ───────── */
 
-/** "Max VERSTAPPEN" -> "Max Verstappen"; single capitals and mixed-case words are left alone. */
-private fun tidyName(name: String) = name.trim().split(' ').joinToString(" ") {
-    if (it.length > 1 && it == it.uppercase() && it.any(Char::isLetter)) it.lowercase().replaceFirstChar(Char::titlecase) else it
-}
-
-private fun JSONArray.rows(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+internal fun JSONArray.rows(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
 private fun JSONObject.intOrNull(key: String): Int? = if (isNull(key) || !has(key)) null else get(key).toString().toBigDecimalOrNull()?.toInt()
 
 /**
@@ -142,7 +137,7 @@ internal suspend fun loadOpenF1HeadToHead(
         val name = row.optString("full_name").trim().takeIf { it.isNotEmpty() && it != "null" } ?: return@forEach
         if (session in bySession) {
             val identity = resolver.driver(name) // canonical ID and display name; OpenF1 spells surnames in capitals
-            entrants[session to number] = H2HDriver(identity.id, tidyName(identity.name), row.optString("name_acronym").takeIf { it.isNotBlank() && it != "null" }, row.optString("team_name").takeIf { it.isNotBlank() && it != "null" })
+            entrants[session to number] = H2HDriver(identity.id, driverDisplayName(identity.name), row.optString("name_acronym").takeIf { it.isNotBlank() && it != "null" }, row.optString("team_name").takeIf { it.isNotBlank() && it != "null" })
         }
     }
     val grids = try {

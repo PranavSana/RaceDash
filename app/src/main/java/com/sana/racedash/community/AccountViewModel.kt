@@ -2,6 +2,7 @@ package com.sana.racedash.community
 
 import android.content.Context
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuthException
@@ -114,7 +115,9 @@ class AccountViewModel : ViewModel() {
         }
     }
 
-    private fun authError(error: Throwable) = when ((error as? FirebaseAuthException)?.errorCode) {
+    private fun authError(error: Throwable) = if (error is NoCredentialException) {
+        "No Google account is available on this device. Add one in Android settings, or use email."
+    } else when ((error as? FirebaseAuthException)?.errorCode) {
         "ERROR_INVALID_EMAIL" -> "Enter a valid email address."
         "ERROR_WEAK_PASSWORD" -> "Choose a stronger password with at least 6 characters."
         "ERROR_EMAIL_ALREADY_IN_USE" -> "This email already has an account. Try signing in."

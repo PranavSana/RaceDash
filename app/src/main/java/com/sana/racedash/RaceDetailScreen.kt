@@ -1,5 +1,7 @@
 package com.sana.racedash
 
+import com.sana.racedash.data.recapNumber
+import com.sana.racedash.data.fmt
 import com.sana.racedash.community.hasFinishedGrandPrix
 import com.sana.racedash.data.OvertakesSummary
 import androidx.compose.foundation.horizontalScroll
@@ -7,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import com.sana.racedash.ui.components.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.Flag
@@ -30,6 +33,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,7 +54,7 @@ import com.sana.racedash.data.FastestLapData
 import com.sana.racedash.data.RaceControlIncident
 import com.sana.racedash.data.WeatherSummary
 import com.sana.racedash.data.computeRaceRecap
-import com.sana.racedash.data.computeDisplayPoints
+import com.sana.racedash.data.racePoints
 import com.sana.racedash.ui.share.RaceRecapShareCard
 import com.sana.racedash.ui.share.RaceResultShareCard
 import com.sana.racedash.ui.share.SharePreviewDialog
@@ -85,10 +92,11 @@ fun RaceDetailScreen(
     onBack: () -> Unit,
     trackingActions: (@Composable () -> Unit)? = null,
     loadTelemetry: ((Int) -> kotlinx.coroutines.flow.Flow<com.sana.racedash.data.Result<TelemetryData>>)? = null,
-    onCircuit: (() -> Unit)? = null
+    onCircuit: (() -> Unit)? = null,
+    onFeature: OpenFeature? = null
 ) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    var selectedTab by remember { mutableStateOf(if (race.status == SessionStatus.COMPLETED) RaceDetailTab.Results else RaceDetailTab.Schedule) }
+    var selectedTab by androidx.compose.runtime.saveable.rememberSaveable(race.id) { mutableStateOf(if (race.status == SessionStatus.COMPLETED) RaceDetailTab.Results else RaceDetailTab.Schedule) }
     var timelineSection by remember { mutableStateOf(TimelineSection.RaceControl) }
     var showRaceRecap by remember { mutableStateOf(false) }
 
@@ -166,23 +174,17 @@ fun RaceDetailScreen(
         ) {
 
             item {
-                RDLabel("Round ${race.round} · ${race.flagEmoji} ${race.name}", Modifier.padding(top = 16.dp))
+                RDLabel("Round ${race.round} · ${race.flagEmoji} ${race.name}", Modifier.padding(top = 16.dp, bottom = 10.dp))
                 if (!raceIsCompleted) RDDisplay(race.shortName, Modifier.padding(top = 12.dp))
-                RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 220.dp else 236.dp)
+                RDCircuit(race.circuitName, Modifier.fillMaxWidth().height(if (raceIsCompleted) 168.dp else 236.dp)
                     .then(if (onCircuit == null) Modifier else Modifier.clickable(onClickLabel = "Open circuit archive", onClick = onCircuit)),
                     hero = !raceIsCompleted, results = true, unavailable = {
                         Icon(Icons.Outlined.Flag, "Circuit layout unavailable", Modifier.size(24.dp), tint = RD.tertiary)
                     })
             }
 
-            recap?.let { data ->
-                item(key = "race-at-a-glance") { RaceAtAGlance(data) }
-                item(key = "share-race-recap") { PillButton("Share race recap", { showRaceRecap = true }) }
-            }
-
-            if (race.hasFinishedGrandPrix() && roundResults?.raceResults?.isNotEmpty() == true && onCommunity != null) item {
-                trackingActions?.invoke()
-                PillButton(if (trackingActions != null) "Race discussion" else "Community rating", onCommunity, Modifier.fillMaxWidth().padding(vertical = 12.dp), primary = false)
+            if (onFeature != null && raceIsCompleted && race.meetingKey > 0) item(key = "race-extras") {
+                RaceExtras(race.meetingKey, race.shortName, onFeature, Modifier.padding(top = 16.dp))
             }
 
             // ── Sprint Weekend Banner ──────────────────────────────────
@@ -208,8 +210,23 @@ fun RaceDetailScreen(
                 Spacer(Modifier.height(16.dp))
             }
 
-            when (selectedTab) {
-                RaceDetailTab.Results -> raceResultsTab(race, raceIsCompleted, roundResults, telemetry, onSessionClick)
+            // Results carry only a summary of the timing data, so wait for the full set instead of showing half of it.
+            val waiting = telemetryFlow != null && lazyData is com.sana.racedash.data.Result.Loading
+            if (waiting && (selectedTab == RaceDetailTab.Telemetry || selectedTab == RaceDetailTab.Timeline)) item {
+                RDState("Loading race data", "Laps, stops and race control for this race.")
+            } else when (selectedTab) {
+                RaceDetailTab.Results -> {
+                    recap?.let { data ->
+                        item(key = "race-at-a-glance") { RaceAtAGlance(data) }
+                        item(key = "share-race-recap") { PillButton("Share race recap", { showRaceRecap = true }) }
+                    }
+
+                    if (race.hasFinishedGrandPrix() && roundResults?.raceResults?.isNotEmpty() == true && onCommunity != null) item {
+                        trackingActions?.invoke()
+                        PillButton(if (trackingActions != null) "Race discussion" else "Community rating", onCommunity, Modifier.fillMaxWidth().padding(vertical = 12.dp), primary = false)
+                    }
+                    raceResultsTab(race, raceIsCompleted, roundResults, telemetry, onSessionClick)
+                }
                 RaceDetailTab.Schedule -> {
                     // ════════════════════════════════════════
                     // SCHEDULE VIEW
@@ -217,7 +234,7 @@ fun RaceDetailScreen(
 
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { DetailSectionHeader("Weekend Schedule") }
+                            Box(Modifier.weight(1f)) { DetailSectionHeader("Weekend schedule") }
                             // One labelled menu for weekend-level actions instead of a row of icons.
                             if (!raceIsCompleted && (onShareSchedule != null || onCopySchedule != null)) {
                                 var menu by remember { mutableStateOf(false) }
@@ -243,78 +260,31 @@ fun RaceDetailScreen(
                         val session = sessions[i]
                         val canExpand = isExpandable(session.name)
 
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .then(
-                                    if (canExpand) Modifier.clickable(onClick = rememberHapticClick { onSessionClick(session.name) }) else Modifier
-                                )
-                        ) {
-                            val canAddToCalendar = onAddToCalendar != null && (session.status == SessionStatus.SCHEDULED || session.status == SessionStatus.DELAYED)
+                        val canAddToCalendar = onAddToCalendar != null && (session.status == SessionStatus.SCHEDULED || session.status == SessionStatus.DELAYED)
+                        Column {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    // the 48dp calendar button supplies the row's height, keeping rows level
-                                    .padding(start = 16.dp, end = if (canAddToCalendar) 4.dp else 16.dp, top = if (canAddToCalendar) 4.dp else 14.dp, bottom = if (canAddToCalendar) 4.dp else 14.dp),
+                                    .then(if (canExpand) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = rememberHapticClick { onSessionClick(session.name) }) else Modifier)
+                                    .heightIn(min = 60.dp).padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Session icon
-                                Icon(
-                                    imageVector = getSessionIcon(session.name),
-                                    contentDescription = null,
-                                    tint = if (canExpand)
-                                        getSessionColor(session.name)
-                                    else
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = session.name,
-                                        fontSize = 15.sp,
-                                        fontWeight = if (canExpand) FontWeight.SemiBold
-                                                     else FontWeight.Normal,
-                                        color = if (canExpand)
-                                            MaterialTheme.colorScheme.onSurface
-                                        else
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                                    )
-                                    Text(
-                                        text = formatDateTime(race.gmtOffsetSeconds?.takeIf { !useLocalTime }?.let { session.dateTime.toTrackTime(it) } ?: session.dateTime),
-                                        fontSize = 12.sp,
-                                        color = if (canExpand)
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                                        else
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
-                                    )
+                                    Text(session.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = RD.ink)
+                                    Caption(formatDateTime(race.gmtOffsetSeconds?.takeIf { !useLocalTime }?.let { session.dateTime.toTrackTime(it) } ?: session.dateTime), Modifier.padding(top = 2.dp))
                                 }
-                                // Status badge or chevron
                                 if (session == liveSession) {
                                     LiveBadge()
-                                } else if (session == nextSession &&
-                                           liveSession == null &&
-                                           session.status != SessionStatus.COMPLETED &&
-                                           race.status != SessionStatus.COMPLETED) {
-                                    StatusPill("NEXT", highlighted = true)
+                                } else if (session == nextSession && liveSession == null &&
+                                    session.status != SessionStatus.COMPLETED && race.status != SessionStatus.COMPLETED) {
+                                    StatusPill("Next", highlighted = true)
                                 } else if (session.status == SessionStatus.COMPLETED && canExpand) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        StatusPill("Results")
-                                        Spacer(Modifier.width(4.dp))
-                                        Icon(
-                                            Icons.Filled.ChevronRight,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                } else if (session.status == SessionStatus.COMPLETED && !canExpand) {
-                                    StatusPill("Done")
-                                } else {
-                                    StatusPill("Upcoming")
+                                    Caption("Results")
+                                    Icon(Icons.Filled.ChevronRight, null, Modifier.size(20.dp), tint = RD.secondary)
+                                } else if (session.status == SessionStatus.COMPLETED) {
+                                    Caption("Done")
+                                } else if (session.status != SessionStatus.SCHEDULED) {
+                                    StatusPill(session.status.name.lowercase().replaceFirstChar { it.uppercase() })
                                 }
                                 // Only sessions that can still be attended get a calendar action; each is named for screen readers.
                                 if (canAddToCalendar) {
@@ -323,6 +293,7 @@ fun RaceDetailScreen(
                                     }
                                 }
                             }
+                            HorizontalDivider(color = RD.hair)
                         }
                     }
 
@@ -331,29 +302,18 @@ fun RaceDetailScreen(
                     }
                     // Circuit Info
                     item { Spacer(Modifier.height(16.dp)) }
-                    item { DetailSectionHeader("Circuit Info") }
+                    item { DetailSectionHeader("Circuit") }
                     item { AboutRaceCard(race, weather = telemetry.weather) }
 
-                    // Previous Winner / Then vs Now
-                    item { Spacer(Modifier.height(8.dp)) }
-                    item { DetailSectionHeader(if (raceIsCompleted) "Then vs. Now" else "Last Year's Winner") }
-                    item {
-                        val thisYearWinner = roundResults?.raceResults?.firstOrNull { it.position == 1 }
-                        // Only when we actually know last year's winner (new venues have none).
-                        if (race.previousWinner.isNotBlank()) {
-                            if (raceIsCompleted && thisYearWinner != null) {
-                                ThenVsNowCard(race, thisYearWinner, onCircuit)
-                            } else PreviousWinnerCard(race)
-                        }
+                    // Only when last year's winner is actually known (new venues have none).
+                    if (race.previousWinner.isNotBlank()) item {
+                        val winner = roundResults?.raceResults?.firstOrNull { it.position == 1 }?.takeIf { raceIsCompleted }
+                        DetailSectionHeader(if (winner != null) "Then and now" else "Last year's winner")
+                        if (winner != null) ThenVsNowCard(race, winner) else PreviousWinnerCard(race)
                     }
-
-                    // Circuit Facts
-                    item { Spacer(Modifier.height(8.dp)) }
-                    item { DetailSectionHeader("Circuit Facts") }
-                    item {
-                        TrackFactsCard(race)
-                        onCircuit?.let { PillButton("Circuit history", it, Modifier.padding(vertical = 8.dp), primary = false) }
-                    }
+                    val facts = trackFacts(race)
+                    if (facts.isNotEmpty()) item { DetailSectionHeader("Circuit facts"); TrackFactsCard(facts) }
+                    onCircuit?.let { open -> item { PillButton("Circuit history", open, Modifier.padding(top = 12.dp), primary = false) } }
                 }
 
                 RaceDetailTab.Telemetry -> raceTelemetryTab(telemetry, roundResults?.raceResults.orEmpty(), raceIsCompleted)
@@ -402,8 +362,8 @@ fun SprintWeekendBanner() {
             Icon(Icons.Filled.Bolt, null, tint = Color(0xFFFF9800), modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Column {
-                Text("Sprint Weekend", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF9800))
-                Text("Features a Sprint Race on Saturday", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                Text("Sprint weekend", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
+                Caption("A shorter race for points, the day before the Grand Prix", maxLines = 2)
             }
         }
     }
@@ -453,10 +413,6 @@ fun LiveSessionCard(session: Session) {
 }
 
 /* ─────────────────────────────────────────────
-   SESSION ROW
-───────────────────────────────────────────── */
-
-/* ─────────────────────────────────────────────
    RACE RESULT ROW
 ───────────────────────────────────────────── */
 
@@ -473,143 +429,54 @@ internal fun gridSummary(result: RaceResult): String {
     return "Grid P${result.grid}$movement"
 }
 
+/** Winner in red, podium in ink, the rest quieter: legible on every theme, unlike gold and silver. */
+@Composable
+internal fun positionColor(position: Int): Color = when (position) { 1 -> RD.Red; 2, 3 -> RD.ink; else -> RD.secondary }
+
+@Composable
+internal fun ResultLine(position: Int, code: String, name: String, team: String, detail: String, below: (@Composable () -> Unit)? = null, trailing: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("$position", Modifier.width(34.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = positionColor(position))
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                ResultDriverIdentity(code, name, getTeamColor(team))
+                Caption(detail)
+                below?.invoke()
+            }
+            Column(horizontalAlignment = Alignment.End, content = trailing)
+        }
+        HorizontalDivider(color = RD.hair)
+    }
+}
+
 @Composable
 fun RaceResultRow(
     result: RaceResult,
     index: Int,
-    pointsOverride: Int? = null,
+    points: Double = racePoints(result),
     fastestLapDriverCode: String = "",
     onShareClick: (() -> Unit)? = null
 ) {
-    val posColor = when (result.position) {
-        1 -> Color(0xFFFFD700)
-        2 -> Color(0xFFC0C0C0)
-        3 -> Color(0xFFCD7F32)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-    }
-
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-                Text("${result.position}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = posColor)
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                ResultDriverIdentity(result.driverCode, result.driverName, getTeamColor(result.team))
-                Text(
-                    text = listOf(result.team, gridSummary(result)).filter { it.isNotEmpty() }.joinToString("  ·  "),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                // Time with fastest lap indicator
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (fastestLapDriverCode.isNotEmpty() &&
-                        result.driverCode.equals(fastestLapDriverCode, ignoreCase = true)) {
-                        Text(
-                            text = "⚡",
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(end = 3.dp)
-                        )
-                    }
-                    Text(
-                        text = result.time,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (fastestLapDriverCode.isNotEmpty() &&
-                            result.driverCode.equals(fastestLapDriverCode, ignoreCase = true))
-                            Color(0xFFAB20FD)  // Purple for fastest lap
-                        else
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                }
-                // Points
-                val (totalPts, bonusPoint) = computeDisplayPoints(
-                    result = result,
-                    fastestLapDriverCode = fastestLapDriverCode,
-                    pointsOverride = pointsOverride
-                )
-                val ptsText = if (totalPts > 0) "+$totalPts pts" else ""
-                if (ptsText.isNotEmpty()) {
-                    Text(
-                        text = ptsText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (bonusPoint) Color(0xFFAB20FD)
-                                else Color(0xFF4CAF50)
-                    )
-                }
-            }
-            if (onShareClick != null) {
-                Spacer(Modifier.width(4.dp))
-                IconButton(onClick = rememberHapticClick(onClick = onShareClick)) {
-                    Icon(
-                        imageVector = Icons.Filled.Share,
-                        contentDescription = "Share result",
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
+    val fastest = fastestLapDriverCode.isNotEmpty() && result.driverCode.equals(fastestLapDriverCode, ignoreCase = true)
+    ResultLine(result.position, result.driverCode, result.driverName, result.team, listOf(result.team, gridSummary(result)).filter { it.isNotEmpty() }.joinToString("  ·  "),
+        below = if (!fastest) null else ({ Text("Fastest lap", color = RD.fastest, fontSize = 12.sp, fontWeight = FontWeight.Medium) })) {
+        Text(if (result.time.equals("WINNER", ignoreCase = true)) "Winner" else result.time, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
+        if (points > 0) Text("+${recapNumber(points)} pts", fontSize = 12.sp, color = RD.secondary)
+        if (onShareClick != null) IconButton(onClick = rememberHapticClick(onClick = onShareClick)) { Icon(Icons.Filled.Share, "Share result", Modifier.size(18.dp), tint = RD.secondary) }
     }
 }
 
 @Composable
 fun QualiResultRow(result: QualiResult, index: Int) {
-    val posColor = when (result.position) {
-        1 -> Color(0xFFFFD700)
-        2 -> Color(0xFFC0C0C0)
-        3 -> Color(0xFFCD7F32)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-    }
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-                    Text("${result.position}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = posColor)
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    ResultDriverIdentity(result.driverCode, result.driverName, getTeamColor(result.team))
-                    Text(result.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    result.gapToPole?.takeIf { result.position > 1 }?.let {
-                        Text("+%.3f".format(it), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("to pole", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                    }
-                    if (result.eliminatedIn.isNotBlank()) {
-                        Text("OUT IN ${result.eliminatedIn}", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE57373))
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().padding(start = 40.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf("Q1" to result.q1, "Q2" to result.q2, "Q3" to result.q3).forEach { (label, time) ->
-                    if (time != "—") {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), fontWeight = FontWeight.Medium)
-                            Text(time, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f))
-                        }
-                    }
-                }
-            }
+    val times = listOf("Q1" to result.q1, "Q2" to result.q2, "Q3" to result.q3).filter { it.second.isNotBlank() && it.second != "—" }
+    ResultLine(result.position, result.driverCode, result.driverName, result.team, result.team, below = {
+        if (times.isNotEmpty()) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            times.forEach { (label, time) -> Column { Text(label, fontSize = 11.sp, color = RD.secondary); Text(time, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink) } }
         }
+    }) {
+        if (result.position == 1) Text("Pole", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
+        else result.gapToPole?.let { Text("+%.3f".fmt(it), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RD.ink) }
+        if (result.eliminatedIn.isNotBlank()) Caption("Out in ${result.eliminatedIn}")
     }
 }
 
@@ -619,9 +486,7 @@ fun QualiResultRow(result: QualiResult, index: Int) {
 
 @Composable
 fun TelemetrySectionHeader(title: String) {
-    // "🏎 TYRE STRATEGY" -> "Tyre strategy": drop the emoji prefix and shout, keep the editorial headline.
-    val text = title.dropWhile { !it.isLetter() }.lowercase().replaceFirstChar { it.uppercase() }
-    Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+    Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
 }
 
 fun compoundColor(compound: String): Color = when (compound.uppercase()) {
@@ -645,243 +510,74 @@ fun compoundInitial(compound: String): String = when (compound.uppercase()) {
     else           -> "?"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FastestLapCard(lap: FastestLapData) {
-    val teamColor = getTeamColor(lap.team)
-    val rankColor = when (lap.rank) {
-        1 -> Color(0xFFFFD700); 2 -> Color(0xFFC0C0C0); 3 -> Color(0xFFCD7F32)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+    val splits = listOf("S1" to lap.sector1, "S2" to lap.sector2, "S3" to lap.sector3).filter { it.second.isNotBlank() && it.second != "—" }
+        .map { (label, time) -> label to time.removePrefix("0:") } +
+        if (lap.speedTrap > 0) listOf("Trap" to "${lap.speedTrap} km/h") else emptyList()
+    ResultLine(lap.rank, lap.driverCode, lap.driverName, lap.team, lap.team, below = if (splits.isEmpty()) null else ({
+        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            splits.forEach { (label, value) -> Column { Text(label, fontSize = 11.sp, color = RD.secondary); Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = RD.ink) } }
+        }
+    })) {
+        Text(lap.lapTime, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (lap.rank == 1) RD.fastest else RD.ink)
+        Caption("Lap ${lap.lapNumber}")
     }
-    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Box(modifier = Modifier.size(32.dp).clip(CircleShape).background(rankColor.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-                    Text(text = "${lap.rank}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = rankColor)
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    ResultDriverIdentity(lap.driverCode, lap.driverName, teamColor)
-                    Text(text = lap.team, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(text = lap.lapTime, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (lap.rank == 1) Color(0xFFFF00FF) else MaterialTheme.colorScheme.onSurface)
-                    Text(text = "Lap ${lap.lapNumber}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+}
+
+/** Every driver's stints on one lap axis, in finishing order. Segments show the compound and stint length. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TyreStrategyChart(stints: List<StintData>, raceResults: List<RaceResult>, totalLaps: Int) {
+    val laps = maxOf(totalLaps, stints.maxOfOrNull { it.lapEnd } ?: 0, 1)
+    val finish = raceResults.associate { it.driverCode.uppercase() to it.position }
+    val drivers = stints.filter { it.driverCode.isNotBlank() }.groupBy { it.driverCode }.entries
+        .sortedWith(compareBy({ finish[it.key.uppercase()] ?: Int.MAX_VALUE }, { it.key }))
+    RDCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Tyre strategy", color = RD.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            FlowRow(Modifier.padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET").filter { c -> stints.any { it.compound.equals(c, true) } }.forEach { compound ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CompoundDot(compound, 12.dp)
+                        Text(compound.lowercase().replaceFirstChar { it.uppercase() }, Modifier.padding(start = 6.dp), color = RD.secondary, fontSize = 12.sp)
+                    }
                 }
             }
-            if (lap.sector1.isNotEmpty() && lap.sector1 != "—") {
-                Spacer(Modifier.height(10.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("S1" to lap.sector1, "S2" to lap.sector2, "S3" to lap.sector3).forEachIndexed { i, (label, time) ->
-                        val sectorColor = when (i) { 0 -> Color(0xFFE8002D); 1 -> Color(0xFFFFD514); else -> Color(0xFF9B59B6) }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = label, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = sectorColor)
-                            Text(text = time, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+            drivers.forEach { (code, rows) ->
+                val ordered = rows.sortedBy { it.lapStart }
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).semantics(mergeDescendants = true) {
+                    contentDescription = "$code: " + ordered.joinToString { "${it.compound.lowercase()} laps ${it.lapStart} to ${it.lapEnd}" }
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    Text(code, Modifier.width(44.dp), color = RD.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.weight(1f).height(22.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        var next = 1
+                        ordered.forEach { stint ->
+                            val from = stint.lapStart.coerceIn(next, laps)
+                            val length = (stint.lapEnd.coerceAtMost(laps) - from + 1)
+                            if (length <= 0) return@forEach
+                            if (from > next) Spacer(Modifier.weight((from - next).toFloat()))
+                            Box(Modifier.weight(length.toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(compoundColor(stint.compound))
+                                .border(1.dp, RD.hair, RoundedCornerShape(4.dp)), Alignment.Center) {
+                                if (length * 10 >= laps) Text("$length", color = compoundForeground(stint.compound), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                            next = from + length
                         }
-                    }
-                    if (lap.speedTrap > 0) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = "TRAP", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00BCD4))
-                            Text(text = "${lap.speedTrap} km/h", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
-                        }
+                        if (next <= laps) Spacer(Modifier.weight((laps - next + 1).toFloat()))
                     }
                 }
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 44.dp, top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Caption("Lap 1"); Caption("Lap $laps")
             }
         }
     }
 }
 
 @Composable
-fun TyreStrategyChart(stints: List<StintData>, totalLaps: Int) {
-    val effectiveTotalLaps = if (totalLaps > 0) totalLaps else (stints.maxOfOrNull { it.lapEnd } ?: 60)
-    val driverOrder = stints.map { it.driverCode }.distinct()
-    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(Modifier.padding(14.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Lap 1", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                Text("Lap $effectiveTotalLaps", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-            }
-            driverOrder.forEach { code ->
-                val driverStints = stints.filter { it.driverCode == code }.sortedBy { it.stintNumber }
-                if (driverStints.isNotEmpty()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = code, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.width(40.dp))
-                        Box(modifier = Modifier.weight(1f).height(18.dp)) {
-                            Row(Modifier.fillMaxSize()) {
-                                driverStints.forEach { stint ->
-                                    val startFrac = (stint.lapStart - 1f) / effectiveTotalLaps
-                                    val endFrac = stint.lapEnd.toFloat() / effectiveTotalLaps
-                                    val widthFrac = (endFrac - startFrac).coerceIn(0f, 1f)
-                                    val color = compoundColor(stint.compound)
-                                    if (startFrac > 0 && driverStints.indexOf(stint) == 0) Spacer(Modifier.weight(startFrac))
-                                    Box(modifier = Modifier.weight(widthFrac.coerceAtLeast(0.01f)).fillMaxHeight().padding(horizontal = 1.dp).clip(RoundedCornerShape(3.dp)).background(color), contentAlignment = Alignment.Center) {
-                                        Text(text = compoundInitial(stint.compound), fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = compoundForeground(stint.compound))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf("SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET").forEach { compound ->
-                    if (stints.any { it.compound.uppercase() == compound }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(compoundColor(compound)))
-                            Spacer(Modifier.width(4.dp))
-                            Text(text = compound.first().toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun RaceReplayStintChart(
-    stints: List<StintData>,
-    raceResults: List<RaceResult>,
-    totalLaps: Int
-) {
-    val effectiveTotalLaps = if (totalLaps > 0) {
-        totalLaps
-    } else {
-        stints.maxOfOrNull { it.lapEnd } ?: 60
-    }
-    val positionByDriver = raceResults.associate { it.driverCode.uppercase() to it.position }
-    val driverOrder = stints
-        .map { it.driverCode }
-        .filter { it.isNotBlank() }
-        .distinct()
-        .sortedWith(
-            compareBy<String> { positionByDriver[it.uppercase()] ?: Int.MAX_VALUE }
-                .thenBy { it }
-        )
-
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 60.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    "Lap 1",
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                )
-                Text(
-                    "Lap $effectiveTotalLaps",
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                )
-            }
-
-            driverOrder.forEach { code ->
-                val driverStints = stints
-                    .filter { it.driverCode.equals(code, ignoreCase = true) }
-                    .sortedWith(compareBy<StintData> { it.lapStart }.thenBy { it.stintNumber })
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = code,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        modifier = Modifier.width(60.dp)
-                    )
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(22.dp)
-                    ) {
-                        val chartWidth = this.maxWidth
-                        Row(Modifier.fillMaxSize()) {
-                            var cursorLap = 1
-                            driverStints.forEach { stint ->
-                                val startLap = stint.lapStart.coerceIn(1, effectiveTotalLaps)
-                                val endLap = stint.lapEnd.coerceIn(startLap, effectiveTotalLaps)
-                                val gapLaps = (startLap - cursorLap).coerceAtLeast(0)
-                                val stintLaps = (endLap - startLap + 1)
-                                    .coerceAtLeast(1)
-                                    .coerceAtMost(effectiveTotalLaps)
-                                val widthFraction = stintLaps / effectiveTotalLaps.toFloat()
-                                val segmentWidth = chartWidth * widthFraction
-
-                                if (gapLaps > 0) {
-                                    Spacer(Modifier.weight(gapLaps.coerceAtMost(effectiveTotalLaps).toFloat()))
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(stintLaps.toFloat())
-                                        .fillMaxHeight()
-                                        .padding(horizontal = 1.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(compoundColor(stint.compound)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (segmentWidth > 15.dp) {
-                                        Text(
-                                            text = compoundInitial(stint.compound),
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = compoundForeground(stint.compound)
-                                        )
-                                    }
-                                }
-                                cursorLap = endLap + 1
-                            }
-
-                            val remainingLaps = (effectiveTotalLaps - cursorLap + 1).coerceAtLeast(0)
-                            if (remainingLaps > 0) {
-                                Spacer(Modifier.weight(remainingLaps.toFloat()))
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                listOf("SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET").forEach { compound ->
-                    if (stints.any { it.compound.equals(compound, ignoreCase = true) }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(compoundColor(compound))
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = compoundInitial(compound),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+internal fun CompoundDot(compound: String, size: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(compoundColor(compound)).border(1.dp, RD.tertiary, CircleShape))
 }
 
 @Composable
@@ -911,22 +607,35 @@ internal fun EmptyHint(text: String) {
     }
 }
 
-/** Total overtakes and the top three overtakers, as a few big numbers. */
+/** Every recorded change of place, with gains and losses per driver as bars either side of a centre line. */
 @Composable
 fun OvertakesCard(o: OvertakesSummary) {
-    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+    val rows = o.breakdown.filter { it.gained > 0 || it.lost > 0 }.sortedByDescending { it.gained }
+    val most = rows.maxOfOrNull { maxOf(it.gained, it.lost) }?.coerceAtLeast(1) ?: 1
+    RDCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text("${o.totalOvertakes}", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            Caption("Recorded position changes. Data may be incomplete.", maxLines = 2)
-            o.breakdown.forEach { row ->
-                Caption("${row.driverCode} · +${row.gained} / −${row.lost}", Modifier.padding(top = 4.dp))
-            }
-            if (o.topOvertakers.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                o.topOvertakers.forEach { t ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ResultDriverIdentity(t.driverCode, t.driverName, getTeamColor(t.team), Modifier.weight(1f))
-                        Text("${t.count}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Text(plural(o.totalOvertakes, "position change"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
+            Caption("On track and through pit stops. Some may be missing from the timing feed.", maxLines = 3)
+            if (rows.isEmpty()) o.topOvertakers.forEach { t ->
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ResultDriverIdentity(t.driverCode, t.driverName, getTeamColor(t.team), Modifier.weight(1f))
+                    Text("${t.count}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp, start = 44.dp)) { Caption("Lost", Modifier.weight(1f)); Caption("Gained") }
+                rows.forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics { contentDescription = "${row.driverCode}, ${row.gained} gained, ${row.lost} lost" },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(row.driverCode, Modifier.width(44.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
+                        Text("${row.lost}", Modifier.width(28.dp), fontSize = 13.sp, color = RD.secondary)
+                        Box(Modifier.weight(1f).height(8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Box(Modifier.fillMaxWidth(row.lost / most.toFloat()).fillMaxHeight().background(RD.loss, RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)))
+                        }
+                        Spacer(Modifier.width(2.dp))
+                        Box(Modifier.weight(1f).height(8.dp)) {
+                            Box(Modifier.fillMaxWidth(row.gained / most.toFloat()).fillMaxHeight().background(RD.gain, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)))
+                        }
+                        Text("${row.gained}", Modifier.width(28.dp), textAlign = TextAlign.End, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
                     }
                 }
             }
@@ -936,145 +645,29 @@ fun OvertakesCard(o: OvertakesSummary) {
 
 @Composable
 fun TimelinePitStopRow(pit: PitStopData) {
-    val teamColor = readableTeamColor(getTeamColorById(teamNameToConstructorId(pit.team)))
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = "LAP",
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                    )
-                    Text(
-                        text = pit.lap.toString(),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(teamColor)
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = pit.driverCode,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = pit.team,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(if (pit.stopDuration > 0) "${"%.1f".format(pit.stopDuration)}s" else "—", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = teamColor)
-                Caption(if (pit.stopDuration > 0) "Stationary" else "Stop unavailable")
-                if (pit.laneDuration > 0) Caption("Lane ${"%.1f".format(pit.laneDuration)}s")
-            }
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.width(52.dp)) { Caption("Lap"); Text("${pit.lap}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink) }
+        Column(Modifier.weight(1f)) { ResultDriverIdentity(pit.driverCode, pit.driverName, getTeamColor(pit.team)); Caption(pit.team) }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(if (pit.stopDuration > 0) "%.1fs".fmt(pit.stopDuration) else "—", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
+            Caption(if (pit.laneDuration > 0) "%.1fs in pit lane".fmt(pit.laneDuration) else if (pit.stopDuration > 0) "Stationary" else "Not timed")
         }
     }
+    HorizontalDivider(color = RD.hair)
 }
 
 @Composable
 fun PitStopLeaderboard(pitStops: List<PitStopData>) {
-    val ranked = pitStops
-        .filter { it.stopDuration > 0 }
-        .sortedBy { it.stopDuration }
-        .take(3)
-
+    val ranked = pitStops.filter { it.stopDuration > 0 }.sortedBy { it.stopDuration }.take(3)
     if (ranked.isEmpty()) return
-
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "🏆 FASTEST PIT STOPS",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                letterSpacing = 1.sp
-            )
-            Spacer(Modifier.height(10.dp))
-
+    RDCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Fastest pit stops", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
             ranked.forEachIndexed { index, pit ->
-                val teamColor = getTeamColor(pit.team)
-                val medalColor = when (index) {
-                    0 -> Color(0xFFFFD700)
-                    1 -> Color(0xFFC0C0C0)
-                    else -> Color(0xFFCD7F32)
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${index + 1}",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = medalColor,
-                        modifier = Modifier.width(24.dp)
-                    )
-                    Column(Modifier.weight(1f)) {
-                        ResultDriverIdentity(pit.driverCode, pit.driverName, teamColor)
-                        Text(
-                            text = "Lap ${pit.lap}",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "${"%.3f".format(pit.stopDuration)}s",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (index == 0) Color(0xFFFFD700) else MaterialTheme.colorScheme.onSurface
-                        )
-                        if (index == 0) {
-                            Text(
-                                text = "⚡ FASTEST",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFFD700)
-                            )
-                        }
-                    }
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${index + 1}", Modifier.width(26.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = positionColor(index + 1))
+                    Column(Modifier.weight(1f)) { ResultDriverIdentity(pit.driverCode, pit.driverName, getTeamColor(pit.team)); Caption("Lap ${pit.lap}") }
+                    Text("%.1fs".fmt(pit.stopDuration), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (index == 0) RD.fastest else RD.ink)
                 }
             }
         }
@@ -1103,10 +696,10 @@ fun AboutRaceCard(race: Race, weather: WeatherSummary? = null) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    AboutStat("First Race", race.firstRaceYear.toString())
+                    AboutStat("First race", race.firstRaceYear.toString())
                     AboutStat("Laps", race.laps.toString())
-                    AboutStat("Length", "${"%.3f".format(race.circuitLengthKm)} km")
-                    AboutStat("Distance", "${"%.0f".format(race.laps * race.circuitLengthKm)} km")
+                    AboutStat("Length", "${"%.3f".fmt(race.circuitLengthKm)} km")
+                    AboutStat("Distance", "${"%.0f".fmt(race.laps * race.circuitLengthKm)} km")
                 }
             }
 
@@ -1128,7 +721,7 @@ fun AboutRaceCard(race: Race, weather: WeatherSummary? = null) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "$weatherLabel · ${"%.0f".format(weather.maxTrackTemp)}°C track · ${"%.0f".format(weather.avgAirTemp)}°C air",
+                        text = "$weatherLabel · ${"%.0f".fmt(weather.maxTrackTemp)}°C track · ${"%.0f".fmt(weather.avgAirTemp)}°C air",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -1143,135 +736,55 @@ fun AboutStat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+        Caption(label)
     }
 }
 
 @Composable
 fun PreviousWinnerCard(race: Race) {
-    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+    RDCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFFFD700).copy(alpha = 0.15f), modifier = Modifier.size(48.dp)) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.EmojiEvents, null, tint = Color(0xFFFFD700), modifier = Modifier.size(26.dp))
-                }
-            }
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text("${race.previousWinnerYear} Winner", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                Spacer(Modifier.height(2.dp))
-                Text(race.previousWinner, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Icon(Icons.Filled.EmojiEvents, null, Modifier.size(24.dp), tint = RD.Red)
+            Column(Modifier.padding(start = 14.dp)) {
+                Caption("${race.previousWinnerYear} winner")
+                Text(race.previousWinner, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink)
             }
         }
     }
 }
 
 @Composable
-private fun ThenVsNowCard(race: Race, thisYearWinner: RaceResult, onCircuit: (() -> Unit)?) {
-    val isRepeatWinner = thisYearWinner.driverName.equals(race.previousWinner, ignoreCase = true)
-
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${race.previousWinnerYear}",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = race.previousWinner,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Filled.SwapHoriz,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                    modifier = Modifier
-                        .size(20.dp)
-                        .align(Alignment.CenterVertically)
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Text(
-                        text = (race.sourceSeason ?: race.raceDateUtc?.year ?: race.raceDateTime.year).toString(),
-                        fontSize = 11.sp,
-                        color = readableTeamColor(getTeamColor(thisYearWinner.team)),
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = thisYearWinner.driverName,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = if (isRepeatWinner)
-                    Color(0xFFFFD700).copy(alpha = 0.15f)
-                else
-                    Color(0xFF4CAF50).copy(alpha = 0.15f)
-            ) {
-                Text(
-                    text = if (isRepeatWinner) "🔁 Repeat Winner" else "🆕 New Winner This Year",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isRepeatWinner) Color(0xFFFFD700) else Color(0xFF4CAF50),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-            onCircuit?.let { openCircuit ->
-                PillButton("Circuit history", openCircuit, Modifier.padding(top = 8.dp), primary = false)
-            }
-        }
-    }
-}
-
-@Composable
-fun TrackFactsCard(race: Race) {
-    val facts = buildList {
-        add(Icons.Filled.Speed to "Top speeds exceed 300 km/h on the main straight")
-        if (race.circuitLengthKm > 6.0) add(Icons.Filled.Straighten to "One of the longest circuits on the calendar at ${"%.3f".format(race.circuitLengthKm)} km")
-        if (race.laps > 65)              add(Icons.Filled.Loop      to "High lap count of ${race.laps} — tire strategy is critical here")
-        if (race.firstRaceYear in 1..1969) add(Icons.Filled.History to "One of F1's oldest venues, hosting Grands Prix since ${race.firstRaceYear}")
-        if (race.firstRaceYear == 2026)  add(Icons.Filled.History   to "Brand-new for 2026 — the first Formula 1 race at this circuit")
-        if (race.isSprintWeekend)        add(Icons.Filled.Bolt      to "Sprint format — only one practice before qualifying")
-    }
-
-    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+private fun ThenVsNowCard(race: Race, winner: RaceResult) {
+    val repeat = winner.driverName.equals(race.previousWinner, ignoreCase = true)
+    val season = race.sourceSeason ?: race.raceDateUtc?.year ?: race.raceDateTime.year
+    RDCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            facts.forEachIndexed { i, (icon, text) ->
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp).padding(top = 1.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f), lineHeight = 19.sp)
-                }
-                if (i < facts.lastIndex) {
-                    Spacer(Modifier.height(10.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), modifier = Modifier.padding(start = 28.dp))
-                    Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                listOf(race.previousWinnerYear to race.previousWinner, season to winner.driverName).forEach { (year, name) ->
+                    Column(Modifier.weight(1f)) { Caption("$year winner"); Text(name, Modifier.padding(top = 2.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink) }
                 }
             }
+            Caption(if (repeat) "Won here two years running" else "A different winner this time", Modifier.padding(top = 10.dp), maxLines = 2)
+        }
+    }
+}
+
+/** Only facts that say something about this circuit; nothing is shown when there are none. */
+internal fun trackFacts(race: Race): List<String> = buildList {
+    if (race.circuitLengthKm > 6.0) add("One of the longest laps on the calendar at ${"%.3f".fmt(race.circuitLengthKm)} km")
+    if (race.circuitLengthKm in .1..4.0) add("One of the shortest laps on the calendar at ${"%.3f".fmt(race.circuitLengthKm)} km")
+    if (race.laps > 65) add("${race.laps} laps, so tyre life decides a lot here")
+    if (race.firstRaceYear in 1..1969) add("Has hosted Grands Prix since ${race.firstRaceYear}")
+    if (race.firstRaceYear > 0 && race.firstRaceYear == (race.sourceSeason ?: race.raceDateTime.year)) add("First Formula 1 race at this circuit")
+    if (race.isSprintWeekend) add("Sprint weekend, with only one practice before qualifying")
+}
+
+@Composable
+fun TrackFactsCard(facts: List<String>) {
+    RDCard(Modifier.fillMaxWidth()) {
+        facts.forEachIndexed { i, text ->
+            if (i > 0) HorizontalDivider(color = RD.hair)
+            Text(text, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), fontSize = 14.sp, color = RD.ink)
         }
     }
 }
@@ -1281,27 +794,6 @@ fun DetailSectionHeader(text: String) {
     Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
 }
 
-fun getSessionColor(name: String): Color = when {
-    name == "Sprint Qualifying"   -> Color(0xFFFF9800)
-    name == "Sprint Race"         -> Color(0xFF2196F3)
-    name.startsWith("Practice")   -> Color(0xFFFFC107)
-    name == "Qualifying"          -> Color(0xFF9C27B0)
-    name == "Race"                -> Color(0xFFE10600)
-    else                          -> Color.Gray
-}
-
-fun getSessionIcon(name: String): ImageVector = when {
-    name.startsWith("Practice")   -> Icons.Filled.Build
-    name == "Sprint Qualifying"   -> Icons.Filled.Bolt
-    name == "Sprint Race"         -> Icons.Filled.EmojiFlags
-    name == "Qualifying"          -> Icons.Filled.Flag
-    name == "Race"                -> Icons.Filled.SportsMotorsports
-    else                          -> Icons.Filled.Event
-}
-
 fun getTeamColor(team: String): Color = ConstructorBrand.resolve(team).color
 
 fun teamNameToConstructorId(team: String): String = ConstructorBrand.resolve(team).id
-
-fun formatSessionTime(dt: LocalDateTime): String =
-    dt.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE, dd MMM • HH:mm"))

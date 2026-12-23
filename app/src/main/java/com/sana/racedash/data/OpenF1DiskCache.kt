@@ -69,7 +69,7 @@ internal class OpenF1DiskCache(
 
     private fun entry(path: String): File {
         val digest = MessageDigest.getInstance("SHA-256").digest(path.toByteArray(Charsets.UTF_8))
-        val key = digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val key = digest.joinToString("") { "%02x".fmt(it.toInt() and 0xff) }
         return File(directory, "$key.json")
     }
 

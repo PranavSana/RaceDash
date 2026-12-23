@@ -77,7 +77,7 @@ class ReadyFor2027NavigationTest {
         for (tab in listOf("Races", "Drivers", "Teams", "Community")) {
             ui.onAllNodesWithText(tab).onLast().performClick()
             when (tab) {
-                "Races" -> waitText("2026 Season")
+                "Races" -> waitText("2026 season")
                 "Drivers" -> waitText("Drivers' championship")
                 "Teams" -> waitText("Constructors' championship")
                 "Community" -> waitText("Discover")
@@ -98,7 +98,7 @@ class ReadyFor2027NavigationTest {
             ui.onNodeWithText("QA1", substring = true).assertExists()
             CommunityNavigationTest.captureScreen("live-after-rollover")
             ui.onAllNodesWithText("Races").onLast().performClick()
-            waitText("2027 Season")
+            waitText("2027 season")
             waitText("Cancelled", substring = true)
             waitText("0 / 2 rounds complete")
             CommunityNavigationTest.captureScreen("live-2027-calendar")

@@ -54,7 +54,7 @@ fun RacesScreen(
     }
     var picker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("$season Season", onTitleClick = { picker = true }, onShare = onShare?.let { share -> { share(season) } }, shareLabel = "Share season")
+        RDTopBar("$season season", onTitleClick = { picker = true }, onShare = onShare?.let { share -> { share(season) } }, shareLabel = "Share season")
         LazyRow(modifier = Modifier.selectableGroup(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(if (season in seasons.take(4)) seasons.take(4) else seasons.take(3) + season, key = { it }, contentType = { "season-shortcut" }) { year ->
                 RaceSelectionPill("$year", season == year, { viewModel.select(year) })
@@ -144,7 +144,7 @@ internal fun RacesSeasonContent(
                                 RDEraPlate(season, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)
                                     .aspectRatio(3f))
                             }
-                            Text("RACE CALENDAR", Modifier.padding(top = if (championship != null) 16.dp else 0.dp).semantics { heading() },
+                            Text("Race calendar", Modifier.padding(top = if (championship != null) 16.dp else 0.dp).semantics { heading() },
                                 color = RD.ink, style = MaterialTheme.typography.titleLarge)
                             Caption("$done / ${eligible.size} rounds complete", Modifier.padding(top = 5.dp))
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(3.dp)) {

@@ -254,7 +254,7 @@ internal fun CommunityDiscover(
             }
 
             if (onCircuits != null) item("circuits") {
-                PillButton("Circuits", onCircuits, Modifier.fillMaxWidth(), primary = false)
+                Box(Modifier.padding(top = 12.dp)) { ProfileLink("Circuits", "Every Grand Prix track since 1950", onCircuits) }
             }
             val collections = (archive as? Result.Success)?.data?.collections.orEmpty()
             if (collections.isNotEmpty()) {

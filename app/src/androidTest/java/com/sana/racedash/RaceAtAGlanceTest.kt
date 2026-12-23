@@ -63,7 +63,7 @@ class RaceAtAGlanceTest {
         ui.setContent { RaceDashTheme { Surface { RaceAtAGlance(recap) } } }
         ui.onNodeWithText("RACE AT A GLANCE").assertExists()
         ui.onNodeWithText("3 classified finishers", useUnmergedTree = true).assertExists()
-        for (label in listOf("Pole", "Fastest lap", "Conditions", "Overtakes", "Race control", "CHAMPIONSHIP IMPACT"))
+        for (label in listOf("Pole", "Fastest lap", "Conditions", "Position changes", "Race control", "CHAMPIONSHIP IMPACT"))
             ui.onNodeWithText(label, useUnmergedTree = true).assertDoesNotExist()
         val announcements = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)).fetchSemanticsNodes()
         assertEquals("Winner, two podium places, supplied grid-based mover and classification", 5, announcements.size)
@@ -77,7 +77,7 @@ class RaceAtAGlanceTest {
         val recap = requireNotNull(computeRaceRecap(race, results.copy(telemetry = TelemetryData(
             overtakes = OvertakesSummary(0), weather = WeatherSummary(wasWetRace = false, hasWetRace = true)))))
         ui.setContent { RaceDashTheme { Surface { RaceAtAGlance(recap) } } }
-        ui.onNodeWithText("Overtakes", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("Position changes", useUnmergedTree = true).assertExists()
         ui.onNodeWithText("0", useUnmergedTree = true).assertExists()
         ui.onNodeWithText("Dry race", useUnmergedTree = true).assertExists()
         ui.onAllNodes(hasText("°C", substring = true), useUnmergedTree = true).assertCountEquals(0)

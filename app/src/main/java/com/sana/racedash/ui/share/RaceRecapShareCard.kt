@@ -1,9 +1,9 @@
 package com.sana.racedash.ui.share
 
+import com.sana.racedash.data.recapNumber
 import androidx.compose.runtime.Composable
 import com.sana.racedash.data.RaceRecapData
 import com.sana.racedash.getTeamColor
-import com.sana.racedash.recapNumber
 
 @Composable
 fun RaceRecapShareCard(recap: RaceRecapData) {
@@ -16,7 +16,7 @@ fun RaceRecapShareCard(recap: RaceRecapData) {
     ) {
         recap.fastestLap?.let { ShareStat("Fastest lap", "${it.driverName} · ${it.lapTime}") }
         recap.biggestMover?.let { ShareStat("Biggest mover", "${it.result.driverName} +${it.positionsGained}") }
-        recap.totalOvertakes?.let { ShareStat("Overtakes", it.toString()) }
+        recap.totalOvertakes?.let { ShareStat("Position changes", it.toString()) }
         val conditions = listOfNotNull(recap.wasWetRace?.let { if (it) "Wet" else "Dry" },
             recap.maxTrackTemp?.let { "${recapNumber(it)}°C track" })
         if (conditions.isNotEmpty()) ShareStat("Conditions", conditions.joinToString(" · "))

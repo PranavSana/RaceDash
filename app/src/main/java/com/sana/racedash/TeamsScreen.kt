@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import com.sana.racedash.data.recapNumber
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,8 +22,8 @@ import com.sana.racedash.data.ProfileIdentity
 import com.sana.racedash.data.ProfileKind
 import com.sana.racedash.data.ConstructorStanding
 import com.sana.racedash.data.RoundResults
-import com.sana.racedash.data.calculateF1Points
-import com.sana.racedash.data.calculateSprintPoints
+import com.sana.racedash.data.racePoints
+import com.sana.racedash.data.sprintPoints
 import com.sana.racedash.ui.components.*
 
 /* ─────────────────────────────────────────────
@@ -114,7 +115,7 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
             return@Column
         }
         LazyColumn(contentPadding = PaddingValues(16.dp), modifier = Modifier.fillMaxSize()) {
-            item { RDLabel("${standings.size} teams · $activeYear"); RDDisplay("Teams", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
+            item { RDLabel(if (standings.isEmpty()) "$activeYear season" else "${plural(standings.size, "team")} · $activeYear"); RDDisplay("Teams", Modifier.padding(top = 10.dp, bottom = 18.dp)) }
             if (standings.isEmpty()) item {
                 when (val result = state) {
                     is com.sana.racedash.data.Result.Error -> RDState("Constructors unavailable", result.message, viewModel::refresh)
@@ -137,7 +138,7 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
                             Spacer(Modifier.height(10.dp))
                             Box(Modifier.fillMaxWidth().height(3.dp).background(RD.hair)) { Box(Modifier.fillMaxWidth(((s.points.toFloatOrNull() ?: 0f) / (standings.firstOrNull()?.points?.toFloatOrNull() ?: 1f).coerceAtLeast(1f)).coerceIn(0f, 1f)).fillMaxHeight().background(team.color)) }
                         }
-                        Column(Modifier.padding(end = 14.dp).widthIn(min = 72.dp), horizontalAlignment = Alignment.End) {
+                        Column(Modifier.padding(end = 14.dp).padding(vertical = 10.dp).widthIn(min = 72.dp), horizontalAlignment = Alignment.End) {
                             TeamLogo(ConstructorBrand.resolve(team.id), Modifier.padding(bottom = 6.dp).size(width = 72.dp, height = 48.dp))
                             Text(standingPointsLabel(s.points), color = RD.ink, fontSize = 20.sp)
                             s.wins.toIntOrNull()?.let { Caption(plural(it, "win")) }
@@ -147,7 +148,7 @@ fun TeamsScreen(onTeamClick: (Team) -> Unit, viewModel: DashboardViewModel) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("${s.position}   ${s.teamName}", color = RD.ink, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Caption("${s.points} pts · ${s.wins} wins", Modifier.padding(top = 8.dp))
+                            Caption("${s.points} pts · ${s.wins.toIntOrNull()?.let { plural(it, "win") } ?: "0 wins"}", Modifier.padding(top = 8.dp))
                         }
                         TeamLogo(ConstructorBrand.resolve(s.teamName), Modifier.size(width = 72.dp, height = 48.dp))
                     }
@@ -197,14 +198,11 @@ fun TeamDetailScreen(
                     r.team.isNotBlank() && ConstructorBrand.resolve(r.team).id == brand.id
                 }
                 if (teamResults.isEmpty()) return@mapNotNull null
-                val pts = teamResults.sumOf { r ->
-                    (r.officialPoints
-                        ?: calculateF1Points(r.position, !r.isClassifiedFinish, roundData.raceResults.size)).toDouble()
-                }
+                val pts = teamResults.sumOf(::racePoints)
                 // Sprint points count towards the constructors' championship too.
                 val sprintPts = roundData.sprintResults
                     .filter { r -> r.team.isNotBlank() && ConstructorBrand.resolve(r.team).id == brand.id }
-                    .sumOf { r -> (r.officialPoints ?: calculateSprintPoints(r.position, !r.isClassifiedFinish)).toDouble() }
+                    .sumOf(::sprintPoints)
                 val best = teamResults.filter { it.isClassifiedFinish }.minOfOrNull { it.position }
                 TeamRacePoints(race.round, race.shortName, race.flagEmoji, pts + sprintPts, best)
             }
@@ -292,7 +290,7 @@ fun TeamRacePointsRow(rp: TeamRacePoints, teamColor: Color) {
             Text(rp.raceShort, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Caption("R${rp.round} · best ${rp.bestPosition?.let { "P$it" } ?: "—"}")
         }
-        Text(if (rp.points > 0) "+${"%.0f".format(rp.points)}" else "0", fontSize = 14.sp, fontWeight = FontWeight.Medium,
+        Text(if (rp.points > 0) "+${recapNumber(rp.points)}" else "0", fontSize = 14.sp, fontWeight = FontWeight.Medium,
             color = if (rp.points > 0) RD.ink else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

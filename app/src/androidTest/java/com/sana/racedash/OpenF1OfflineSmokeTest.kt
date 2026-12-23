@@ -39,7 +39,7 @@ class OpenF1OfflineSmokeTest {
         ui.waitUntil(if (offline) 20_000 else 150_000) { ui.onAllNodesWithTag("driver-champion").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithTag("driver-champion").assertIsDisplayed()
         ui.onNodeWithTag("constructor-champion").assertIsDisplayed()
-        ui.onNodeWithTag("season-content").performScrollToNode(hasText("RACE CALENDAR"))
+        ui.onNodeWithTag("season-content").performScrollToNode(hasText("Race calendar"))
         ui.onNodeWithText("24 / 24 rounds complete").assertIsDisplayed()
         val directory = File(context.filesDir, "openf1/v1")
         fun hashes() = JSONObject().also { result -> directory.listFiles().orEmpty().filter { it.extension == "json" }.forEach { file ->

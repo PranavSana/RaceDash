@@ -104,7 +104,7 @@ fun CareerProfileScreen(
                 Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp)) {
                     Text(profile.message ?: "Loading recent seasons…", color = RD.secondary, fontSize = 13.sp)
                     if (!profile.loading && profile.message != null && profile.retryable) TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Retry recent seasons", color = RD.Red)
+                        Text("Retry recent seasons", color = if (RD.dark) RD.RedHi else RD.Red)
                     }
                 }
             }
@@ -237,7 +237,7 @@ private fun CareerSeasonRow(season: CareerSeason, kind: ProfileKind, onDriver: (
                 }
             }
             if (season.drivers.size > 3) TextButton(onClick = { allDrivers = !allDrivers }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (allDrivers) "Fewer drivers" else "All ${season.drivers.size} drivers", color = RD.Red)
+                Text(if (allDrivers) "Fewer drivers" else "All ${season.drivers.size} drivers", color = if (RD.dark) RD.RedHi else RD.Red)
             }
         }
         HorizontalDivider(color = RD.hair, modifier = Modifier.padding(top = 14.dp))
@@ -255,7 +255,7 @@ private fun CareerIdentityLink(identity: ProfileIdentity, tag: String, onClick: 
 
 @Composable
 private fun CareerExpand(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Text(label, color = RD.Red) }
+    PillButton(label, onClick, Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 8.dp), primary = false)
 }
 
 @Composable

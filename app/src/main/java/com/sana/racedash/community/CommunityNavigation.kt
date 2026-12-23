@@ -85,7 +85,7 @@ internal fun NavGraphBuilder.communityDestinations(
         navArgument("rate") { type = NavType.BoolType; defaultValue = false }
     )) { back ->
         val raceId = back.arguments?.getString("communityId") ?: return@composable
-        val communityViewModel: RaceCommunityViewModel = viewModel(factory = communityFactory { RaceCommunityViewModel(raceId) })
+        val communityViewModel: RaceCommunityViewModel = viewModel(key = "race-$raceId", factory = communityFactory { RaceCommunityViewModel(raceId) })
         val ratingRequested by back.savedStateHandle.getStateFlow(OPEN_RATING_REQUEST, false).collectAsStateWithLifecycle()
         val context = LocalContext.current
         val fromArchive = back.arguments?.getBoolean(ARCHIVE_TICKET_ORIGIN) == true
@@ -110,7 +110,7 @@ internal fun NavGraphBuilder.communityDestinations(
     )) { back ->
         val raceId = back.arguments?.getString("communityId") ?: return@composable
         val reviewId = back.arguments?.getString("reviewId") ?: return@composable
-        val discussionViewModel: DiscussionViewModel = viewModel(factory = communityFactory { DiscussionViewModel(raceId, reviewId) })
+        val discussionViewModel: DiscussionViewModel = viewModel(key = "review-$raceId-$reviewId", factory = communityFactory { DiscussionViewModel(raceId, reviewId) })
         val tracking = LocalTracking.current
         if (tracking?.obscured(raceId, allowReveal = true) == true) {
             val known = tracking.snapshot?.shielded(raceId) == true

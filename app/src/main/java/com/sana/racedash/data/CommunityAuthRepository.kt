@@ -5,7 +5,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
@@ -40,8 +40,8 @@ class CommunityAuthRepository {
     suspend fun reset(email: String) { auth.sendPasswordResetEmail(email.trim()).await() }
     suspend fun google(context: Context, webClientId: String) {
         require(webClientId.isNotBlank())
-        val option = GetGoogleIdOption.Builder().setServerClientId(webClientId)
-            .setFilterByAuthorizedAccounts(false).setAutoSelectEnabled(false).build()
+        // The option meant for an explicit button: it also offers to add an account when the phone has none.
+        val option = GetSignInWithGoogleOption.Builder(webClientId).build()
         val result = CredentialManager.create(context).getCredential(context,
             GetCredentialRequest.Builder().addCredentialOption(option).build())
         val credential = result.credential

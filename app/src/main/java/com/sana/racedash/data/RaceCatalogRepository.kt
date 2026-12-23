@@ -80,26 +80,33 @@ class RaceCatalogRepository(private val context: Context) {
         }
     }
 
+    /** Completed OpenF1 seasons between the bundled archive and the live one; a season that cannot load is left out. */
+    internal suspend fun modernSeasons(): List<CatalogSeason> = (OPENF1_FIRST_SEASON until activeSeason).mapNotNull { year ->
+        try {
+            season(year)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     internal suspend fun circuitArchive(ref: String, current: CatalogSeason?): List<ArchiveRace> {
         val historicalRaces = archive().filter { it.circuitRef == ref }
-        val modern = (OPENF1_FIRST_SEASON until activeSeason).flatMap { year ->
-            try {
-                val catalog = season(year)
-                val editions = catalog.races.filter { it.circuit.ref == ref && it.completed }
-                archiveRaces(catalog.copy(races = editions)).map { edition ->
-                    val race = editions.first { it.id == edition.id }
-                    if (edition.winners.isNotEmpty() || race.raceSessionKey == null) edition
-                    else {
-                        val winner = historical.results(HistSession(race.raceSessionKey, "Race", race.date.toString()))
-                            .firstOrNull { it.position == 1 }
-                        if (winner == null) edition else edition.copy(winners = listOf(winner.code to winner.name),
-                            winningConstructors = listOf(winner.team))
-                    }
+        val modern = modernSeasons().flatMap { catalog ->
+            val editions = catalog.races.filter { it.circuit.ref == ref && it.completed }
+            archiveRaces(catalog.copy(races = editions)).map { edition ->
+                val race = editions.first { it.id == edition.id }
+                if (edition.winners.isNotEmpty() || race.raceSessionKey == null) return@map edition
+                val winner = try {
+                    historical.results(HistSession(race.raceSessionKey, "Race", race.date.toString())).firstOrNull { it.position == 1 }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
                 }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                emptyList()
+                if (winner == null) edition else edition.copy(winners = listOf(winner.code to winner.name),
+                    winningConstructors = listOf(winner.team))
             }
         }
         return (historicalRaces + modern + current?.let(::archiveRaces).orEmpty().filter { it.circuitRef == ref })

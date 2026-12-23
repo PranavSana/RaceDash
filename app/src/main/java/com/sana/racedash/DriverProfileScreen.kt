@@ -124,7 +124,7 @@ fun DriverProfileScreen(
                     val points = current?.points ?: standing?.points?.toString().orEmpty()
                     Text("P$position · ${pointsWithUnit(points)}", color = RD.ink, fontSize = 24.sp, modifier = Modifier.padding(top = 6.dp))
                     raceEntries.lastOrNull()?.let { SettingFact("Last race · ${it.raceShortName}", if (it.result.isClassifiedFinish) "P${it.result.position}" else it.result.status) }
-                    if (finishes.isNotEmpty()) SettingFact("Average finish", "P%.1f".format(finishes.map { it.position }.average()))
+                    if (finishes.isNotEmpty()) SettingFact("Average finish", "P%.1f".fmt(finishes.map { it.position }.average()))
                 }
                 PillButton("Compare drivers", onCompareClick, Modifier.fillMaxWidth().padding(top = 12.dp))
                 HorizontalDivider(color = RD.hair, modifier = Modifier.padding(top = 16.dp))
@@ -201,7 +201,7 @@ private fun DriverQualiRow(entry: DriverQualifyingEntry) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 ResultPosition(r.position, null)
-                r.gapToPole?.takeIf { r.position > 1 }?.let { Caption("+%.3f".format(it)) }
+                r.gapToPole?.takeIf { r.position > 1 }?.let { Caption("+%.3f".fmt(it)) }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = ScreenPadding))

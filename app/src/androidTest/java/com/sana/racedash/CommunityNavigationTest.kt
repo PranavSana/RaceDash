@@ -113,7 +113,7 @@ class CommunityNavigationTest {
         tab("Races").performClick()
         var selectedYear = 2026
         for (year in listOf(1950, 1998, 2022)) {
-            ui.onNodeWithText("$selectedYear Season").performClick()
+            ui.onNodeWithText("$selectedYear season").performClick()
             waitText("Choose season")
             capture("picker-$year")
             ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(year.toString()))
@@ -124,7 +124,7 @@ class CommunityNavigationTest {
             ui.onNodeWithTag("season-content").performScrollToNode(hasText(first, substring = true))
             capture("calendar-$year")
             ui.onNodeWithText(first, substring = true).performClick()
-            waitText("Podium")
+            waitText("Classification")
             capture("history-$year")
             ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Classification", ignoreCase = true))
             ui.onNodeWithText("Classification", ignoreCase = true).assertExists()
@@ -132,7 +132,7 @@ class CommunityNavigationTest {
             waitText("$year Season")
         }
         ui.onNodeWithText("2026", useUnmergedTree = true).performClick()
-        waitText("2026 Season")
+        waitText("2026 season")
     }
     @Test fun everyConstructorOpensItsOwnDetailAndReturnsToTeams() {
         tab("Teams").performClick()
@@ -201,7 +201,7 @@ class CommunityNavigationTest {
         tab("Community").assertIsSelected()
         capture("archive-community-page")
         ui.onNodeWithText("Race details").performClick()
-        waitText("Podium")
+        waitText("Classification")
         tab("Community").assertIsSelected()
         ui.onNodeWithContentDescription("Back").performClick()
         waitText("Rate this race")
@@ -247,10 +247,10 @@ class CommunityNavigationTest {
         ui.onAllNodesWithText("Italian Grand Prix").onFirst().performClick()
         waitText("View race results")
         tab("Community").assertIsSelected()
-        ui.onNodeWithText("Podium").assertDoesNotExist()
+        ui.onNodeWithText("Classification").assertDoesNotExist()
         capture("unlisted-race-fallback")
         ui.onNodeWithText("View race results").performClick()
-        waitText("Podium")
+        waitText("Classification")
         tab("Community").assertIsSelected()
         capture("unlisted-race-results")
         ui.onNodeWithContentDescription("Back").performClick()

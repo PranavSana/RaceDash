@@ -55,7 +55,7 @@ class HistoricalCatalogViewModel(
 }
 
 @Composable
-fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () -> Unit, onCommunity: ((String) -> Unit)?, onRate: ((String) -> Unit)? = null, onCircuit: ((String) -> Unit)? = null) {
+fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () -> Unit, onCommunity: ((String) -> Unit)?, onRate: ((String) -> Unit)? = null, onCircuit: ((String) -> Unit)? = null, onFeature: OpenFeature? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val communityAvailable by viewModel.communityAvailable.collectAsStateWithLifecycle()
     when (val result = state) {
@@ -72,16 +72,16 @@ fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () ->
             } else null
             TrackingRacePageGate(metadata.takeIf { actions != null }, race.id, onBack, rate) {
                 val circuit = race.circuit.ref?.let { ref -> onCircuit?.let { open -> { open(ref) } } }
-                val telemetry = viewModel.telemetry(race)
+                val telemetry = remember(race) { viewModel.telemetry(race) }
                 if (race.source == RaceCatalogSource.RTDB_ARCHIVE && race.currentRace != null) {
                     var session by remember { mutableStateOf<String?>(null) }
                     val selected = session
                     if (selected != null) SessionResultScreen(race.currentRace, selected, detail.bffResults, { session = null }, telemetry)
                     else RaceDetailScreen(race.currentRace, detail.bffResults, onSessionClick = { session = it }, onCommunity = community,
-                        onBack = onBack, trackingActions = actions, loadTelemetry = telemetry?.let { flow -> { _ -> flow } }, onCircuit = circuit)
+                        onBack = onBack, trackingActions = actions, loadTelemetry = telemetry?.let { flow -> { _ -> flow } }, onCircuit = circuit, onFeature = onFeature)
                 } else if (race.meetingKey != null) {
                     HistoricalRaceScreen(viewModel.historical, race.meetingKey, "${race.name} ${race.season}", onBack, community, race, actions,
-                        loadTelemetry = telemetry?.let { { it } }, onCircuit = circuit)
+                        loadTelemetry = telemetry?.let { { it } }, onCircuit = circuit, onFeature = onFeature)
                 } else LegacyRaceDetail(detail, onBack, community, actions, circuit)
             }
         }
@@ -91,43 +91,30 @@ fun HistoricalCatalogScreen(viewModel: HistoricalCatalogViewModel, onBack: () ->
 @Composable
 private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCommunity: (() -> Unit)?, trackingActions: (@Composable () -> Unit)?, onCircuit: (() -> Unit)?) {
     val race = detail.race
-    val podium = remember(detail) { detail.classification.filter { it.position?.let { position -> position in 1..3 } == true } }
     Column(Modifier.fillMaxSize()) {
         RDTopBar("Race results", onBack)
         Box(Modifier.fillMaxWidth().weight(1f), Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize().testTag("archive-results-list"),
-                contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                contentPadding = PaddingValues(16.dp)) {
                 item {
                     RDLabel("${race.season} · Round ${race.round}")
                     RDDisplay(race.name, Modifier.padding(vertical = 12.dp), size = 32)
                     Caption(race.date.format(DateTimeFormatter.ofPattern("d MMM yyyy")), maxLines = 2)
-                    RDCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    RDCard(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             CatalogCircuitThumbnail(race, Modifier.size(56.dp), allowEraPlate = false)
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(race.circuit.name, color = RD.ink, fontWeight = FontWeight.Medium)
                                 Caption(listOf(race.circuit.location, race.circuit.country)
                                     .filter { it.isNotBlank() }.joinToString(" · "), maxLines = 3)
-                                onCircuit?.let { TextButton(onClick = it) { Text("Circuit history") } }
+                                onCircuit?.let { TextButton(onClick = it, contentPadding = PaddingValues(0.dp)) { Text("Circuit history") } }
                             }
                         }
                     }
                 }
                 if (trackingActions != null) item("race-actions") { trackingActions() }
-                if (onCommunity != null) item { PillButton(if (trackingActions != null) "Race discussion" else "Community rating", onCommunity, Modifier.fillMaxWidth(), primary = false) }
-                if (podium.isNotEmpty()) item {
-                    RDLabel("Podium", Modifier.padding(vertical = 8.dp))
-                    RDCard(Modifier.fillMaxWidth()) {
-                        podium.forEach { row ->
-                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("P${row.position}", Modifier.width(40.dp), color = RD.ink, fontWeight = FontWeight.SemiBold)
-                                Column(Modifier.weight(1f)) { Text(row.driverName, color = RD.ink); Caption(row.constructorName, maxLines = 2) }
-                            }
-                            HorizontalDivider(color = RD.hair)
-                        }
-                    }
-                }
-                item { RDLabel("Classification", Modifier.padding(vertical = 8.dp)) }
+                if (onCommunity != null) item { PillButton(if (trackingActions != null) "Race discussion" else "Community rating", onCommunity, Modifier.fillMaxWidth().padding(top = 12.dp), primary = false) }
+                item { RDLabel("Classification", Modifier.padding(top = 20.dp, bottom = 4.dp)) }
                 items(detail.classification, key = { it.id }) { row -> LegacyClassificationRow(row) }
                 item { Spacer(Modifier.height(12.dp)) }
             }
@@ -135,24 +122,21 @@ private fun LegacyRaceDetail(detail: CatalogRaceDetail, onBack: () -> Unit, onCo
     }
 }
 
+/** The archive's own position text keeps "R" and "D" for retirements and disqualifications. */
 @Composable
 private fun LegacyClassificationRow(row: CatalogClassification) {
-    RDCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Text(row.positionText ?: row.position?.toString() ?: "—", Modifier.width(32.dp), color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Column(Modifier.weight(1f)) {
-                    if (row.driverCode != null) ResultDriverIdentity(row.driverCode, row.driverName, RD.secondary)
-                    else Text(row.driverName, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Caption(row.constructorName, maxLines = 2)
-                }
-            }
-            val context = listOfNotNull(row.status, row.grid?.takeIf { it > 0 }?.let { "Grid $it" }, row.laps?.let { "$it laps" })
-            if (context.isNotEmpty()) Caption(context.joinToString(" · "), maxLines = 3)
-            val timing = listOfNotNull(row.time, row.points?.let { "$it pts" })
-            if (timing.isNotEmpty()) Text(timing.joinToString(" · "), color = RD.ink, fontSize = 13.sp)
-            val fastest = listOfNotNull(row.fastestLapTime?.let { "Fastest lap $it" }, row.fastestLap?.let { "Lap $it" }, row.fastestLapSpeed?.let { "$it km/h" })
-            if (fastest.isNotEmpty()) Caption(fastest.joinToString(" · "), maxLines = 3)
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(row.positionText ?: row.position?.toString() ?: "—", Modifier.width(34.dp), color = positionColor(row.position ?: 0), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            if (row.driverCode != null) ResultDriverIdentity(row.driverCode, row.driverName, RD.secondary)
+            else Text(row.driverName, color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Caption(listOfNotNull(row.constructorName, row.grid?.takeIf { it > 0 }?.let { "Grid $it" }, row.laps?.let { plural(it, "lap") }).joinToString("  ·  "), maxLines = 2)
+            row.fastestLapTime?.let { time -> Caption(listOfNotNull("Best lap $time", row.fastestLap?.let { "lap $it" }).joinToString(", "), maxLines = 2) }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(row.time ?: row.status ?: "—", color = RD.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            row.points?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { Text("+$it pts", color = RD.secondary, fontSize = 12.sp) }
         }
     }
+    HorizontalDivider(color = RD.hair)
 }

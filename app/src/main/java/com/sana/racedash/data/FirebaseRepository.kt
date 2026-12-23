@@ -201,6 +201,14 @@ private fun <T> firebaseFlow(block: suspend ProducerScope<Result<T>>.() -> Unit)
         true
     }
 
+/** Listener callbacks run outside any coroutine, so an unexpected payload has to become an error instead of a crash. */
+private inline fun <T> parsed(block: () -> T): Result<T> = try {
+    Result.Success(block())
+} catch (error: Exception) {
+    CrashReporting.logBreadcrumb("Unexpected live data shape: ${error.javaClass.simpleName}")
+    Result.Error("This data could not be read.")
+}
+
 /** Identity + headshot for one driver, from the BFF's `driverProfiles` node (mirrors OpenF1 /drivers). */
 data class DriverProfile(
     val code: String,
@@ -321,7 +329,7 @@ class FirebaseRepository private constructor(
         trySend(Result.Loading)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                trySend(Result.Success(parse(snapshot)))
+                trySend(parsed { parse(snapshot) })
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -450,7 +458,7 @@ class FirebaseRepository private constructor(
         val ref = database.child("driverProfiles")
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val profiles = snapshot.children.mapNotNull { c ->
+                trySend(parsed { snapshot.children.mapNotNull { c ->
                     val code = c.key?.trim()?.uppercase() ?: return@mapNotNull null
                     code to DriverProfile(
                         season = year,
@@ -458,13 +466,12 @@ class FirebaseRepository private constructor(
                         number = c.child("driverNumber").value?.toString()?.toIntOrNull(),
                         teamName = c.child("teamName").getValue(String::class.java) ?: "",
                         headshotUrl = c.child("headshotUrl").getValue(String::class.java) ?: "",
-                        fullName = c.child("fullName").getValue(String::class.java).orEmpty().ifBlank {
+                        fullName = driverDisplayName(c.child("fullName").getValue(String::class.java).orEmpty().ifBlank {
                             listOf("firstName", "lastName").mapNotNull { c.child(it).value as? String }.joinToString(" ").trim()
-                        },
+                        }),
                         teamColour = c.child("teamColour").getValue(String::class.java) ?: ""
                     )
-                }.toMap()
-                trySend(Result.Success(profiles))
+                }.toMap() })
             }
             override fun onCancelled(error: DatabaseError) {
                 trySend(Result.Error(error.message))
@@ -485,7 +492,8 @@ class FirebaseRepository private constructor(
                     snapshot.children.forEach { roundSnap ->
                         val roundNum = roundSnap.key?.toIntOrNull() ?: return@forEach
 
-                        map[roundNum] = parseRound(roundSnap).copy(sourceSeason = year)
+                        // One malformed round must not hide the rest of the season.
+                        (parsed { parseRound(roundSnap).copy(sourceSeason = year) } as? Result.Success)?.let { map[roundNum] = it.data }
                     }
                     trySend(Result.Success(map))
                 } catch (e: Exception) {
@@ -515,7 +523,7 @@ class FirebaseRepository private constructor(
                 QualiResult(
                     position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
                     driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
-                    driverName = r.child("driverName").getValue(String::class.java) ?: "",
+                    driverName = driverDisplayName(r.child("driverName").getValue(String::class.java).orEmpty()),
                     team       = r.child("team").getValue(String::class.java) ?: "",
                     q1         = r.child("q1").getValue(String::class.java) ?: "—",
                     q2         = r.child("q2").getValue(String::class.java) ?: "—",
@@ -533,7 +541,7 @@ class FirebaseRepository private constructor(
                 QualiResult(
                     position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
                     driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
-                    driverName = r.child("driverName").getValue(String::class.java) ?: "",
+                    driverName = driverDisplayName(r.child("driverName").getValue(String::class.java).orEmpty()),
                     team       = r.child("team").getValue(String::class.java) ?: "",
                     q1         = r.child("q1").getValue(String::class.java) ?: "—",
                     q2         = r.child("q2").getValue(String::class.java) ?: "—",
@@ -551,7 +559,7 @@ class FirebaseRepository private constructor(
                     try {
                         ChampionshipSwingEntry(
                             driverCode    = d.roundColumn(0, "driverCode").getValue(String::class.java) ?: "",
-                            driverName    = d.roundColumn(1, "driverName").getValue(String::class.java) ?: "",
+                            driverName    = driverDisplayName(d.roundColumn(1, "driverName").getValue(String::class.java).orEmpty()),
                             team          = d.roundColumn(2, "team").getValue(String::class.java) ?: "",
                             pointsStart   = d.roundColumn(3, "pointsStart").getValue(Double::class.java) ?: 0.0,
                             pointsCurrent = d.roundColumn(4, "pointsCurrent").getValue(Double::class.java) ?: 0.0,
@@ -576,7 +584,7 @@ class FirebaseRepository private constructor(
                     PracticeResult(
                         position   = r.roundColumn(0, "position").getValue(Long::class.java)?.toInt() ?: 0,
                         driverCode = r.roundColumn(1, "driverCode").getValue(String::class.java) ?: "",
-                        driverName = r.roundColumn(2, "driverName").getValue(String::class.java) ?: "",
+                        driverName = driverDisplayName(r.roundColumn(2, "driverName").getValue(String::class.java).orEmpty()),
                         team       = r.roundColumn(3, "team").getValue(String::class.java) ?: "",
                         time       = r.roundColumn(4, "time").getValue(String::class.java) ?: "",
                         gap        = r.roundColumn(5, "gap").getValue(String::class.java) ?: "",
@@ -610,7 +618,7 @@ class FirebaseRepository private constructor(
         val calendar = seasonRoot(year).child("calendar").get().await().children.mapNotNull { parseRace(it) }
         if (calendar.isEmpty()) return null
         val results = seasonRoot(year).child("resultsByRound").get().await().children.mapNotNull { snap ->
-            snap.key?.toIntOrNull()?.let { it to parseRound(snap) }
+            snap.key?.toIntOrNull()?.let { round -> (parsed { parseRound(snap) } as? Result.Success)?.let { round to it.data } }
         }.toMap()
         val drivers = seasonRoot(year).child("driverStandings").get().await().children.mapNotNull { parseDriverStanding(it) }
         val teams = seasonRoot(year).child("constructorStandings").get().await().children.mapNotNull { parseConstructorStanding(it) }
@@ -638,7 +646,7 @@ class FirebaseRepository private constructor(
                     if (year < FALLBACK_SEASON && meetingKey != null && actualMeeting != meetingKey) {
                         trySend(Result.Success(TelemetryData()))
                     } else {
-                        trySend(Result.Success(parseTelemetry(snapshot)))
+                        trySend(parsed { parseTelemetry(snapshot) })
                     }
                 }
 
@@ -658,7 +666,7 @@ class FirebaseRepository private constructor(
             try {
                 StintData(
                     driverCode  = s.child("driverCode").getValue(String::class.java) ?: "",
-                    driverName  = s.child("driverName").getValue(String::class.java) ?: "",
+                    driverName  = driverDisplayName(s.child("driverName").getValue(String::class.java).orEmpty()),
                     team        = s.child("team").getValue(String::class.java) ?: "",
                     compound    = s.child("compound").getValue(String::class.java) ?: "UNKNOWN",
                     lapStart    = s.child("lapStart").getValue(Long::class.java)?.toInt() ?: 0,
@@ -674,7 +682,7 @@ class FirebaseRepository private constructor(
             try {
                 PitStopData(
                     driverCode   = p.child("driverCode").getValue(String::class.java) ?: "",
-                    driverName   = p.child("driverName").getValue(String::class.java) ?: "",
+                    driverName   = driverDisplayName(p.child("driverName").getValue(String::class.java).orEmpty()),
                     team         = p.child("team").getValue(String::class.java) ?: "",
                     lap          = p.child("lap").getValue(Long::class.java)?.toInt() ?: 0,
                     stopDuration = p.child("stopDuration").getValue(Double::class.java) ?: 0.0,
@@ -689,7 +697,7 @@ class FirebaseRepository private constructor(
                 FastestLapData(
                     rank       = f.child("rank").getValue(Long::class.java)?.toInt() ?: 0,
                     driverCode = f.child("driverCode").getValue(String::class.java) ?: "",
-                    driverName = f.child("driverName").getValue(String::class.java) ?: "",
+                    driverName = driverDisplayName(f.child("driverName").getValue(String::class.java).orEmpty()),
                     team       = f.child("team").getValue(String::class.java) ?: "",
                     lapTime    = f.child("lapTime").getValue(String::class.java) ?: "",
                     lapNumber  = f.child("lapNumber").getValue(Long::class.java)?.toInt() ?: 0,
@@ -719,7 +727,7 @@ class FirebaseRepository private constructor(
                     try {
                         TopOvertaker(
                             driverCode = t.child("driverCode").getValue(String::class.java) ?: "",
-                            driverName = t.child("driverName").getValue(String::class.java) ?: "",
+                            driverName = driverDisplayName(t.child("driverName").getValue(String::class.java).orEmpty()),
                             team       = t.child("team").getValue(String::class.java) ?: "",
                             count      = t.child("count").getValue(Long::class.java)?.toInt() ?: 0
                         )
@@ -906,13 +914,13 @@ class FirebaseRepository private constructor(
         RaceResult(
             position   = r.child("position").getValue(Long::class.java)?.toInt() ?: 0,
             driverCode = r.child("driverCode").getValue(String::class.java) ?: "",
-            driverName = r.child("driverName").getValue(String::class.java) ?: "",
+            driverName = driverDisplayName(r.child("driverName").getValue(String::class.java).orEmpty()),
             team       = r.child("team").getValue(String::class.java) ?: "",
             time       = r.child("time").getValue(String::class.java) ?: "",
             points     = "0",
             grid       = r.child("grid").getValue(Long::class.java)?.toInt() ?: 0,
             status     = status,
-            officialPoints = r.child("points").getValue(Double::class.java)?.toInt(),
+            officialPoints = r.child("points").getValue(Double::class.java),
             laps = (r.child("laps").value as? Number)?.toInt()
         )
     } catch (e: Exception) { null }
@@ -1027,7 +1035,7 @@ class FirebaseRepository private constructor(
                 position = snapshot.child("position").getValue(Int::class.java)
                     ?: snapshot.child("position").getValue(Long::class.java)?.toInt() ?: 0,
                 driverCode = snapshot.child("code").getValue(String::class.java) ?: "",
-                driverName = "$firstName $lastName".trim(),
+                driverName = driverDisplayName("$firstName $lastName"),
                 team = snapshot.child("constructorName").getValue(String::class.java) ?: "",
                 points = cleanPoints,
                 wins = snapshot.child("wins").getValue(Int::class.java)?.toString() ?: "",

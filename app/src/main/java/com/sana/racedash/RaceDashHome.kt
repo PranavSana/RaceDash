@@ -52,7 +52,9 @@ internal fun nextHomeSession(race: Race, now: LocalDateTime): Session? =
 fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers: () -> Unit, onTeams: () -> Unit,
                  onDriver: (String) -> Unit, onTeam: (String) -> Unit, onCompare: () -> Unit, onAwards: () -> Unit,
                  discovery: HistoricalDiscoveryViewModel? = null, onHistoricRace: (String) -> Unit = {},
-                 onRecap: (() -> Unit)? = null, onRate: ((String) -> Unit)? = null, onArchive: (Int) -> Unit = {}) {
+                 onRecap: (() -> Unit)? = null, onRate: ((String) -> Unit)? = null, onArchive: (Int) -> Unit = {},
+    onFeature: OpenFeature? = null
+) {
     val online = rememberRDOnline()
     val races by viewModel.enrichedRaces.collectAsStateWithLifecycle()
     val calendar by viewModel.calendarResult.collectAsStateWithLifecycle()
@@ -84,7 +86,13 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     if ((upcoming || seasonComplete) && upcoming != alternate) {
         Column(Modifier.fillMaxSize()) {
             RDTopBar("${year + 1} season", onBack = if (alternate) ({ choice = null }) else null)
-            UpcomingSeasonHome(year + 1, preview?.takeIf { it.year == year + 1 }, local, online) {
+            val finale = races.filter { results[it.round]?.raceResults?.isNotEmpty() == true && it.meetingKey > 0 }.maxByOrNull { it.round }
+                ?.takeIf { tracking?.heldRaceId == null && tracking?.obscured(RaceIdentity(year, it.round).id, protectUnknown = false) != true }
+            UpcomingSeasonHome(year + 1, preview?.takeIf { it.year == year + 1 }, local, online,
+                relive = if (finale == null || onFeature == null) null else ({
+                    Text("Relive ${finale.shortName} $year", Modifier.padding(top = 4.dp, bottom = 10.dp).semantics { heading() }, color = RD.ink, style = MaterialTheme.typography.titleMedium)
+                    RaceExtras(finale.meetingKey, finale.shortName, onFeature)
+                })) {
                 if (seasonComplete) choice = if (alternate) null else mode else onArchive(year)
             }
         }
@@ -92,7 +100,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
     }
     val race = nextHomeRace(races, LocalDateTime.now())
     Column(Modifier.fillMaxSize()) {
-        RDTopBar("RaceDash", onBack = if (alternate) ({ choice = null }) else null)
+        RDTopBar(if (alternate) "$year season" else "RaceDash", onBack = if (alternate) ({ choice = null }) else null)
         if (race == null && testing.isNotEmpty()) {
             LazyColumn(contentPadding = PaddingValues(16.dp)) {
                 item { TestingHome(testing, null) }
@@ -181,7 +189,7 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
                         RDCircuit(last.circuitName, Modifier.size(64.dp).clearAndSetSemantics {})
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             RDLabel("Round ${last.round} · ${last.city}")
-                            Text(if (hidden) last.name else results[last.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverName?.let(::homeName) ?: "Race complete", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink, modifier = Modifier.padding(vertical = 6.dp))
+                            Text(if (hidden) last.name else results[last.round]?.raceResults?.firstOrNull { it.position == 1 }?.driverName ?: "Race complete", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RD.ink, modifier = Modifier.padding(vertical = 6.dp))
                             Caption(if (hidden) last.circuitName else last.name, maxLines = 2)
                         }
                     }
@@ -190,6 +198,8 @@ fun RaceDashHome(viewModel: DashboardViewModel, onRace: (Int) -> Unit, onDrivers
                     }
                     RDFooter(if (hidden) "Results held" else "${last.shortName} · Full results  →")
                 }
+                if (!hidden && held == null && onFeature != null && last.meetingKey > 0)
+                    RaceExtras(last.meetingKey, last.shortName, onFeature, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
             }
             if (seasonComplete && discovery != null) item(key = "random-classic-season") {
                 PillButton("Pick a random classic", { discovery.randomClassic()?.let(onHistoricRace) },

@@ -45,7 +45,7 @@ internal suspend fun loadOpenF1Championship(
     val drivers = driverRows.map { row ->
         val number = row.positiveInt("driver_number")
         val profile = requireNotNull(profiles[number]) { "Championship driver identity unavailable" }
-        ChampionshipStanding("openf1-driver:$number", row.positiveInt("position_current"), profile.text("full_name"),
+        ChampionshipStanding("openf1-driver:$number", row.positiveInt("position_current"), driverDisplayName(profile.text("full_name")),
             profile.optionalText("name_acronym"), profile.text("team_name"), row.points())
     }.sortedBy { it.position }
     val teams = teamRows.map { row ->

@@ -62,7 +62,11 @@ class ProgressionDataTest {
         val progression=currentDriverProgression(CatalogSeason(2026,listOf(currentRace)),mapOf(1 to RoundResults(championshipSwing=ChampionshipSwingData(listOf(point)))),order,resolver)
         assertEquals("125.5",progression.series.single().points.single().points)
         assertNull(progression.series.single().points.single().position)
-        assertTrue(progression.message!!.contains("positions"))
+        assertNull(progression.message)
+        // Once the season is complete, the last round ends on the corrected classification.
+        val final=currentDriverProgression(CatalogSeason(2026,listOf(currentRace)),mapOf(1 to RoundResults(championshipSwing=ChampionshipSwingData(listOf(point.copy(pointsCurrent=127.5))))),order.copy(completed=true),resolver)
+        assertEquals("125.5",final.series.single().points.single().points)
+        assertEquals(2,final.series.single().points.single().position)
     }
 
 }

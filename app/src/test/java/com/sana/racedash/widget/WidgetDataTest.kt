@@ -66,7 +66,7 @@ class WidgetDataTest {
 
     @Test fun raceClassificationUsesPublishedTimeInsteadOfIntegerOnlyPoints() {
         val event = race(1, SessionStatus.COMPLETED).copy(sessions = listOf(WidgetSession("Race", 500, 1, SessionStatus.COMPLETED)))
-        val result = com.sana.racedash.data.RaceResult(1, "NOR", "Lando Norris", "McLaren", "1:30:12.500", "", 1, "Finished", 1)
+        val result = com.sana.racedash.data.RaceResult(1, "NOR", "Lando Norris", "McLaren", "1:30:12.500", "", 1, "Finished", 1.0)
         val rows = com.sana.racedash.data.RoundResults(raceResults = listOf(result))
         assertEquals("1:30:12.500", latestWidgetSession(listOf(event), mapOf(1 to rows), 1_000)?.rows?.single()?.value)
     }

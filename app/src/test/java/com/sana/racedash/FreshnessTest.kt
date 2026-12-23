@@ -15,9 +15,9 @@ class FreshnessTest {
         assertNull(Freshness.minutesSince("garbage", now))
     }
 
-    @Test fun delayedAtNinetyMinutes() {
-        assertFalse(Freshness.isDelayed(89))
-        assertTrue(Freshness.isDelayed(90))
+    @Test fun delayedAfterSixHours() {
+        assertFalse(Freshness.isDelayed(359))
+        assertTrue(Freshness.isDelayed(360))
     }
 
     @Test fun ago_formatting() {

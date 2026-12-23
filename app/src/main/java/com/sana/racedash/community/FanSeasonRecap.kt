@@ -103,7 +103,7 @@ internal fun FanSeasonRecapScreen(onBack: () -> Unit, onDiary: () -> Unit) {
     if (preview && summary != null) {
         SharePreviewDialog(fileLabel = "racedash_fan_season_${summary.season}", onDismiss = { preview = false }, fitCardWidth = true) {
             SeasonRecapShareCard(summary.season, summary.progress.watched, summary.progress.completed, summary.viewings,
-                summary.modes.entries.sortedBy { it.key.ordinal }.map { it.key.label to it.value }, outline)
+                summary.modes.entries.sortedBy { it.key.ordinal }.map { it.key.label to it.value })
         }
     }
 }

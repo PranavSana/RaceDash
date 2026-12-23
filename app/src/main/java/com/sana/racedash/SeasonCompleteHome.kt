@@ -98,7 +98,7 @@ private fun ChampionPoster(
         HorizontalDivider(Modifier.padding(top = 18.dp), color = Champagne.copy(.3f))
         Row(Modifier.fillMaxWidth().background(Color.White.copy(.04f)).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            TeamLogo(ConstructorBrand.resolve(winningTeam.teamName), Modifier.size(58.dp))
+            TeamLogo(ConstructorBrand.resolve(winningTeam.teamName), Modifier.size(58.dp), dark = true)
             Column(Modifier.weight(1f)) {
                 Text("Constructors’ champion", color = Champagne, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 Text(winningTeam.teamName, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
@@ -107,11 +107,6 @@ private fun ChampionPoster(
             }
         }
     }
-}
-
-internal fun homeName(name: String) = name.split(" ").joinToString(" ") { token ->
-    if (token.length > 2 && token.all { !it.isLetter() || it.isUpperCase() })
-        token.lowercase().replaceFirstChar { it.titlecase() } else token
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -134,7 +129,7 @@ internal fun SeasonCompleteHome(
         PillButton("See ${year + 1} season", onNext, Modifier.fillMaxWidth().heightIn(min = 56.dp),
             accent = true, wrapText = true)
         if (!held && champion != null && winningTeam != null) {
-            SectionHeader("Season in numbers", onClick = onAwards)
+            SectionHeader("Season in numbers", inset = 0.dp, onClick = onAwards)
             val leaders = remember(results, races) {
                 val rounds = races.mapNotNull { results[it.round] }
                 fun leader(codes: List<String>): String? {
@@ -143,13 +138,13 @@ internal fun SeasonCompleteHome(
                     val best = counts.values.maxOrNull() ?: return null
                     return counts.filterValues { it == best }.keys.sorted().joinToString(" / ") + "  ·  $best"
                 }
-                val mover = computeSeasonAwards(results, races).bestSingleRaceClimb
+                val mover = bestClimb(results, races)
                 listOfNotNull(
                     leader(rounds.mapNotNull { it.raceResults.singleOrNull { r -> r.position == 1 }?.driverCode })
                         ?.let { "Most wins" to it },
                     leader(rounds.mapNotNull { it.qualiResults.singleOrNull { r -> r.position == 1 }?.driverCode })
                         ?.let { "Qualifying P1" to it },
-                    mover?.let { "Biggest climb" to "${homeName(it.driverName)}  ·  ${it.statLine}" }
+                    mover?.let { "Biggest climb" to "${it.name}  ·  ${it.value} places" }
                 )
             }
             if (leaders.isNotEmpty()) RDCard(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onAwards)) {
