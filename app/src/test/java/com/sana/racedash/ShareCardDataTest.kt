@@ -31,17 +31,17 @@ class ShareCardDataTest {
 
     @Test fun driverResultShowsRealGridGainAndTheirOwnFastestLap() {
         val laps = listOf(FastestLapData(1, "VER", "Max Verstappen", "Team VER", "1:27.1"), FastestLapData(2, "NOR", "Lando Norris", "Team NOR", "1:27.4"))
-        val data = driverResultShareData(race, rr(2, "NOR", "Lando Norris", grid = 5), points = 18, fastestLaps = laps)
+        val data = driverResultShareData(race, rr(2, "NOR", "Lando Norris", grid = 5), points = 18.0, fastestLaps = laps)
         assertEquals("P2", data.hero); assertEquals("P5", data.started); assertEquals("P2", data.finished)
-        assertEquals(3, data.positionsGained); assertEquals(18, data.points); assertEquals("1:27.4", data.fastestLap)
-        assertNull(driverResultShareData(race, rr(5, "LEC", "Charles Leclerc", grid = 5), 10, laps).fastestLap) // another driver's lap is never borrowed
+        assertEquals(3, data.positionsGained); assertEquals(18.0, data.points!!, 0.0); assertEquals("1:27.4", data.fastestLap)
+        assertNull(driverResultShareData(race, rr(5, "LEC", "Charles Leclerc", grid = 5), 10.0, laps).fastestLap) // another driver's lap is never borrowed
     }
 
     @Test fun retiredOrUnknownGridDriversKeepStatusSemantics() {
-        val dnf = driverResultShareData(race, rr(0, "NOR", "Lando Norris", "DNF", grid = 4), points = 0, fastestLaps = emptyList())
+        val dnf = driverResultShareData(race, rr(0, "NOR", "Lando Norris", "DNF", grid = 4), points = 0.0, fastestLaps = emptyList())
         assertEquals("DNF", dnf.hero); assertEquals("DNF", dnf.finished)       // the real status, never an invented finishing position
         assertNull(dnf.positionsGained); assertEquals("P4", dnf.started)
-        val noGrid = driverResultShareData(race, rr(3, "LEC", "Charles Leclerc", grid = 0), points = 15, fastestLaps = emptyList())
+        val noGrid = driverResultShareData(race, rr(3, "LEC", "Charles Leclerc", grid = 0), points = 15.0, fastestLaps = emptyList())
         assertNull(noGrid.started); assertNull(noGrid.positionsGained)         // unknown grid is omitted, not P0 or +3
         assertNull(noGrid.fastestLap)
     }

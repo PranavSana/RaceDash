@@ -23,5 +23,8 @@ class RaceChartsTest {
         assertTrue("slope ${trend.second}", kotlin.math.abs(trend.second - 0.1) < 0.02)
     }
 
-    @Test fun lapLabel_formatsMinutes() = assertEquals("1:31.743", lapLabel(91.743))
+    @Test fun lapLabel_formatsMinutes() {
+        assertEquals("1:31.743", lapLabel(91.743))
+        assertEquals("2:00.000", lapLabel(119.9996)) // rounds up into the next minute
+    }
 }

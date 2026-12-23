@@ -196,13 +196,13 @@ fun DeleteAccountAction(viewModel: AccountViewModel, modifier: Modifier = Modifi
 fun AccountDataControls(viewModel: AccountViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var signIn by remember { mutableStateOf(false) }
-    SectionHeader("Account controls")
+    SectionHeader("Account controls", inset = 0.dp)
     if (state.uid == null) {
         Caption("Sign in to manage your blocked users or delete your RaceDash account.", maxLines = 3)
         PillButton("Sign in", { signIn = true }, primary = false)
     } else {
         DeleteAccountAction(viewModel)
-        SectionHeader("Blocked users")
+        SectionHeader("Blocked users", inset = 0.dp)
         if (state.safetyLoading) CommunityLoading()
         CommunityError(state.safetyError)
         if (!state.safetyLoading && state.safetyError == null && state.blocked.isEmpty()) Caption("You haven’t blocked anyone.")

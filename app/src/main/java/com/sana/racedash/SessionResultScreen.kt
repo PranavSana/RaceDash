@@ -17,8 +17,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sana.racedash.data.QualiResult
-import com.sana.racedash.data.computeDisplayPoints
-import com.sana.racedash.data.computeSprintDisplayPoints
+import com.sana.racedash.data.racePoints
+import com.sana.racedash.data.sprintPoints
 import com.sana.racedash.data.RaceResult
 import com.sana.racedash.data.RoundResults
 
@@ -83,7 +83,6 @@ fun SessionResultScreen(
                             RaceResultRow(
                                 result = result,
                                 index = index,
-                                pointsOverride = null,
                                 fastestLapDriverCode = fastestLap,
                                 onShareClick = { shareResult = result }
                             )
@@ -110,7 +109,7 @@ fun SessionResultScreen(
                             RaceResultRow(
                                 result = result,
                                 index = index,
-                                pointsOverride = computeSprintDisplayPoints(result)
+                                points = sprintPoints(result)
                             )
                         }
                     }
@@ -129,14 +128,13 @@ fun SessionResultScreen(
     }
 
     shareResult?.let { result ->
-        val (points, _) = computeDisplayPoints(result, fastestLaps.firstOrNull()?.driverCode ?: "", null)
         com.sana.racedash.ui.share.SharePreviewDialog(
             fileLabel = "race_p${result.position}_${result.driverCode}",
             onDismiss = { shareResult = null },
             shareText = com.sana.racedash.ui.share.raceShareCaption(race)
         ) {
             com.sana.racedash.ui.share.DriverResultShareCard(
-                com.sana.racedash.ui.share.driverResultShareData(race, result, points, fastestLaps)
+                com.sana.racedash.ui.share.driverResultShareData(race, result, racePoints(result), fastestLaps)
             )
         }
     }

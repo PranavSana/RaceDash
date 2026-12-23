@@ -54,7 +54,7 @@ class OpenF1ChampionshipTest {
         val result = load(listOf(race(2), race(1)))
         assertTrue(result.completed)
         assertEquals(2, result.snapshotRound)
-        assertEquals(listOf("Max VERSTAPPEN", "Lando NORRIS"), result.drivers.map { it.name })
+        assertEquals(listOf("Max Verstappen", "Lando Norris"), result.drivers.map { it.name })
         assertEquals(listOf("123", "99.5"), result.drivers.map { it.points })
         assertEquals("VER", result.drivers.first().code)
         assertEquals("Red Bull Racing", result.drivers.first().team)
@@ -94,7 +94,7 @@ class OpenF1ChampionshipTest {
             "driver_number":3,"full_name":"Daniel RICCIARDO","name_acronym":"RIC","team_name":"McLaren","session_key":10,"meeting_key":100
         }"""))
         val result = load(listOf(race(1), race(2)), data)
-        assertEquals("Daniel RICCIARDO", result.drivers.last().name)
+        assertEquals("Daniel Ricciardo", result.drivers.last().name)
         assertEquals("RIC", result.drivers.last().code)
         assertEquals("6", result.drivers.last().points)
     }
@@ -137,7 +137,7 @@ class OpenF1ChampionshipTest {
         val older = rows.remove(0)
         rows.put(older)
         val result = load(listOf(race(2), race(1)), data)
-        assertEquals("Max VERSTAPPEN", result.drivers.first().name)
+        assertEquals("Max Verstappen", result.drivers.first().name)
         assertEquals("Red Bull Racing", result.drivers.first().team)
     }
 
@@ -195,7 +195,7 @@ class OpenF1ChampionshipTest {
         }
         assertFails { loadOpenF1Championship(2024, listOf(race(1), race(2)), fetch) }
         unavailable = false
-        assertEquals("Max VERSTAPPEN", loadOpenF1Championship(2024, listOf(race(1), race(2)), fetch).drivers.first().name)
+        assertEquals("Max Verstappen", loadOpenF1Championship(2024, listOf(race(1), race(2)), fetch).drivers.first().name)
     }
 
     @Test fun betaErrorsRetryThroughSharedClientAndSuccessfulResponseIsCached() = runBlocking {

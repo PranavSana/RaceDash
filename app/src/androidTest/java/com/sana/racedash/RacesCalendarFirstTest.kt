@@ -49,9 +49,9 @@ class RacesCalendarFirstTest {
 
     @Test fun activeSeasonShowsCalendarThenDiscoveryAndNoStandings() {
         show(2026, null)
-        ui.onNodeWithText("RACE CALENDAR").assertExists()
+        ui.onNodeWithText("Race calendar").assertExists()
         listOf("Standings", "Constructors", "World Champion", "Championship leader").forEach { ui.onAllNodesWithText(it, substring = true, ignoreCase = true).assertCountEquals(0) }
-        assertTrue("calendar first", top("RACE CALENDAR") < top("Australian"))
+        assertTrue("calendar first", top("Race calendar") < top("Australian"))
         assertTrue("discovery after calendar", top("Australian") < ui.onNodeWithTag("discover").getUnclippedBoundsInRoot().top)
     }
 
@@ -60,7 +60,7 @@ class RacesCalendarFirstTest {
         ui.onNodeWithTag("driver-champion").assertTextEquals("Alpha Driver")
         ui.onNode(hasText("Constructors") and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).assertExists()
         val champion = ui.onNodeWithTag("driver-champion").getUnclippedBoundsInRoot().top
-        val calendarTop = top("RACE CALENDAR")
+        val calendarTop = top("Race calendar")
         val race = top("Australian")
         val discover = ui.onNodeWithTag("discover").getUnclippedBoundsInRoot().top
         assertTrue("standings first", champion < calendarTop)

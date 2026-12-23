@@ -46,6 +46,11 @@ object RD {
     val secondary: Color @Composable get() = ink.copy(alpha = .68f)
     val tertiary: Color @Composable get() = ink.copy(alpha = .55f)
     val hair: Color @Composable get() = ink.copy(alpha = LocalRDPalette.current.hairAlpha)
+    /** Better / worse, legible as text on every theme. Always paired with an arrow or a sign. */
+    val gain: Color @Composable get() = if (dark) Color(0xFF5FD38A) else Color(0xFF1B7A3A)
+    val loss: Color @Composable get() = if (dark) Color(0xFFFF8A80) else Color(0xFFC0261B)
+    /** Timing-screen purple, for the fastest lap or sector. */
+    val fastest: Color @Composable get() = if (dark) Color(0xFFC08CFF) else Color(0xFF7A2FC9)
     val top: Color @Composable get() = LocalRDPalette.current.top
     val background: Brush @Composable get() = Brush.verticalGradient(listOf(top, LocalRDPalette.current.mid, MaterialTheme.colorScheme.background))
 }
@@ -172,7 +177,7 @@ fun RDCircuit(
     val phase = if (animated) rememberInfiniteTransition(label = "track light").animateFloat(0f, 1f, infiniteRepeatable(tween(5500, easing = LinearEasing)), label = "highlight") else rememberUpdatedState(.35f)
     val trackColor = outlineTint ?: if (results || RD.dark) Color(0xFFF5F5F6) else Color(0xFF1A1A1D)
     val trackBackground = if (RD.dark) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.inverseSurface
-    Box(modifier.then(if (results) Modifier.background(trackBackground, RD.Shape) else Modifier).semantics { contentDescription = "$circuit circuit layout" }.drawWithCache {
+    Box(modifier.then(if (results) Modifier.clip(RD.Shape).background(trackBackground) else Modifier).semantics { contentDescription = "$circuit circuit layout" }.drawWithCache {
         val maxX = geometry.maxOf { it.x }; val maxY = geometry.maxOf { it.y }
         val w = size.width * (if (hero) .84f else .8f)
         val scale = minOf(w / maxX.coerceAtLeast(.01f), size.height * (if (hero) .9f else .8f) / maxY.coerceAtLeast(.01f))

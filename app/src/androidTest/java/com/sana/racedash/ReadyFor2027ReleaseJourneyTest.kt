@@ -73,7 +73,7 @@ class ReadyFor2027ReleaseJourneyTest {
                 waitFor(share)
                 ui.onNodeWithTag("race-detail-content").performScrollToNode(hasText("Schedule"))
                 ui.onAllNodes(hasText("Schedule") and hasClickAction()).onFirst().performClick()
-                val resultComparison = hasText("Repeat Winner", substring = true) or hasText("New Winner This Year", substring = true)
+                val resultComparison = hasText("Won here two years running") or hasText("A different winner this time")
                 ui.onNodeWithTag("race-detail-content").performScrollToNode(resultComparison)
                 ui.onNode(resultComparison).assertExists()
                 val circuit = hasText("Circuit history") and hasClickAction()
@@ -114,6 +114,13 @@ class ReadyFor2027ReleaseJourneyTest {
         try {
             runBlocking { settings.holdResults(race, System.currentTimeMillis() + 300_000) }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                // After the finale Home opens on next season, where a held finale offers no replay links.
+                val finished = hasText("View 2026 season")
+                waitFor(finished or hasText("Results held", ignoreCase = true))
+                if (ui.onAllNodes(finished).fetchSemanticsNodes().isNotEmpty()) {
+                    ui.onNodeWithText("Race replay").assertDoesNotExist()
+                    ui.onNode(finished).performClick()
+                }
                 waitFor(hasText("Results held", ignoreCase = true))
                 ui.onNodeWithText("Share the season").assertDoesNotExist()
                 ui.onAllNodesWithText("Drivers").onLast().performClick()

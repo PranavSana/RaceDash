@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -86,12 +87,16 @@ open class WidgetConfigActivity : ComponentActivity() {
                             } else {
                                 LazyColumn(Modifier.weight(1f)) {
                                     items(options, key = { it.id }) { option ->
-                                        Column(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
                                             .selectable(selected == option.id, enabled = !saving, role = Role.RadioButton,
-                                                onClick = { saveSelection(option.id) }).padding(vertical = 12.dp)) {
-                                            Text(option.name, style = MaterialTheme.typography.titleMedium)
-                                            if (option.detail.isNotBlank()) Text(option.detail, style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                onClick = { saveSelection(option.id) }).padding(vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(option.name, style = MaterialTheme.typography.titleMedium)
+                                                if (option.detail.isNotBlank()) Text(option.detail, style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            RadioButton(selected == option.id, onClick = null, enabled = !saving)
                                         }
                                         HorizontalDivider()
                                     }

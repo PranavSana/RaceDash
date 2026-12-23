@@ -1,116 +1,44 @@
 package com.sana.racedash.ui.awards
 
-import com.sana.racedash.ui.components.RDHaptic
-import com.sana.racedash.ui.components.rememberHapticClick
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sana.racedash.ConstructorBrand
 import com.sana.racedash.data.SeasonAward
-import com.sana.racedash.data.SeasonAwardsData
-import com.sana.racedash.getTeamColor
+import com.sana.racedash.ui.components.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SeasonAwardsScreen(awards: SeasonAwardsData, onBack: () -> Unit) {
-    val allAwards = listOfNotNull(
-        awards.closestFinish, awards.bestSingleWeekend, awards.bestSingleRaceClimb,
-        awards.biggestPointsSwing, awards.mostOvertakes, awards.speedKing,
-        awards.mostRecordedOvertakes, awards.fastestPitCrew, awards.mostLapsLed, awards.mostLapsDriven
-    )
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = rememberHapticClick(RDHaptic.Tick, onBack)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+fun SeasonAwardsScreen(season: Int, awards: List<SeasonAward>, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        RDTopBar("Season awards", onBack)
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                RDDisplay(season.toString(), size = 44)
+                Caption("Worked out from published results and timing", Modifier.padding(top = 4.dp, bottom = 8.dp), maxLines = 2)
+            }
+            if (awards.isEmpty()) item { RDState("No awards yet", "They appear once the first race results are in.") }
+            items(awards, key = { it.title }) { award ->
+                RDCard(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(16.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        if (award.team.isNotBlank()) TeamLogo(ConstructorBrand.resolve(award.team), Modifier.size(40.dp))
+                        Column(Modifier.weight(1f)) {
+                            RDLabel(award.title)
+                            Text(award.name, Modifier.padding(top = 5.dp), color = RD.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Caption(award.detail, Modifier.padding(top = 2.dp), maxLines = 3)
+                        }
+                        Text(award.value, color = RD.ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
-                },
-                title = { Text("Season Awards", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        if (allAwards.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
-            ) {
-                Text(
-                    "Not enough race data yet this season to calculate awards.",
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
+                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
-            ) {
-                items(allAwards) { award -> SeasonAwardCard(award) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SeasonAwardCard(award: SeasonAward) {
-    val teamColor = getTeamColor(award.team)
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .background(Brush.horizontalGradient(listOf(teamColor.copy(alpha = 0.12f), Color.Transparent)))
-                .padding(18.dp)
-        ) {
-            Text(
-                text = award.title.uppercase(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = teamColor,
-                letterSpacing = 1.sp
-            )
-            Spacer(Modifier.height(8.dp))
-            Row {
-                Text(text = award.flagEmoji, fontSize = 20.sp)
-                Spacer(Modifier.width(8.dp))
-                Text(text = award.raceName, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(text = award.driverName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(text = award.statLine, fontSize = 14.sp, color = teamColor, fontWeight = FontWeight.SemiBold)
         }
     }
 }

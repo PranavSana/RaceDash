@@ -54,5 +54,14 @@ internal fun profileKey(name: String) = normalizedProfileName(name).replace(" ",
 internal fun driverDisplayName(raw: String): String = when (profileKey(raw)) {
     "rafaelcamara" -> "Rafael Câmara"
     "ryohirakawa" -> "Ryo Hirakawa"
-    else -> raw.trim()
+    else -> raw.trim().split(' ').let { words ->
+        // The feeds shout surnames ("Lando NORRIS"); a lone word may be a driver code, so it is left alone.
+        if (words.size < 2) raw.trim() else words.joinToString(" ") { word ->
+            when {
+                word.length < 2 || '.' in word || word.any(Char::isLowerCase) -> word
+                word == "DE" -> "de"
+                else -> word.lowercase(Locale.ROOT).replace(Regex("(^|[-'’])\\p{L}")) { it.value.uppercase(Locale.ROOT) }
+            }
+        }
+    }
 }

@@ -7,7 +7,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.Shield
@@ -80,7 +81,7 @@ internal fun RaceTrackingActions(race: TrackingRace, onRate: () -> Unit, modifie
             TrackingAction("Log", Icons.Outlined.EditCalendar, enabled = enabled) {
                 requireSignIn { ui.model.openEditor(it, race, canRate = true) }
             },
-            TrackingAction("Watch later", Icons.Outlined.Bookmark, queued, enabled) {
+            TrackingAction("Watch later", if (queued) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, queued, enabled) {
                 requireSignIn { ui.model.setQueued(it, race.id, !queued, ui.account.trackingReady) }
             },
             TrackingAction("Rate", Icons.Outlined.StarOutline,

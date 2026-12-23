@@ -219,4 +219,4 @@ internal fun commentDocumentPath(raceId: String, reviewId: String, commentId: St
 
 internal fun commentVoteDocumentId(commentPath: String): String =
     MessageDigest.getInstance("SHA-256").digest(commentPath.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        .joinToString("") { "%02x".fmt(it.toInt() and 0xff) }

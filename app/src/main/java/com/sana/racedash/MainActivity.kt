@@ -110,6 +110,11 @@ class MainActivity : ComponentActivity() {
 
 enum class BottomTab { HOME, RACES, DRIVERS, TEAMS, COMMUNITY }
 
+internal const val REPLAY_ROUTE = "race_replay"
+internal const val DUEL_ROUTE = "race_duel"
+/** (route, OpenF1 meeting key, race title) */
+typealias OpenFeature = (String, Int, String) -> Unit
+
 internal fun highlightedBottomTab(
     route: String, selected: BottomTab, settings: BottomTab, fromCommunity: Boolean = false
 ): BottomTab = when {
@@ -220,6 +225,10 @@ fun App(
     }
     fun openCircuit(ref: String) {
         navController.navigate("circuit/${android.net.Uri.encode(ref)}") { launchSingleTop = true }
+    }
+    /** Race replay and lap duel, for any race weekend OpenF1 has timing for. */
+    fun openFeature(kind: String, meetingKey: Int, title: String) {
+        navController.navigate("$kind/$meetingKey?title=${android.net.Uri.encode(title)}") { launchSingleTop = true }
     }
     var selectedTab by rememberSaveable { mutableStateOf(BottomTab.HOME) }
     var communityTab by rememberSaveable { mutableStateOf(CommunityTab.DISCOVER) }
@@ -367,7 +376,7 @@ fun App(
             }
         }
     ) {
-    Scaffold(bottomBar = { if (!wide) BottomNavBar(highlightedTab, selectTab) }, snackbarHost = {
+    Scaffold(bottomBar = { if (!wide && !currentRoute.startsWith(REPLAY_ROUTE)) BottomNavBar(highlightedTab, selectTab) }, snackbarHost = {
         SnackbarHost(profileMessages) { data ->
             Snackbar(data, shape = RD.Shape, containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = RD.ink, actionColor = MaterialTheme.colorScheme.primary, dismissActionContentColor = RD.secondary)
@@ -377,6 +386,8 @@ fun App(
 
         /* ── HOME ── */
         composable("home") {
+                // Registered first, so a tab's own back steps still run before this one.
+                androidx.activity.compose.BackHandler(enabled = selectedTab != BottomTab.HOME) { selectedTab = BottomTab.HOME }
                 val communityTabState = rememberSaveableStateHolder()
                 Column(Modifier.fillMaxSize()) {
 
@@ -396,7 +407,7 @@ fun App(
                                     catalogViewModel.select(season)
                                     selectedTab = BottomTab.RACES
                                 },
-                                onRate = navController::openCommunityRating
+                                onRate = navController::openCommunityRating, onFeature = ::openFeature
                             )
                             BottomTab.RACES   -> RacesScreen(
                                 viewModel = catalogViewModel,
@@ -452,6 +463,17 @@ fun App(
             races.firstOrNull { identity.season == dashboardViewModel.raceCatalog.activeSeason && it.round == identity.round }?.name.orEmpty()
         }
 
+        listOf(REPLAY_ROUTE, DUEL_ROUTE).forEach { kind ->
+            composable("$kind/{meetingKey}?title={title}", arguments = listOf(
+                navArgument("meetingKey") { type = NavType.IntType }, navArgument("title") { type = NavType.StringType; defaultValue = "" })) { back ->
+                val meetingKey = back.arguments?.getInt("meetingKey") ?: 0
+                val title = back.arguments?.getString("title").orEmpty()
+                val historical = dashboardViewModel.raceCatalog.historical
+                if (kind == REPLAY_ROUTE) RaceReplayScreen(historical, meetingKey, title) { navController.popBackStack() }
+                else LapDuelScreen(historical, meetingKey, title) { navController.popBackStack() }
+            }
+        }
+
         composable("circuits") {
             CircuitArchiveScreen(null, dashboardViewModel.raceCatalog, dashboardViewModel.raceCatalog.current(races, resultsByRound),
                 { navController.popBackStack() }, ::openCircuit, ::openCatalogRace)
@@ -475,6 +497,7 @@ fun App(
                 com.sana.racedash.data.computeSeasonAwards(resultsByRound, races)
             }
             com.sana.racedash.ui.awards.SeasonAwardsScreen(
+                season = dashboardViewModel.raceCatalog.activeSeason,
                 awards = awards,
                 onBack = { navController.popBackStack() }
             )
@@ -519,6 +542,7 @@ fun App(
                             RaceWeekend.scheduleText(race, RaceIdentity(dashboardViewModel.raceCatalog.activeSeason, race.round), useLocalTime)?.let { copyText(context, "Schedule", it) }
                         },
                         useLocalTime = useLocalTime,
+                        onFeature = ::openFeature,
                         onBack = { navController.popBackStack() }
                     )
                 }
@@ -533,12 +557,12 @@ fun App(
         )) { back ->
             val id = back.arguments?.getString("canonicalId") ?: return@composable
             val fromCommunity = back.arguments?.getBoolean(ARCHIVE_RESULTS_ORIGIN) == true
-            val historical: HistoricalCatalogViewModel = viewModel(factory = communityFactory {
+            val historical: HistoricalCatalogViewModel = viewModel(key = "race-$id", factory = communityFactory {
                 HistoricalCatalogViewModel(id, dashboardViewModel.raceCatalog, checkCommunity = true)
             })
             HistoricalCatalogScreen(historical, onBack = { navController.popBackStack() },
                 onCommunity = if (fromCommunity) null else { raceId -> navController.navigate("community_race/$raceId") },
-                onRate = navController::openCommunityRating, onCircuit = ::openCircuit)
+                onRate = navController::openCommunityRating, onCircuit = ::openCircuit, onFeature = ::openFeature)
         }
 
         /* ── HISTORICAL RACE ── */
@@ -547,7 +571,7 @@ fun App(
             arguments = listOf(navArgument("meetingKey") { type = NavType.IntType }, navArgument("title") { type = NavType.StringType })
         ) { back ->
             val meetingKey = back.arguments?.getInt("meetingKey") ?: 0
-            val historicalCommunity: HistoricalCommunityViewModel = viewModel(factory = communityFactory { HistoricalCommunityViewModel(meetingKey) })
+            val historicalCommunity: HistoricalCommunityViewModel = viewModel(key = "meeting-$meetingKey", factory = communityFactory { HistoricalCommunityViewModel(meetingKey) })
             val historicalRace by historicalCommunity.race.collectAsStateWithLifecycle()
             val known = historicalRace as? CommunityLoad.Ready
             val historicalId = known?.value?.id
@@ -560,7 +584,8 @@ fun App(
                     onCommunity = historicalId?.let { id -> { navController.navigate("community_race/$id") } },
                     trackingActions = metadata?.let { race -> { RaceTrackingActions(race, rate) } },
                     title = back.arguments?.getString("title").orEmpty(),
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onFeature = ::openFeature
                 )
             }
         }

@@ -1,5 +1,6 @@
 package com.sana.racedash.ui.share
 
+import com.sana.racedash.data.fmt
 import com.sana.racedash.DashboardStanding
 import com.sana.racedash.DeepLink
 import com.sana.racedash.DeepLinkTarget
@@ -48,12 +49,12 @@ data class DriverResultShareData(
     val season: Int, val raceName: String, val round: Int,
     /** "P2" for a classified finish; otherwise the actual status (DNF, DSQ, DNS, NC) — never an invented position. */
     val hero: String, val driverName: String, val team: String,
-    val started: String?, val finished: String, val positionsGained: Int?, val points: Int?, val fastestLap: String?
+    val started: String?, val finished: String, val positionsGained: Int?, val points: Double?, val fastestLap: String?
 ) {
     val kicker get() = "$raceName · $season"
 }
 
-fun driverResultShareData(race: Race, result: RaceResult, points: Int?, fastestLaps: List<FastestLapData>): DriverResultShareData {
+fun driverResultShareData(race: Race, result: RaceResult, points: Double?, fastestLaps: List<FastestLapData>): DriverResultShareData {
     val classified = result.isClassifiedFinish && result.position > 0
     val grid = result.grid.takeIf { it > 0 } // 0 means unknown/pit lane, not "P0"
     val label = if (classified) "P${result.position}" else result.status
@@ -83,7 +84,7 @@ data class ShareSide(val code: String, val name: String, val team: String?)
 fun headToHeadShareData(c: HeadToHeadComparison): HeadToHeadShareData {
     val l = c.leftStats; val r = c.rightStats
     fun pos(v: Int?) = v?.let { "P$it" }
-    fun dec(v: Double?) = v?.let { "%.1f".format(it) }
+    fun dec(v: Double?) = v?.let { "%.1f".fmt(it) }
     val all = listOf(
         ShareMetric("Championship", pos(l.position), pos(r.position), betterSide(l.position, r.position, lowerIsBetter = true)),
         ShareMetric("Points", l.points, r.points, betterPoints(l.points, r.points)),

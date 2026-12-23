@@ -24,7 +24,7 @@ fun DriverResultShareCard(data: DriverResultShareData) {
                 data.positionsGained?.let { ShareStat("Positions", signed(it)) }
             }
             Column(Modifier.weight(1f)) {
-                data.points?.let { ShareStat("Points", it.toString()) }
+                data.points?.let { ShareStat("Points", com.sana.racedash.data.recapNumber(it)) }
                 data.fastestLap?.let { ShareStat("Fastest lap", it) }
             }
         }

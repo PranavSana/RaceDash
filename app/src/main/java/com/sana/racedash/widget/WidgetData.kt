@@ -93,7 +93,7 @@ internal fun mapWidgetSnapshot(
         } == true) previous.lastSession else candidate
     val timeline = if (validRaces != null && results != null && catalog != null) {
         val season = catalog.current(validRaces, results)
-        val official = SeasonChampionship(previous.season, false, mappedDrivers.mapNotNull { row ->
+        val official = SeasonChampionship(previous.season, validRaces.isNotEmpty() && validRaces.all { it.status == SessionStatus.COMPLETED }, mappedDrivers.mapNotNull { row ->
             row.rank?.let { rank -> row.points?.let { points -> ChampionshipStanding(row.id, rank, row.name, row.code, row.team, points) } }
         }, emptyList())
         val progression = currentDriverProgression(season, results, official, resolver)

@@ -1,17 +1,25 @@
 package com.sana.racedash.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.sana.racedash.R
 
-val InterTight = FontFamily(Font(R.font.inter_tight))
+/** inter_tight is a variable font: every weight must be asked for, or the system fakes it from Regular. */
+@OptIn(ExperimentalTextApi::class)
+val InterTight = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+    Font(R.font.inter_tight, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+})
+// Relative units, so Text(fontSize = …) overrides keep proportionate line spacing.
 private fun type(size: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
-    fontFamily = InterTight, fontSize = size.sp, lineHeight = (size * 1.25).sp,
-    fontWeight = weight, letterSpacing = (-0.01 * size).sp, fontFeatureSettings = "tnum"
+    fontFamily = InterTight, fontSize = size.sp, lineHeight = 1.25.em,
+    fontWeight = weight, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"
 )
 val Typography = Typography(
     displayLarge = type(58, FontWeight.Medium), displayMedium = type(56, FontWeight.Medium), displaySmall = type(46, FontWeight.Medium),

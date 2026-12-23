@@ -10,7 +10,7 @@ import com.sana.racedash.ui.components.*
 
 /** Timeline sub-sections: each kind of event gets its own view instead of one mixed list. */
 internal enum class TimelineSection(val label: String) {
-    RaceControl("Race control"), PitStops("Pit stops"), Overtakes("Overtakes"), Weather("Weather"), Strategy("Strategy")
+    RaceControl("Race control"), PitStops("Pit stops"), Overtakes("Positions"), Weather("Weather"), Strategy("Strategy")
 }
 
 internal fun LazyListScope.raceTimelineTab(telemetry: TelemetryData, results: List<RaceResult>,
@@ -40,15 +40,12 @@ internal fun LazyListScope.raceTimelineTab(telemetry: TelemetryData, results: Li
         when (active) {
             TimelineSection.RaceControl -> {
                 item { Caption("${telemetry.raceControl.size} key events, in race order", modifier = Modifier.padding(vertical = 4.dp)) }
-                items(telemetry.raceControl.sortedBy { it.lap }, key = { "${it.lap}-${it.category}-${it.message}" }) { RaceIncidentRow(it) }
+                items(telemetry.raceControl.sortedBy { it.lap }) { RaceIncidentRow(it) } // no key: identical messages can repeat on a lap
             }
             TimelineSection.PitStops -> {
                 item { PitStopLeaderboard(pitStops = telemetry.pitStops) }
-                item { TelemetrySectionHeader(title = "ALL STOPS BY LAP") }
-                items(
-                    telemetry.pitStops.sortedWith(compareBy<PitStopData> { it.lap }.thenBy { it.driverCode }),
-                    key = { "${it.driverCode}-${it.lap}-${it.stopDuration}" }
-                ) { TimelinePitStopRow(it) }
+                item { TelemetrySectionHeader("All stops by lap") }
+                items(telemetry.pitStops.sortedWith(compareBy<PitStopData> { it.lap }.thenBy { it.driverCode })) { TimelinePitStopRow(it) }
             }
             TimelineSection.Overtakes -> {
                 telemetry.overtakes?.let { o ->
@@ -58,14 +55,9 @@ internal fun LazyListScope.raceTimelineTab(telemetry: TelemetryData, results: Li
             }
             TimelineSection.Weather -> item { telemetry.weather?.let { WeatherTimelineCard(it) } }
             TimelineSection.Strategy -> {
-                item { TelemetrySectionHeader(title = "TYRE STRATEGY") }
-                item { TyreStrategyChart(stints = telemetry.stints, totalLaps = totalLaps) }
-                item {
-                    TelemetrySectionHeader(title = "RACE REPLAY")
-                    RaceReplayStintChart(stints = telemetry.stints, raceResults = results, totalLaps = totalLaps)
-                }
+                item { TyreStrategyChart(telemetry.stints, results, totalLaps) }
                 if (telemetry.lapTimes.isNotEmpty()) {
-                    item { TelemetrySectionHeader(title = "TYRE PACE TREND") }
+                    item { TelemetrySectionHeader("Tyre pace trend") }
                     item { TyreDegradationCard(telemetry.stints, telemetry.lapTimes) }
                 }
             }

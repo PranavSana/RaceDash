@@ -58,7 +58,7 @@ class ProfileShareTest {
         ui.setContent {
             RaceDashTheme {
                 SharePreviewDialog("season-recap-test", onDismiss = {}, fitCardWidth = true) {
-                    SeasonRecapShareCard(2022, 12, 22, 16, modes.map { it to 4 }, "Monte Carlo")
+                    SeasonRecapShareCard(2022, 12, 22, 16, modes.map { it to 4 })
                 }
             }
         }
@@ -83,7 +83,7 @@ class ProfileShareTest {
         ui.setContent {
             RaceDashTheme {
                 SharePreviewDialog("ready-recap-$count", onDismiss = {}, fitCardWidth = true) {
-                    SeasonRecapShareCard(2026, 18, 23, 28, modes.map { it to 7 }, "Yas Marina Circuit")
+                    SeasonRecapShareCard(2026, 18, 23, 28, modes.map { it to 7 })
                 }
             }
         }

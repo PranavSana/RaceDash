@@ -34,3 +34,8 @@ firebase-debug*.log
 /functions/venv
 /firestore-debug.log
 /database-debug.log
+
+# Upload key and its passwords
+/keystore.properties
+*.jks
+*.keystore

@@ -1,22 +1,19 @@
 package com.sana.racedash
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ProgressionStyleTest {
-    @Test fun visibleHamiltonMassaAndSchumacherPatreseRemainDistinct() {
-        for (ids in listOf(listOf("hamilton", "massa"), listOf("michael_schumacher", "patrese"))) {
-            val styles = resolveProgressionStyles(ids)
-            assertEquals(ids.size, styles.values.toSet().size)
-            ids.forEach { id -> assertEquals(Math.floorMod(id.hashCode(), 5), styles.getValue(id) % 5) }
-        }
+    @Test fun removingACompetitorNeverRecoloursTheOthers() {
+        val start = listOf("ham", "ver", "nor", "lec", "rus")
+        val removed = toggleSlot(start, "ver")
+        assertEquals(listOf("ham", "", "nor", "lec", "rus"), removed)
+        assertEquals(listOf("ham", "pia", "nor", "lec", "rus"), toggleSlot(removed, "pia"))
     }
 
-    @Test fun styleResolutionIsStableAcrossReorderingAndRecreation() {
-        val ids = listOf("hamilton", "massa", "raikkonen", "kubica", "alonso")
-        val expected = resolveProgressionStyles(ids)
-        assertEquals(expected, resolveProgressionStyles(ids.reversed()))
-        assertEquals(expected, resolveProgressionStyles(ArrayList(ids)))
-        assertEquals(5, expected.values.toSet().size)
+    @Test fun aFullSelectionRejectsASixthAndAShortOneGrows() {
+        val full = listOf("a", "b", "c", "d", "e")
+        assertEquals(full, toggleSlot(full, "f"))
+        assertEquals(listOf("a", "b"), toggleSlot(listOf("a"), "b"))
     }
 }

@@ -66,7 +66,6 @@ class ChampionshipProgressionLayoutTest {
         content { ChampionshipProgressionSection(1991, ProgressionCategory.DRIVERS, Result.Success(progression()), {}, {}) }
         tag("progression-previous").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
         tag("progression-round").assertTextContains("Round 3 · San Marino")
-        tag("progression-detail-competitor-0").assertTextContains("Position unavailable", substring = true)
         tag("progression-detail-competitor-0").assertTextContains("22.5 points", substring = true)
         tag("progression-plot").performScrollTo().performTouchInput { click(Offset(width.toFloat() - 1f, centerY)) }
         tag("progression-round").assertTextContains("Round 6 · Mexico")
@@ -83,7 +82,7 @@ class ChampionshipProgressionLayoutTest {
         }) }
         content { ChampionshipProgressionSection(1991, ProgressionCategory.DRIVERS, Result.Success(data), {}, {}) }
         tag("progression-previous").performScrollTo().performClick()
-        tag("progression-detail-competitor-2").assertTextContains("No snapshot", substring = true)
+        tag("progression-detail-competitor-2").assertTextContains("No points published", substring = true)
         val first = tag("progression-detail-competitor-4").getBoundsInRoot()
         val later = tag("progression-detail-competitor-1").getBoundsInRoot()
         assertTrue("Details use official positions, not a points sort", first.top < later.top)

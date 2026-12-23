@@ -88,7 +88,7 @@ class HistoricalRepository internal constructor(
     private class Driver(val code: String, val name: String, val team: String)
 
     private fun drivers(rows: JSONArray): Map<Int, Driver> = rows.objects().associate {
-        it.getInt("driver_number") to Driver(it.optString("name_acronym"), it.optString("full_name"), it.optString("team_name"))
+        it.getInt("driver_number") to Driver(it.optString("name_acronym"), driverDisplayName(it.optString("full_name")), it.optString("team_name"))
     }
 
     /** Classification for any session type: race/sprint (gap, laps down), qualifying (best time, gap to pole), practice (best lap, gap). */
@@ -108,14 +108,14 @@ class HistoricalRepository internal constructor(
                 val dur = r.opt("duration"); val gap = r.opt("gap_to_leader")
                 val (primary, secondary) = when {
                     status.isNotEmpty() -> status to ""
-                    isQuali -> lastNumber(dur)?.let { lapText(it) }.orEmpty() to (lastNumber(gap)?.takeIf { it > 0 }?.let { "+%.3f".format(it) } ?: "")
-                    isPractice -> (dur as? Number)?.let { lapText(it.toDouble()) }.orEmpty() to ((gap as? Number)?.toDouble()?.takeIf { it > 0 }?.let { "+%.3f".format(it) } ?: "")
+                    isQuali -> lastNumber(dur)?.let { lapText(it) }.orEmpty() to (lastNumber(gap)?.takeIf { it > 0 }?.let { "+%.3f".fmt(it) } ?: "")
+                    isPractice -> (dur as? Number)?.let { lapText(it.toDouble()) }.orEmpty() to ((gap as? Number)?.toDouble()?.takeIf { it > 0 }?.let { "+%.3f".fmt(it) } ?: "")
                     pos == 1 -> "Winner" to ""
                     else -> {
                         val g = gap
                         val behind = winnerLaps - r.optInt("number_of_laps")
                         when {
-                            g is Number -> "+%.3fs".format(g.toDouble()) to ""
+                            g is Number -> "+%.3fs".fmt(g.toDouble()) to ""
                             g is String && g.isNotBlank() && g != "null" -> g to ""
                             behind > 0 -> "+$behind LAP${if (behind > 1) "S" else ""}" to ""
                             else -> "" to ""
@@ -140,6 +140,23 @@ class HistoricalRepository internal constructor(
             winners.update { it + (session.key to winner) }
         }
         return classification
+    }
+
+    /** Timing from a session that ended days ago no longer changes, so it can stay on disk whatever the season. */
+    private fun settled(session: HistSession): Boolean =
+        runCatching { java.time.OffsetDateTime.parse(session.start).isBefore(java.time.OffsetDateTime.now().minusDays(2)) }.getOrDefault(false)
+
+    suspend fun replay(meetingKey: Int, race: HistSession, sessions: List<HistSession>, refresh: Boolean = false): RaceReplay = withContext(Dispatchers.Default) {
+        val grid = sessions.firstOrNull { it.name in if (race.name == "Sprint") setOf("Sprint Qualifying", "Sprint Shootout") else setOf("Qualifying") }
+        client.validatedBatch(settled(race)) { fetch -> loadRaceReplay(race.key, grid?.key, meetingKey) { fetch(it, refresh) } }
+    }
+
+    suspend fun duelEntries(session: HistSession, refresh: Boolean = false): List<DuelEntry> = withContext(Dispatchers.Default) {
+        client.validatedBatch(settled(session)) { fetch -> loadDuelEntries(session.key) { fetch(it, refresh) } }
+    }
+
+    suspend fun duel(session: HistSession, a: DuelEntry, b: DuelEntry, refresh: Boolean = false): LapDuel = withContext(Dispatchers.Default) {
+        client.validatedBatch(settled(session)) { fetch -> loadLapDuel(session.key, a, b) { fetch(it, refresh) } }
     }
 
     suspend fun championship(year: Int, races: List<CatalogRace>, refresh: Boolean = false): SeasonChampionship {
@@ -172,7 +189,7 @@ class HistoricalRepository internal constructor(
         else -> null
     }
 
-    private fun lapText(seconds: Double): String { val m = (seconds / 60).toInt(); return "%d:%06.3f".format(m, seconds - m * 60) }
+    private fun lapText(seconds: Double): String { val m = (seconds / 60).toInt(); return "%d:%06.3f".fmt(m, seconds - m * 60) }
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
 }
 
@@ -207,7 +224,7 @@ internal class OpenF1Client(
 
     /** Championship responses are published only after cross-endpoint normalization succeeds. */
     suspend fun <T> validatedBatch(durable: Boolean, publishIf: (T, String) -> Boolean = { _, _ -> true }, block: suspend (suspend (String, Boolean) -> JSONArray) -> T): T {
-        val pending = linkedMapOf<String, JSONArray>()
+        val pending = java.util.Collections.synchronizedMap(linkedMapOf<String, JSONArray>()) // loaders may fetch in parallel
         val result = block { path, refresh -> load(path, refresh, durable, pending) }
         withContext(Dispatchers.IO) { pending.forEach { (path, rows) -> if (publishIf(result, path)) publish(path, rows, durable) } }
         return result

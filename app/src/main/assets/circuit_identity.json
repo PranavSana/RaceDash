@@ -19,7 +19,7 @@
   {"ref": "americas", "openf1CircuitKey": 9, "outlineEras": [{"from": 2012, "to": 9999, "outlineKey": "Austin"}]},
   {"ref": "rodriguez", "openf1CircuitKey": 65, "outlineEras": [{"from": 2015, "to": 9999, "outlineKey": "Mexico City"}]},
   {"ref": "interlagos", "openf1CircuitKey": 14, "outlineEras": [{"from": 1990, "to": 9999, "outlineKey": "Interlagos"}]},
-  {"ref": "las_vegas", "openf1CircuitKey": 152, "outlineEras": [{"from": 2023, "to": 9999, "outlineKey": "Las Vegas"}]},
+  {"ref": "vegas", "openf1CircuitKey": 152, "outlineEras": [{"from": 2023, "to": 9999, "outlineKey": "Las Vegas"}]},
   {"ref": "losail", "openf1CircuitKey": 150, "outlineEras": [{"from": 2021, "to": 9999, "outlineKey": "Lusail"}]},
   {"ref": "yas_marina", "openf1CircuitKey": 70, "outlineEras": [{"from": 2021, "to": 9999, "outlineKey": "Yas Marina Circuit"}]},
   {"ref": "bahrain", "openf1CircuitKey": 63, "outlineEras": [{"from": 2021, "to": 9999, "outlineKey": "Sakhir"}]},

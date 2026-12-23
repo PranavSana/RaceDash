@@ -1,5 +1,6 @@
 package com.sana.racedash
 
+import com.sana.racedash.data.recapNumber
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.HorizontalDivider
@@ -66,8 +67,8 @@ internal fun RaceAtAGlance(recap: RaceRecapData, modifier: Modifier = Modifier) 
         if (conditions.isNotEmpty()) GlanceFact("Conditions", conditions.joinToString(" · "),
             spoken = "Conditions, " + conditions.joinToString(", ").replace("°C max track", " degrees Celsius maximum track temperature"))
         recap.totalOvertakes?.let { count ->
-            GlanceFact("Overtakes", count.toString(), recap.topOvertaker?.let { "Most · ${it.driverName} (${it.count})" },
-                spoken = listOfNotNull("Overtakes", "$count total", recap.topOvertaker?.let { "${it.driverName}, most overtakes with ${it.count}" }).joinToString(", "))
+            GlanceFact("Position changes", count.toString(), recap.topOvertaker?.let { "Most · ${it.driverName} (${it.count})" },
+                spoken = listOfNotNull("Position changes", "$count total", recap.topOvertaker?.let { "${it.driverName}, most places gained with ${it.count}" }).joinToString(", "))
         }
         if (recap.championshipImpact.isNotEmpty()) {
             HorizontalDivider(Modifier.padding(vertical = 10.dp), color = RD.hair)
@@ -93,5 +94,3 @@ private fun GlanceFact(label: String, value: String, detail: String? = null,
         }
     }
 }
-
-internal fun recapNumber(value: Double): String = value.toBigDecimal().stripTrailingZeros().toPlainString()

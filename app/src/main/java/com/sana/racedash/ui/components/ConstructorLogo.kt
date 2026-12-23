@@ -15,9 +15,9 @@ import com.sana.racedash.ConstructorBrand
 
 /** Publisher-provided variants preserve the original mark, transparency and proportions. */
 @Composable
-fun ConstructorLogo(brand: ConstructorBrand, modifier: Modifier = Modifier, decorative: Boolean = false) {
+fun ConstructorLogo(brand: ConstructorBrand, modifier: Modifier = Modifier, decorative: Boolean = false, dark: Boolean = RD.dark) {
     val description = if (decorative) null else "${brand.displayName} constructor logo"
-    val resource = if (RD.dark) brand.darkLogo else brand.lightLogo
+    val resource = if (dark) brand.darkLogo else brand.lightLogo
     if (resource != 0) {
         Image(painterResource(resource), description, modifier, contentScale = ContentScale.Fit)
     } else {

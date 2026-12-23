@@ -23,6 +23,8 @@ class OffseasonTest {
         assertEquals(4, data.tests.single().sessions.size)
         assertTrue(data.rounds.all { it.race != null && it.race!!.start > it.start })
         assertTrue(data.events.zipWithNext().all { (a, b) -> a.start < b.start })
-        assertEquals("Max Verstappen", homeName("Max VERSTAPPEN"))
+        mapOf("Max VERSTAPPEN" to "Max Verstappen", "Nyck DE VRIES" to "Nyck de Vries", "Pato O'WARD" to "Pato O'Ward",
+            "Jean-Éric VERGNE" to "Jean-Éric Vergne", "Max Verstappen" to "Max Verstappen", "NOR" to "NOR")
+            .forEach { (raw, shown) -> assertEquals(shown, com.sana.racedash.data.driverDisplayName(raw)) }
     }
 }

@@ -1,53 +1,22 @@
 package com.sana.racedash
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sana.racedash.data.DriverStanding
-import com.sana.racedash.ui.components.DriverAvatar
-import com.sana.racedash.ui.components.*
-import com.sana.racedash.ui.theme.AccentRed
-import com.sana.racedash.data.FirebaseRepository
-import com.sana.racedash.ui.components.DashboardSkeleton
-import com.sana.racedash.ui.theme.getTeamColorById
-import kotlinx.coroutines.delay
-import java.time.Duration
+import com.sana.racedash.ui.components.rememberMotionEnabled
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /* ─────────────────────────────────────────────
    SHARED MODELS (Used by details screens)
@@ -116,12 +85,13 @@ fun LocalDateTime.toTrackTime(offsetSeconds: Int, zone: java.time.ZoneId = java.
         .toLocalDateTime()
 
 fun formatDateTime(dt: LocalDateTime): String =
-    "${dt.dayOfWeek.name.take(3)}, ${dt.dayOfMonth} ${dt.month.name.take(3)} • %02d:%02d".format(dt.hour, dt.minute)
+    dt.format(DateTimeFormatter.ofPattern("EEE d MMM · HH:mm", Locale.ENGLISH))
 
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier) {
-    val alpha = rememberInfiniteTransition(label = "lp")
+    val alpha = if (rememberMotionEnabled()) rememberInfiniteTransition(label = "lp")
         .animateFloat(0.65f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
+    else rememberUpdatedState(1f)
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = alpha.value), modifier = modifier) {
         Text("● LIVE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))

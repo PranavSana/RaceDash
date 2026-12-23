@@ -22,8 +22,6 @@
     <string name="widget_favourite_driver_description">Your selected driver\'s published season position, points and wins</string>
     <string name="widget_favourite_team_name">Favourite Team</string>
     <string name="widget_favourite_team_description">Your selected constructor\'s published season position, points and wins</string>
-    <string name="widget_news_name">F1 News</string>
-    <string name="widget_news_description">F1 news feed availability</string>
     <string name="widget_weekend_schedule_name">F1 Weekend Schedule</string>
     <string name="widget_weekend_schedule_description">Upcoming Grand Prix weekend sessions in your local time</string>
     <string name="widget_season_progress_name">Season Progress</string>

@@ -223,7 +223,7 @@ private fun Identity(driver: H2HDriver, urls: List<String>, align: Alignment.Hor
     Column(modifier.semantics(mergeDescendants = true) { contentDescription = driver.name + (team?.let { ", $it" } ?: "") }, horizontalAlignment = align) {
         // Without photos (historical seasons) the large code already identifies the driver; no repeated fallback tile.
         if (urls.isNotEmpty()) RDPortrait(urls, displayCode(driver), color, Modifier.size(56.dp).clearAndSetSemantics { })
-        Text(displayCode(driver), color = color, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (urls.isNotEmpty()) 8.dp else 0.dp).clearAndSetSemantics { })
+        Text(displayCode(driver), color = readableTeamColor(color), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (urls.isNotEmpty()) 8.dp else 0.dp).clearAndSetSemantics { })
         Text(driver.name, color = RD.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = textAlign, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics { })
         team?.let { Text(it, color = RD.secondary, fontSize = 11.sp, textAlign = textAlign, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics { }) }
     }
@@ -259,13 +259,13 @@ private fun MetricRow(label: String, left: String?, right: String?, better: H2HS
     }
 }
 
-/** The leading side is heavier and red; ties, unavailable values and the trailing side stay neutral (color is never the only cue). */
+/** The leading side is bold and full ink; the trailing side steps back (color is never the only cue). */
 @Composable
 private fun Value(text: String?, leads: Boolean) {
     when {
         text == null -> Text("—", color = RD.tertiary, fontSize = 15.sp, style = Tabular)
-        leads -> Text(text, color = if (RD.dark) RD.RedHi else RD.Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, style = Tabular)
-        else -> Text(text, color = RD.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, style = Tabular)
+        leads -> Text(text, color = RD.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, style = Tabular)
+        else -> Text(text, color = RD.secondary, fontSize = 15.sp, fontWeight = FontWeight.Normal, style = Tabular)
     }
 }
 
@@ -277,7 +277,7 @@ private fun RoundsHeader(c: HeadToHeadComparison) {
         Row(verticalAlignment = Alignment.Bottom) {
             RDLabel("Round by round", Modifier.weight(1f).padding(bottom = 4.dp).semantics { heading() })
             listOf(c.left, c.right).forEach { d ->
-                Text(displayCode(d), color = getTeamColorById(d.team.orEmpty()), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                Text(displayCode(d), color = readableTeamColor(getTeamColorById(d.team.orEmpty())), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.End, modifier = Modifier.width(RESULT_WIDTH).padding(bottom = 4.dp).clearAndSetSemantics { })
             }
         }
@@ -317,7 +317,7 @@ private fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(RD.
 
 private val Tabular = TextStyle(fontFeatureSettings = "tnum")
 private fun pos(v: Int?) = v?.let { "P$it" }
-private fun dec(v: Double?) = v?.let { "%.1f".format(it) }
+private fun dec(v: Double?) = v?.let { "%.1f".fmt(it) }
 private fun displayCode(d: H2HDriver) = d.code ?: d.name.substringAfterLast(' ').take(3).uppercase()
 
 internal fun finishLabel(e: H2HEntry?): String? = when (e?.outcome) {

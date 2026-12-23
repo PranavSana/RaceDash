@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -55,12 +56,12 @@ fun RaceDashLogo(modifier: Modifier = Modifier) {
 
 /** Section title; shows a chevron and becomes tappable when [onClick] is given ("See all ›"). */
 @Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun SectionHeader(title: String, modifier: Modifier = Modifier, inset: androidx.compose.ui.unit.Dp = ScreenPadding, onClick: (() -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().padding(top = 14.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = rememberHapticClick(onClick = onClick)) else Modifier)
             .heightIn(min = 48.dp)
-            .padding(horizontal = ScreenPadding),
+            .padding(horizontal = inset),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
@@ -131,10 +132,20 @@ fun StatusPill(text: String, modifier: Modifier = Modifier, highlighted: Boolean
     }
 }
 
-/** Team colours used as text: darkened on the light theme so pale teams (Mercedes mint, Williams blue) stay readable. */
+/** [color] moved toward black or white only as far as needed to reach [ratio] contrast on [surface]. */
+internal fun legible(color: Color, surface: Color, ratio: Float): Color {
+    fun contrast(c: Color): Float { val a = c.luminance() + .05f; val b = surface.luminance() + .05f; return maxOf(a, b) / minOf(a, b) }
+    val toward = if (surface.luminance() > .5f) Color.Black else Color.White
+    return (0..20).asSequence().map { androidx.compose.ui.graphics.lerp(color, toward, it / 20f) }.first { contrast(it) >= ratio || it == toward }
+}
+
+/** Team colour as text (4.5:1). Pale teams darken on light themes; navy ones lighten on dark. */
 @Composable
-fun readableTeamColor(c: Color): Color =
-    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) androidx.compose.ui.graphics.lerp(c, Color.Black, 0.4f) else c
+fun readableTeamColor(c: Color): Color = MaterialTheme.colorScheme.background.let { surface -> remember(c, surface) { legible(c, surface, 4.5f) } }
+
+/** Team colour as a line or mark (3:1), so it stays closer to the real livery. */
+@Composable
+fun markTeamColor(c: Color): Color = MaterialTheme.colorScheme.background.let { surface -> remember(c, surface) { legible(c, surface, 3f) } }
 
 /** Code and separator keep their width; only the full name yields space to result data. */
 @Composable
